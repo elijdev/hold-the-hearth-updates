@@ -1,0 +1,109 @@
+// The otter cat: a small figure of its own with its own bones. The sim says where it is and what it does (sim.otter); this moves its body.
+import { T } from './models.js';
+import { furry } from './kit.js';
+import { META, DATA } from '../models/otter.js';
+const { sin, cos, PI, max, min, abs, exp } = Math, B = Object.fromEntries(META.bones.map((b, i) => [b[0], i]));
+let shape;
+function build() {
+  if (shape) return shape; const bin = Uint8Array.from(atob(DATA), c => c.charCodeAt(0)).buffer, n = META.n, g = shape = new T.BufferGeometry(), C = new T.Color(), c = new Uint8Array(bin, META.col, n * 3), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) C.setRGB(c[i * 3] / 255, c[i * 3 + 1] / 255, c[i * 3 + 2] / 255, T.SRGBColorSpace).toArray(col, i * 3);
+  g.setAttribute('position', new T.BufferAttribute(Float32Array.from(new Int16Array(bin, META.pos, n * 3), v => v / 32767 * META.s), 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(new Int8Array(bin, META.nor, n * 3), v => v / 127), 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
+  g.setAttribute('aGlow', new T.BufferAttribute(Float32Array.from(new Uint8Array(bin, META.glow, n), v => v / 255), 1)); g.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(bin, META.jo, n * 4), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(new Uint8Array(bin, META.we, n * 4), 4, true)); g.setIndex(new T.BufferAttribute(new Uint16Array(bin, META.idx, META.i), 1)); return g;
+}
+// Where the body can touch the ground: bone, point in the rest pose, thickness. The trunk lifts the whole body; a leg or a piece of tail turns at the bone named last.
+const at = (bone, x, y, z, r, turn) => { const b = META.bones[B[bone]]; return { i: B[bone], p: new T.Vector3(x - b[2], y - b[3], z - b[4]), r, turn: B[turn] }; };
+const TRUNK = [at('hips', 0, .41, -.5, .19), at('hips', 0, .43, -.24, .22), at('mid', 0, .44, .06, .2), at('chest', 0, .44, .34, .2), at('neck', 0, .53, .47, .2), at('head', 0, .73, .72, .19), at('head', 0, .64, .9, .1), at('head', .23, .73, .72, .02), at('head', -.23, .73, .72, .02)];
+const REST = [at('tail1', 0, .27, -.9, .11, 'tail1'), at('tail2', 0, .19, -1.2, .075, 'tail2'), at('tail3', 0, .17, -1.5, .035, 'tail3')]; for (const [q, s] of [['L', 1], ['R', -1]]) REST.push(at('fore' + q, s * .175, .235, .27, .075, 'arm' + q), at('hand' + q, s * .183, .06, .36, .055, 'arm' + q), at('hand' + q, s * .183, .044, .43, .035, 'arm' + q), at('foot' + q, s * .2, .08, -.44, .065, 'leg' + q), at('foot' + q, s * .205, .055, -.24, .045, 'leg' + q));
+for (const [q, s] of [['L', 1], ['R', -1]]) REST.push(at('ear' + q, s * .19, 1.01, .65, .015, 'neck'));
+const W = new T.Vector3(), X = new T.Vector3(), O = new T.Vector3(), Q = new T.Quaternion(), QP = new T.Quaternion(), V1 = new T.Vector3(), V2 = new T.Vector3(), V3 = new T.Vector3(), M1 = new T.Matrix4(), M2 = new T.Matrix4(), O4 = new T.Matrix4(), ARMS = ['armL', 'foreL', 'handL', 'armR', 'foreR', 'handR'];
+// The middle of a paw's pad, seen from the wrist, and the two directions a paw has at rest: its toes point ahead, its pad faces the ground.
+const PAD = [.003, -.06, .04];
+// Poses. Each sets turns in radians: o.name = [x, y, z] for a bone, y = height of the hips above rest, pitch/roll/yaw = the whole body. x > 0 tips a bone forward and down.
+const both = (o, k, x, y = 0, z = 0) => { o[k + 'L'] = [x, y, z]; o[k + 'R'] = [x, -y, -z]; };
+// What the paws do with the pebble while it sits up. Everything is planned from the pebble: where it is, and how each paw has to lie on it.
+// Returns s: the pebble; l and r: the paws, each as [where its pad is, which way the pad faces, which way the toes point]; spin: how far the pebble has rolled. All in the cat's own space.
+const LOOP = 8.4, SIZE = .068, HOLD = [0, 1.05, .15], ease = v => { v = max(0, min(1, v)); return v * v * (3 - 2 * v); }, mix = (a, b, f) => a.map((v, i) => Array.isArray(v) ? mix(v, b[i], f) : v + (b[i] - v) * f);
+const beside = (q, k, dy = 0) => [[q[0] + k * SIZE * .85, q[1] + dy - .012, q[2] - .012], [-k, .25, .1], [-k * .35, .3, 1]], under = (q, k) => [[q[0], q[1] - SIZE * .9, q[2]], [-k * .3, 1, .1], [-k * .25, .15, 1]], rest = k => [[k * .12, .985, .12], [-k * .6, .8, .1], [-k * .15, .2, 1]];
+function play(t) {
+  const c = (t % LOOP + LOOP) % LOOP, both = (s, dy = 0, spin = 0) => ({ s, l: beside(s, 1, dy), r: beside(s, -1, -dy), spin });
+  if (c < 2.6) { const a = ease(c / .3) * ease((2.6 - c) / .3), v = sin(c * 7) * .028 * a; return both([0, HOLD[1] + sin(c * 3.5) * .01 * a, HOLD[2]], v, v / SIZE); } // rolls it between both paws
+  if (c < 5.4) { // tosses it from paw to paw: one paw gives, the other is already there
+    const h = (c - 2.6) / .56, n = h | 0, u = h - n, k = n % 2 ? -1 : 1, first = n === 0, last = n === 4, palm = q => [q * .115, 1.05, .12], from = first ? HOLD : palm(-k), to = last ? HOLD : palm(k), f = max(0, min(1, (u - .22) / .56)), dip = u < .22 ? -sin(u / .22 * PI) * .025 : u > .78 ? -sin((u - .78) / .22 * PI) * .03 : 0, s = mix(from, to, f); s[1] += 4 * f * (1 - f) * .15 + dip;
+    const held = (q, p, side) => side ? beside(q, p) : under(q, p), give = f <= 0 ? mix(held(s, -k, first), under(s, -k), first ? ease(u / .22) : 1) : mix(under(from, -k), last ? beside(HOLD, -k) : rest(-k), ease((u - .22) * 1.6)), take = f >= 1 ? held(s, k, last) : mix(first ? beside(HOLD, k) : rest(k), held(to, k, last), ease(u * 1.6));
+    return k > 0 ? { s, l: take, r: give, spin: 0 } : { s, l: give, r: take, spin: 0 };
+  }
+  const u = c - 5.4, dip = .28, up = .16, air = .82, top = .34; // one big throw with both paws, caught again with both
+  if (u < dip + up) return both([0, HOLD[1] + (u < dip ? -.05 * ease(u / dip) : -.05 + .1 * ((u - dip) / up) ** 1.6), HOLD[2] + .01]);
+  if (u < dip + up + air) { const f = (u - dip - up) / air, y = HOLD[1] + .05 * (1 - f), s = [0, y + 4 * f * (1 - f) * top, HOLD[2] + .01 + 4 * f * (1 - f) * .1], w = sin(min(1, f * 1.1) * PI), q = [0, y, HOLD[2]], open = k => { const a = beside(q, k); return mix(a, [[k * .115, y - .01, HOLD[2]], [-k * .55, .85, .1], a[2]], max(0, w)); }; return { s, l: open(1), r: open(-1), spin: 0 }; }
+  const q = u - dip - up - air; return both([0, HOLD[1] + (q < .36 ? -sin(q / .36 * PI) * .04 : .035 * ease((q - .36) / .4) * ease((3 - dip - up - air - q) / .4)), HOLD[2]]); // then it has a good look at it
+}
+const POSES = {
+  stand(o, t) { const b = sin(t * 2.2); o.y = b * .008; o.chest = [b * .02, 0, 0]; o.head = [-.05 + b * .02, sin(t * .7) * .35 * max(0, sin(t * .31)), 0]; o.tail1 = [0, sin(t * 1.3) * .16, 0]; o.tail2 = [0, sin(t * 1.3 - .7) * .22, 0]; o.tail3 = [-.1, sin(t * 1.3 - 1.4) * .28, 0]; },
+  // A bounding run: the back arches and stretches, front paws and back paws take turns.
+  run(o, t, k) { const a = t * 13, s = sin(a), c = cos(a); o.y = .05 + .1 * max(0, sin(a + .6)) * k; o.pitch = s * .13; o.mid = [.2 + c * .3, 0, 0]; o.chest = [.1 + c * .24, 0, 0]; o.hips = [-.14 - c * .24, 0, 0]; o.neck = [-.2 - c * .25, 0, 0]; o.head = [-.05 - c * .18 - s * .08, 0, 0]; both(o, 'arm', -s * .8 + .05); both(o, 'fore', -.15 - max(0, c) * .85); both(o, 'hand', .1 + max(0, c) * .8); both(o, 'leg', s * .95 + .1); both(o, 'foot', max(0, -c) * .9); o.tail1 = [.28 + sin(a - .8) * .22, 0, 0]; o.tail2 = [sin(a - 1.6) * .28, 0, 0]; o.tail3 = [sin(a - 2.4) * .32, 0, 0]; },
+  crouch(o, t) { o.y = -.12; o.mid = [.35, 0, 0]; o.hips = [-.3, sin(t * 26) * .14, 0]; o.neck = [-.1, 0, 0]; both(o, 'arm', .35, 0, .12); both(o, 'fore', -1); both(o, 'hand', .5); both(o, 'leg', -.6); both(o, 'foot', 1.05); o.tail1 = [.5, sin(t * 22) * .25, 0]; o.tail2 = [.15, 0, 0]; },
+  // On its belly, front paws back along its sides, tail as a rudder.
+  slide(o, t) { o.y = -.2; o.pitch = -.05; o.chest = [-.1, 0, 0]; o.neck = [-.28, 0, 0]; o.head = [-.02, 0, sin(t * 9) * .08]; both(o, 'arm', 1.2, 0, .3); both(o, 'fore', -.1); both(o, 'hand', 1.25); both(o, 'leg', 1.25, 0, .3); both(o, 'foot', .5); o.tail1 = [.12, sin(t * 16) * .2, 0]; o.tail2 = [.1, sin(t * 16 - 1) * .3, 0]; o.tail3 = [-.1, sin(t * 16 - 2) * .35, 0]; },
+  // Upright on its back legs, busy with its pebble. The paws are put on it by hands().
+  up(o, t) { const b = sin(t * 2.4); o.pitch = -1.18; o.y = .16; o.back = -.1; o.fore = .47; /* its feet stay where it stands, over its shadow */ o.mid = [-.06 + b * .015, 0, 0]; o.chest = [.06, 0, 0]; o.neck = [.46, 0, 0]; { const p = o.play = play(t), high = p.s[1] - HOLD[1]; o.head = [.82 - high * 1.15, p.s[0] * 2.2, p.s[0] * .6]; } both(o, 'arm', .1, 0, -.05); both(o, 'fore', -.8, 0, -.25); both(o, 'hand', .9); both(o, 'leg', 1.12, .12, 0); both(o, 'foot', .12); /* the tail lies on the ground behind it */ o.tail1 = [.83, sin(t) * .1, 0]; o.tail2 = [.47, sin(t - .6) * .2, 0]; o.tail3 = [.08, sin(t - 1.2) * .25, 0]; o.stone = 1; },
+  cheer(o, t) { POSES.up(o, t); const h = abs(sin(t * 8)); o.y += h * .22; o.stone = 0; o.play = 0; both(o, 'arm', -1.15 - h * .35, 0, .45); both(o, 'fore', -.45 + h * .2, 0, .1); both(o, 'hand', 1.15); o.head = [.35, 0, sin(t * 8) * .15]; },
+  // Curled up with its chin on its tail.
+  sleep(o, t) { const b = sin(t * 1.4); o.y = -.24 + b * .006; o.roll = -.18; o.chest = [.05 + b * .02, .8, 0]; o.mid = [0, .75, 0]; o.neck = [.38, .55, 0]; o.head = [.05, .4, .15]; both(o, 'arm', -.7, 0, .1); both(o, 'fore', -.75); both(o, 'hand', .9); both(o, 'leg', -.95, 0, .12); both(o, 'foot', .9); o.tail1 = [.05, -.95, 0]; o.tail2 = [.12, -1.05, 0]; o.tail3 = [.02, -.95, 0]; o.shut = 1; },
+  // On its back with the pebble on its belly, eyes closed, as if it were floating.
+  float(o, t) { const b = sin(t * 1.5); o.roll = PI; o.y = -.16 + b * .008; o.neck = [.3, 0, 0]; o.head = [.3, 0, b * .05]; both(o, 'arm', -.1, 0, -.1); both(o, 'fore', -.8, 0, -.2); both(o, 'hand', .7); both(o, 'leg', .5 + b * .05, 0, 0); both(o, 'foot', .5); o.tail1 = [-.15, sin(t * .9) * .15, 0]; o.tail2 = [-.1, sin(t * .9 - .7) * .2, 0]; o.tail3 = [-.1, sin(t * .9 - 1.4) * .2, 0]; o.shut = 1; o.stone = 2; },
+  // Over on its back, wriggling.
+  roll(o, t) { o.roll = PI; o.y = -.16; o.mid = [0, sin(t * 9) * .2, 0]; o.chest = [0, -sin(t * 9) * .25, 0]; o.neck = [.35, 0, 0]; o.head = [.25, sin(t * 9) * .2, 0]; o.armL = [-.15 + sin(t * 9) * .3, 0, .1]; o.armR = [-.15 - sin(t * 9) * .3, 0, -.1]; both(o, 'fore', -.95); both(o, 'hand', 1.15); both(o, 'leg', .3 + sin(t * 11 + 1) * .3); both(o, 'foot', .4); o.tail1 = [-.1, sin(t * 7) * .3, 0]; },
+};
+export class Otter {
+  constructor(scene, size = 1.02) {
+    const bones = META.bones.map(([, up, x, y, z]) => { const b = new T.Bone(), p = META.bones[up]; b.position.set(x - (p ? p[2] : 0), y - (p ? p[3] : 0), z - (p ? p[4] : 0)); return b; }); META.bones.forEach(([, up], i) => up >= 0 && bones[up].add(bones[i]));
+    this.bones = bones; this.g = new T.Group(); this.body = new T.Group(); this.g.add(this.body); this.g.scale.setScalar(size); const m = this.m = new T.SkinnedMesh(build(), furry()); m.castShadow = true; m.frustumCulled = false; this.body.add(m); m.add(bones[0]); m.updateMatrixWorld(true); m.bind(new T.Skeleton(bones));
+    this.stone = new T.Mesh(new T.IcosahedronGeometry(.055, 2), new T.MeshLambertMaterial({ color: 0xffa52e, emissive: 0x5a2206 })); this.stone.castShadow = true; this.stone.visible = false; this.body.add(this.stone); this.base = bones[0].position.clone();
+    this.cur = bones.map(() => [0, 0, 0]); this.all = { y: 0, pitch: 0, roll: 0, back: 0, fore: 0 }; this.t = 0; this.pose = 'stand'; this.haste = .6; this.from = []; this.last = []; this.fresh = true; this.spin = 0; scene.add(this.g);
+  }
+  get period() { return LOOP; }
+  // pose: a name from POSES. k: how fast it runs, 0 to 1.
+  step(dt, pose, k = 1) {
+    const quick = pose === 'slide' || pose === 'crouch' || this.pose === 'slide' ? 16 : pose === 'run' ? 18 : 7, f = 1 - exp(-dt * quick), o = {}; if (pose !== this.pose) { this.pose = pose; this.since = 0; this.fresh = true; this.haste = quick > 7 ? .2 : .7; } this.since = (this.since || 0) + dt; this.t += dt * (pose === 'run' ? .55 + .45 * k : 1); POSES[pose](o, this.t, k);
+    for (const [name, i] of Object.entries(B)) { const c = this.cur[i], w = o[name] || [0, 0, 0]; for (let d = 0; d < 3; d++) c[d] += (w[d] - c[d]) * f; this.bones[i].rotation.set(c[0], c[1], c[2]); }
+    // Eyes blink now and then and close in sleep. Ears twitch.
+    const blink = this.t % 4.3 < .13 || (pose === 'stand' && this.t % 9.1 < .13), lid = o.shut ? .05 : pose === 'roll' ? .3 : blink ? .12 : 1; this.lid = (this.lid ?? 1) + (lid - (this.lid ?? 1)) * (1 - exp(-dt * 24)); this.bones[B.eyes].scale.y = this.lid; const flat = pose === 'slide' ? -.7 : pose === 'run' ? -.35 : 0, tw = max(0, sin(this.t * 1.9)) ** 24 * sin(this.t * 40) * .25; this.bones[B.earL].rotation.set(flat, 0, tw); this.bones[B.earR].rotation.set(flat, 0, max(0, sin(this.t * 1.3 + 2)) ** 24 * -.25);
+    for (const q in this.all) this.all[q] += ((o[q] || 0) - this.all[q]) * f; const A = this.all; this.bones[0].position.set(0, this.base.y + A.y, this.base.z + A.back); this.body.position.z = A.fore; this.bones[0].rotation.x += A.pitch; this.bones[0].rotation.z += A.roll;
+    this.ground();
+    this.hands(dt, o);
+  }
+  // Where the front paws lie. On all fours the legs simply swing (POSES); lying down, on its back or with the pebble, each paw is put on something: the ground, the air above the belly, the pebble.
+  // A new pose starts from wherever the paws are, so they travel there instead of jumping.
+  hands(dt, o) {
+    const S = this.stone, full = !!o.stone && !this.empty, w = ease(this.since / this.haste), b = this.bones; ARMS.forEach((n, i) => { if (this.fresh) (this.from[i] ||= new T.Quaternion()).copy(this.last[i] || b[B[n]].quaternion); }); this.fresh = false;
+    const show = full ? ease((this.since - .45) / .3) : 0, p = full && o.play, y = this.bones[0].position.y; S.visible = show > .02;
+    if (p) { this.reach('L', p.l); this.reach('R', p.r); S.position.set(...p.s); S.scale.setScalar(1.24 * show); S.rotation.x += p.spin - this.spin; this.spin = p.spin; if (!p.spin) S.rotation.z += dt * 2 * (p.s[1] > HOLD[1] + .07 ? 3 : 0); }
+    else if (this.pose === 'float') { const c = [0, y + .285, .13], q = this.empty ? .4 : 1; S.position.set(...c); S.scale.setScalar(1.45 * show); for (const [n, k] of [['L', -1], ['R', 1]]) this.reach(n, [[k * SIZE * .95 * q, c[1] + SIZE * .35, c[2] + SIZE * .55], [-k * .6, -.35, -.7], [-k * .35, .7, -.6]], [-k * .7, .5, -.6]); }
+    else if (this.pose === 'roll') { const t = this.t * 9; for (const [n, k] of [['L', -1], ['R', 1]]) { X.setFromMatrixPosition(b[B['arm' + n]].matrixWorld); this.body.worldToLocal(X); const m = sin(t) * k; this.reach(n, [[X.x + k * .02, X.y + .2 + m * .05, X.z - .05 + m * .03], [-k * .1, -.55, -.8], [-k * .25, .7, -.6]], [-k * .7, .5, -.6]); } }
+    else if (this.pose === 'sleep') { // both paws flat on the ground in front of the chest, the chin beside them
+      const M = b[B.chest].matrixWorld; V1.set(0, 0, 1).transformDirection(M); V1.y = 0; V1.normalize(); X.copy(V1).transformDirection(O4.copy(this.body.matrixWorld).invert()); const f = [X.x, 0, X.z]; for (const [n, k] of [['L', 1], ['R', -1]]) { X.setFromMatrixPosition(b[B['arm' + n]].matrixWorld); this.body.worldToLocal(X); const far = k > 0 ? .19 : .23; this.reach(n, [[X.x + f[0] * far - f[2] * k * .02, .006, X.z + f[2] * far + f[0] * k * .02], [0, -1, 0], [f[0] - f[2] * k * .15, 0, f[2] + f[0] * k * .15]], [k * .7, .05, -1]); }
+    }
+    if (w < 1) ARMS.forEach((n, i) => { const e = b[B[n]].quaternion; e.copy(Q.copy(this.from[i]).slerp(e, w)); });
+    if (w < 1) for (const q of ['L', 'R']) { const a = b[B['arm' + q]]; a.updateMatrixWorld(true); const h = b[B['hand' + q]].matrixWorld, k = q === 'L' ? 1 : -1; X.set(k * PAD[0], PAD[1], PAD[2]).applyMatrix4(h); this.body.worldToLocal(X); if (X.y > .004) continue; /* no paw goes through the ground on its way */ V1.set(0, 0, 1).transformDirection(h); V1.y = 0; O.set(0, -1, 0).transformDirection(h); O.y -= min(3, -X.y * 40); const M = O4.copy(this.body.matrixWorld).invert(); V1.transformDirection(M); O.transformDirection(M); this.reach(q, [[X.x, .006, X.z], O.toArray(), V1.toArray()]); }
+    ARMS.forEach((n, i) => (this.last[i] ||= new T.Quaternion()).copy(b[B[n]].quaternion));
+  }
+  // Puts the pad of a paw at a point: first the paw is laid the way it has to lie, then the shoulder and the elbow are bent to bring the wrist there. bend: where the elbow points, seen from the chest; back, as an elbow does, unless the cat lies on it.
+  reach(q, [to, pad, toes], bend = [q === 'L' ? .45 : -.45, -.25, -1]) {
+    const b = this.bones, a = b[B['arm' + q]], e = b[B['fore' + q]], h = b[B['hand' + q]], k = q === 'L' ? 1 : -1, up = e.position, low = h.position, M = this.body.matrixWorld;
+    // The paw: toes along V1, pad along -V2.
+    V1.set(...toes).transformDirection(M); V2.set(...pad).transformDirection(M).negate(); V1.addScaledVector(V2, -V1.dot(V2)).normalize(); V3.crossVectors(V2, V1); const paw = new T.Quaternion().setFromRotationMatrix(M1.makeBasis(V3, V2, V1)), size = this.g.scale.y;
+    const S = new T.Vector3().setFromMatrixPosition(a.matrixWorld), H = new T.Vector3(...to).applyMatrix4(M).sub(W.set(k * PAD[0], PAD[1], PAD[2]).multiplyScalar(size).applyQuaternion(paw)), l1 = up.length() * size, l2 = low.length() * size, D = H.clone().sub(S), d = max(abs(l1 - l2) + .01, min(l1 + l2 - .002, D.length())); D.normalize();
+    const pole = W.set(...bend).transformDirection(b[B.chest].matrixWorld); pole.addScaledVector(D, -pole.dot(D)).normalize(); const x = (l1 * l1 + d * d - l2 * l2) / (2 * d), E = S.clone().addScaledVector(D, x).addScaledVector(pole, Math.sqrt(max(0, l1 * l1 - x * x))), end = S.clone().addScaledVector(D, d);
+    // Each half of the leg turns from its rest direction to the new one, and the bend stays in one plane.
+    const turn = (bone, r0, r1, axis0, axis1) => { const f = (m, y, ax) => { V1.copy(y).normalize(); V2.copy(ax).addScaledVector(V1, -ax.dot(V1)).normalize(); V3.crossVectors(V2, V1); return m.makeBasis(V2, V1, V3); }; f(M1, r1, axis1); f(M2, r0, axis0); Q.setFromRotationMatrix(M1.multiply(M2.transpose())); bone.parent.getWorldQuaternion(QP); bone.quaternion.copy(QP.invert().multiply(Q)); bone.updateMatrixWorld(true); };
+    const u = E.clone().sub(S), l = end.clone().sub(E), ax0 = new T.Vector3().crossVectors(up, low), ax1 = new T.Vector3().crossVectors(u, l); turn(a, up, u, ax0, ax1); turn(e, low, l, ax0, ax1); e.getWorldQuaternion(QP); h.quaternion.copy(QP.invert().multiply(paw));
+    h.updateMatrixWorld(true);
+  }
+  // Keeps every part above the ground, also halfway between two poses.
+  ground() {
+    const b = this.bones, k = this.g.scale.y, y0 = this.g.position.y, y = q => (W.copy(q.p).applyMatrix4(b[q.i].matrixWorld).y - y0) / k; this.g.updateMatrixWorld(true);
+    let up = 0; for (const q of TRUNK) up = max(up, q.r - y(q)); if (up > .002) { b[0].position.y += up; b[0].updateMatrixWorld(true); }
+    for (let n = 0; n < 3; n++) for (const q of REST) { const need = q.r - y(q); if (need < .004) continue; const e = b[q.turn], m = e.matrixWorld; X.setFromMatrixColumn(m, 0).normalize(); O.setFromMatrixPosition(m); const lift = X.cross(W.sub(O)).y / k; if (abs(lift) < .02) continue; e.rotation.x += max(-.6, min(.6, need / lift)); e.updateMatrixWorld(true); }
+  }
+  drop(scene) { scene.remove(this.g); this.m.skeleton.dispose(); }
+}
