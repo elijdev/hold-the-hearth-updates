@@ -97,7 +97,7 @@ h3{font:700 28px/1 "Grenze Gotisch",serif;margin:14px 0 6px}.skills{display:grid
 #stamp{position:absolute;left:0;right:0;top:27%;text-align:center;font-family:"Grenze Gotisch",serif;font-weight:700;line-height:.86;opacity:0;pointer-events:none;text-shadow:0 4px 0 var(--ink),0 0 26px var(--ink)}#stamp b,#stamp i{display:block;font-style:normal}
 #stamp.fell{font-size:clamp(56px,15vw,120px);padding:0 14px}#stamp.fell i{font-size:.5em;color:var(--gold);margin-top:.12em}#stamp.fell.on{animation:stamp 2.6s both}
 @keyframes stamp{0%{opacity:0;transform:scale(2.6) rotate(-7deg)}14%{opacity:1;transform:scale(.92) rotate(-2deg)}22%{transform:scale(1.06) rotate(-2deg)}30%,80%{opacity:1;transform:scale(1) rotate(-2deg)}100%{opacity:0;transform:scale(1.04) rotate(-2deg)}}
-#flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:#fff3cf}#flash.on{animation:flash .5s ease-out}@keyframes flash{from{opacity:.4}}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:#fff3cf}#flash.on{animation:flash .9s ease-in-out}@keyframes flash{35%{opacity:.14}}
 #hud::before,#hud::after{content:'';position:absolute;left:0;right:0;height:9vh;background:var(--ink);transition:transform .22s;z-index:-1}#hud::before{top:0;transform:translateY(-100%)}#hud::after{bottom:0;transform:translateY(100%)}#hud.cine::before,#hud.cine::after{transform:none}#hud.cine :is(#acts,#hint,#beast,#toast,#combo,.top,#lvl){opacity:0}#hud :is(#acts,.top){transition:opacity .2s}body:has(.cine) #stick{opacity:0}
 #xp.full i{background:var(--gold);transition:width .3s ease-out,background .3s}
 #boss .gh{background:#ffd9a0;transition:transform .55s .22s}
@@ -174,3 +174,19 @@ body:has(.dim) :is(#hint,#toast,#beast){visibility:hidden}.card.road p{text-alig
 @media(min-width:760px),(max-height:520px){.card .lv{justify-content:center}}
 @media(prefers-reduced-motion:reduce){.calm,.calm .card{animation:none}}
 @media(max-height:520px){.calm h2{font-size:32px}}
+
+/* ---- settings ---- */
+.opts>.in{max-width:680px}.tabs{display:flex;gap:4px;background:var(--ink);border-radius:var(--cut);padding:4px;margin-bottom:6px}.tabs button{flex:1;min-height:44px;font-weight:800;font-size:16px;border-radius:var(--cut);color:#b9d2cc}.tabs .on{background:#2f6361;color:#fff}
+.set{display:grid;gap:8px;padding:13px 0;border-bottom:2px solid #0c1c1e55}.set.line2{grid-template-columns:1fr auto;align-items:center}.st-n strong{font-size:18px}.st-n p{margin:0;color:#b9d2cc;font-size:15px;line-height:1.2}.slide .st-n{display:flex;justify-content:space-between}.slide b{font-variant-numeric:tabular-nums}
+.seg{display:flex;gap:4px;background:var(--ink);border-radius:var(--cut);padding:4px}.seg button{flex:1;min-height:42px;padding:2px 6px;font-weight:800;border-radius:var(--cut);color:#b9d2cc}.seg .on{background:var(--gold);color:var(--ink)}
+.set input{appearance:none;-webkit-appearance:none;width:100%;height:36px;margin:0;background:none;touch-action:pan-y;cursor:pointer}.set input::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--gold) var(--v),var(--ink) var(--v))}.set input::-moz-range-track{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--gold) var(--v),var(--ink) var(--v))}.set input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-8px;border-radius:50%;background:var(--snow);border:3px solid var(--ink)}.set input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--snow);border:3px solid var(--ink)}
+.flipper{width:64px;height:36px;border-radius:18px;background:var(--ink);padding:4px}.flipper i{display:block;width:28px;height:28px;border-radius:50%;background:#7f9c96;transition:transform .15s}.flipper.on{background:var(--gold)}.flipper.on i{transform:translateX(28px);background:var(--ink)}
+.set.foot{grid-template-columns:auto 1fr;align-items:center;border:0;padding-top:18px}.foot span{text-align:right;color:#b9d2cc;font-size:15px}
+#fps{position:absolute;left:50%;bottom:calc(4px + var(--sb));transform:translateX(-50%);color:#d5e2d9;font-weight:800;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none;z-index:3}
+/* sizes the player picks. --bs grows the buttons out of their corner, --tz the text in menus and messages. */
+#acts{zoom:var(--bs,1)}#stick{transform:scale(var(--js,1))}#ui .scr:not(.title){zoom:var(--tz,1)}#hint,#beast,#toast,#stamp{zoom:var(--tz,1)}
+@media(max-height:520px){.set{padding:8px 0}.opts .set:not(.line2):not(.foot):not(.slide){grid-template-columns:1fr 1.5fr;align-items:center}.slide{grid-template-columns:1fr 1.5fr;align-items:center}.tabs button{min-height:40px}}
+@media(max-width:360px){.tabs button{font-size:14px}.seg button{font-size:15px}}
+
+/* The way on from a score screen stays in reach, however long the list above it. */
+.row.act{position:sticky;bottom:0;margin:0 -8px;padding:8px;background:var(--snow);z-index:1}

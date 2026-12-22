@@ -54,11 +54,13 @@ void main() { vec3 t = texture2D(map, vU).rgb; float a = t.r * vC.a * (vK.x > 0.
   many(n) { return this.gentle ? Math.ceil(n * .5) : n; }
   clear() { this.list.length = 0; }
   step(dt) {
+    // In a very busy fight the bright shapes thin out, so the screen never fills with light.
+    const busy = Math.max(.4, Math.min(1, 220 / (this.list.length || 1)));
     for (const p of this.list) {
       if (p.wait > 0) { p.wait -= dt; continue; } p.t += dt; const k = p.t / p.T; if (k >= 1) continue; const q = Math.exp(-p.drag * dt); p.vx *= q; p.vz *= q; p.vy = p.vy * q - p.fall * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.fall && p.y < .1) { p.y = .1; p.vy *= -.35; p.vx *= .6; p.vz *= .6; } p.rot += p.spin * dt;
-      const s = p.a + (p.b - p.a) * (1 - (1 - k) ** p.fast), late = Math.max(0, (k - .35) / .65), col = p.to && k > p.turn ? p.to : p.col;
-      if (p.tail) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1, l = Math.min(p.tail, v * .07) * (1 - k); this.put(p.shape, p.x, p.y, p.z, s * (1 - k * .7), col, p.alpha, { mode: ALONG, dx: p.vx / v * l, dy: p.vy / v * l, dz: p.vz / v * l, add: p.glow }); }
-      else this.put(p.shape, p.x, p.y, p.z, s, col, p.alpha * (1 - late ** 2 * p.fade), { rot: p.rot, wide: p.wide, mode: p.mode, add: p.glow, worn: p.wear === 0 ? 0 : late * 1.1 });
+      const dim = p.glow > .05 ? busy : 1, s = p.a + (p.b - p.a) * (1 - (1 - k) ** p.fast), late = Math.max(0, (k - .35) / .65), col = p.to && k > p.turn ? p.to : p.col;
+      if (p.tail) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1, l = Math.min(p.tail, v * .07) * (1 - k); this.put(p.shape, p.x, p.y, p.z, s * (1 - k * .7), col, p.alpha * dim, { mode: ALONG, dx: p.vx / v * l, dy: p.vy / v * l, dz: p.vz / v * l, add: p.glow }); }
+      else this.put(p.shape, p.x, p.y, p.z, s, col, p.alpha * dim * (1 - late ** 2 * p.fade), { rot: p.rot, wide: p.wide, mode: p.mode, add: p.glow, worn: p.wear === 0 ? 0 : late * 1.1 });
     }
     this.list = this.list.filter(p => p.t < p.T);
   }
@@ -74,17 +76,22 @@ void main() { vec3 t = texture2D(map, vU).rgb; float a = t.r * vC.a * (vK.x > 0.
 
   // ---- what happens in a fight ----
   boom(x, z, r, cols = [0xffb02e, 0xff6a1f, 0xd9401c]) {
-    this.flash(x, .8, z, r * .62, 0xffe2a0); this.wave(x, z, r, cols[0], .34, .7); this.mark(x, z, r * .72, 0x1a1410, 1.7);
+    this.flash(x, .8, z, r * .62, 0xffe2a0); this.wave(x, z, r, cols[0], .34, .7); this.mark(x, z, r * .72, 0x1a1410, 3.2);
     this.puffs(x, .5, z, 3 + r * 1.3, cols, r * .72, 2.2, .4, .1, .88); this.puffs(x, .8, z, 1 + r, [0x4a4340, 0x635a52], r * .7, 3, .75, 0, .42); this.sparks(x, .5, z, 4 + r * 2, [0xffe08a, 0xff8a2a], 6 + r * 2.4, .1);
   }
-  slam(x, z, r, col = 0xd8b27a) { this.wave(x, z, r, 0xfff0d0, .38); this.wave(x, z, r * .7, col, .5); this.mark(x, z, r * .85, 0x1c1712, 2, S.crack, .7); for (let i = 0; i < this.many(10); i++) { const a = i / 10 * 6.283 + R(.3); this.add(S.puff, x + Math.cos(a) * r * .5, .25, z + Math.sin(a) * r * .5, { vx: Math.cos(a) * r * 1.7, vz: Math.sin(a) * r * 1.7, vy: 1.2, drag: 3, T: R(.6, .4), a: r * .1, b: r * .24, col: LOOKS.dust[i % 2], rot: R(6), glow: 0, alpha: .75 }); } this.shards(x, .2, z, 7, [0x8d7a5c, 0x6d5c46], 6, .16); }
+  // Clods and stones thrown out of the ground, then smoke that hangs over the spot.
+  rubble(x, z, r) {
+    for (let i = 0; i < this.many(6 + r * 1.6); i++) { const a = R(6.283), v = r * R(2.1, .8); this.add(S.shard, x + Math.cos(a) * r * .2, .2, z + Math.sin(a) * r * .2, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: R(11, 5), fall: 21, drag: .5, T: R(1.15, .7), a: R(.3, .13), b: .1, col: [0x5c4a38, 0x7a6550, 0x40362c][i % 3], rot: R(6), spin: R(16, -16), glow: 0, fade: .8 }); }
+    for (let i = 0; i < this.many(4 + r * .5); i++) { const a = R(6.283), d = r * R(.6, .1); this.add(S.puff, x + Math.cos(a) * d, .5, z + Math.sin(a) * d, { wait: .1 + R(.12), vx: Math.cos(a) * .8, vz: Math.sin(a) * .8, vy: R(1.6, .8), drag: 1, T: R(1.2, .8), a: r * .12, b: r * R(.3, .2), col: i % 2 ? 0x6d655c : 0x857b70, alpha: .28, rot: R(6), spin: R(1, -1), glow: 0 }); }
+  }
+  slam(x, z, r, col = 0xd8b27a) { this.wave(x, z, r, 0xfff0d0, .38); this.wave(x, z, r * .7, col, .5); this.mark(x, z, r * .85, 0x1c1712, 2, S.crack, .7); for (let i = 0; i < this.many(10); i++) { const a = i / 10 * 6.283 + R(.3); this.add(S.puff, x + Math.cos(a) * r * .5, .25, z + Math.sin(a) * r * .5, { vx: Math.cos(a) * r * 1.7, vz: Math.sin(a) * r * 1.7, vy: 1.2, drag: 3, T: R(.6, .4), a: r * .1, b: r * .24, col: LOOKS.dust[i % 2], rot: R(6), glow: 0, alpha: .75 }); } this.shards(x, .2, z, 7 + r, [0x8d7a5c, 0x6d5c46], 7, .2); }
   // The bones or shell of a fallen monster, and the light that leaves it.
-  death(e) { const c = LOOKS.foe[e.type] || LOOKS.foe.imp, a = Math.atan2(e.kz || 0, e.kx || 0); this.shards(e.x, .6 * e.r + .3, e.z, e.r > 1 ? 12 : e.r > .65 ? 6 : 3, c, 3.4 + e.r * 1.6, .12 + e.r * .07); this.add(S.puff, e.x, .5, e.z, { vy: 1.6, T: .42, a: e.r * .35, b: e.r * 1.1, col: c[2], rot: R(6), glow: .1, alpha: .6 }); if (e.r > .7) { this.wave(e.x, e.z, 2.2 + e.r, 0xfff0d0, .34); this.flash(e.x, 1, e.z, e.r * 1.6, 0xfff0c8); } }
-  spark(e) { this.sparks(e.x, .8 + e.r * .5, e.z, e.crit ? 5 : 2, e.crit ? [0xffe27a, 0xffffff] : [0xfff0cc], e.crit ? 9 : 6, e.crit ? .11 : .075); if (e.crit) this.add(S.star, e.x, 1.2 + e.r, e.z, { T: .22, a: .3, b: 1 + e.r * .6, col: 0xffe27a, rot: R(.6, -.6), glow: .5, wear: 0 }); }
+  death(e) { const c = LOOKS.foe[e.type] || LOOKS.foe.imp, a = Math.atan2(e.kz || 0, e.kx || 0); this.shards(e.x, .6 * e.r + .3, e.z, e.r > 1 ? 16 : e.r > .65 ? 9 : 4, c, 4 + e.r * 2 + Math.min(4, Math.hypot(e.kx || 0, e.kz || 0) * .5), .12 + e.r * .07); this.add(S.puff, e.x, .5, e.z, { vy: 1.6, T: .42, a: e.r * .35, b: e.r * 1.1, col: c[2], rot: R(6), glow: .1, alpha: .6 }); if (e.r > .7) { this.wave(e.x, e.z, 2.2 + e.r, 0xfff0d0, .34); this.flash(e.x, 1, e.z, e.r * 1.6, 0xfff0c8); } }
+  spark(e) { this.sparks(e.x, .8 + e.r * .5, e.z, e.crit ? 6 : 2, e.crit ? [0xffe27a, 0xffffff] : [0xfff0cc], e.crit ? 11 : 7, e.crit ? .12 : .08, e.kx || e.kz ? Math.atan2(e.kz, e.kx) : null, .8); if (e.crit) this.add(S.star, e.x, 1.2 + e.r, e.z, { T: .22, a: .3, b: 1 + e.r * .6, col: 0xffe27a, rot: R(.6, -.6), glow: .5, wear: 0 }); }
   // Lightning keeps its shape while it fades. A new shape every frame would flicker.
   jolt(pts, col = 0x8ff0ff, w = .15, T = .24) { const path = []; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.max(2, Math.round(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 1.3)); if (i === 1) path.push([a.x, a.y, a.z]); for (let k = 1; k <= n; k++) { const q = k / n, j = k < n ? .42 : 0; path.push([a.x + (b.x - a.x) * q + R(j, -j), a.y + (b.y - a.y) * q + R(j, -j) * .6, a.z + (b.z - a.z) * q + R(j, -j)]); } } (this.bolts ||= []).push({ path, col, w, T, t: 0 }); }
   drawJolts(dt) { if (!this.bolts) return; for (const b of this.bolts) { b.t += dt; const k = 1 - b.t / b.T; if (k <= 0) continue; for (let i = 1; i < b.path.length; i++) { const p = b.path[i - 1], q = b.path[i]; this.line(S.beam, ...p, ...q, b.w * 2.6 * k, b.col, .4 * k, { add: .7 }); this.line(S.beam, ...p, ...q, b.w * (.35 + .65 * k), 0xe8fdff, .95 * k ** .5, { add: .4 }); } } this.bolts = this.bolts.filter(b => b.t < b.T); }
   strike(x, z, col = 0x8ff0ff) { this.jolt([{ x: x + 1, y: 8.5, z: z - .8 }, { x, y: .2, z }], col, .17, .26); this.flash(x, .5, z, 1.1, 0xd8fbff, .12); this.wave(x, z, 1.5, col, .3); this.mark(x, z, .8, 0x14242a, 1, S.crack, .6); this.sparks(x, .4, z, 4, [col, 0xffffff], 7, .09); }
 }
-export const LOOKS = { dust: [0xcdbb86, 0xa89468], foe: { imp: [0xf0e4c8, 0xcbb68e, 0xe8dcc0], husk: [0xe07a2a, 0xb8501c, 0xf0b070], wisp: [0xc8f4ff, 0x7fc8e8, 0xa8e8ff], spitter: [0xa8284a, 0x6d1c34, 0xe06a86], snuffer: [0x3f8fa8, 0x25566a, 0x9ad8e8], sapper: [0xe8dcc0, 0x7a5a3c, 0xd8c8a0], brute: [0xb0b6b4, 0x5c6470, 0xe0d8c0], warden: [0x6fa85c, 0x4a5a48, 0xb8e8a0], totem: [0x8a6a4a, 0x9dff8a, 0xb8f0a0], thief: [0xffd23f, 0xe0a21c, 0xffe89a] } };
+export const LOOKS = { dust: [0xcdbb86, 0xa89468], foe: { imp: [0xf0e4c8, 0xcbb68e, 0xe8dcc0], husk: [0xe07a2a, 0xb8501c, 0xf0b070], wisp: [0xc8f4ff, 0x7fc8e8, 0xa8e8ff], spitter: [0xa8284a, 0x6d1c34, 0xe06a86], snuffer: [0x3f8fa8, 0x25566a, 0x9ad8e8], sapper: [0xe8dcc0, 0x7a5a3c, 0xd8c8a0], brute: [0xb0b6b4, 0x5c6470, 0xe0d8c0], warden: [0x6fa85c, 0x4a5a48, 0xb8e8a0], totem: [0x8a6a4a, 0x9dff8a, 0xb8f0a0], thief: [0xffd23f, 0xe0a21c, 0xffe89a], bonebag: [0xf0e4c8, 0xcbb68e, 0xb09a72], drummer: [0xffb03a, 0x9a5c38, 0xe8dcc0], powder: [0xb8432a, 0x5c3a26, 0xffb02e], poacher: [0x7a8a4a, 0x5a4632, 0xd8c8a0], lurker: [0x4f8a78, 0x2f5750, 0x9ad8c0], slinger: [0x86603c, 0x6a4a2e, 0xa8845a], ram: [0x9a7450, 0x5c4632, 0xd8c8a0], rockback: [0x9aa0a0, 0x5c6164, 0xd0d4d0], shade: [0x2f5750, 0x5fae9c, 0x9dffe0], digger: [0x8a7a62, 0x5c5044, 0xc8b894] } };
 export { R };
