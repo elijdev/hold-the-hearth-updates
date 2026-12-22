@@ -1,0 +1,312 @@
+// All tunable numbers and text live here. Change this file to rebalance the game.
+export const RUN = { R: 34, // Bosses come at these times. Which one it is depends on the run and on the roads you take.
+  bossAt: [120, 240, 360], waveLen: 20, events: [40, 145, 200, 285], siteR: 3.4, siteKeep: 1.9, dashCd: 3, weaponSlots: 3, passiveSlots: 5 };
+
+export const ENEMIES = {
+  imp:     { name: 'Rattler',     hp: 11,  sp: 2.7, dmg: 6,  r: .5,  xp: 1, wood: .3, goal: 'hero' },
+  wisp:    { name: 'Wisp',    hp: 8,   sp: 4.3, dmg: 5,  r: .4,  xp: 1, wood: .2, goal: 'hero' },
+  husk:    { name: 'Husk',    hp: 26,  sp: 1.9, dmg: 6,  r: .6,  xp: 2, wood: 1,  goal: 'hearth', douse: 12 },
+  spitter: { name: 'Spitter', hp: 28,  sp: 2.1, dmg: 9,  r: .6,  xp: 3, wood: 1,  goal: 'hero', range: 9 },
+  brute:   { name: 'Brute',   hp: 130, sp: 1.45, dmg: 20, r: 1.05, xp: 8, wood: 5, goal: 'hearth', douse: 55 },
+  snuffer: { name: 'Snuffer', hp: 34,  sp: 1.9, dmg: 8, r: .6,  xp: 4, wood: 2,  goal: 'hearth', range: 8.5, douse: 12 },
+  sapper:  { name: 'Sapper',  hp: 42,  sp: 2.7, dmg: 18, r: .65, xp: 4, wood: 2,  goal: 'tower', douse: 15 },
+  warden:  { name: 'Warden',  hp: 75,  sp: 1.6, dmg: 12, r: .75, xp: 6, wood: 3,  goal: 'hearth', douse: 20 },
+  totem:   { name: 'Cursed totem', hp: 330, sp: 0, dmg: 10, r: 1, xp: 10, wood: 25, goal: 'still' },
+  thief:   { name: 'Golden thief', hp: 190, sp: 4.5, dmg: 0, r: .6, xp: 10, wood: 30, goal: 'flee' },
+  antler:  { name: 'Old Antler',      hp: 900,  sp: 2.3, dmg: 22, r: 1.6, xp: 30, wood: 40, goal: 'hero',   boss: 1 },
+  matron:  { name: 'The Matron',      hp: 2400, sp: 1.5, dmg: 22, r: 1.7, xp: 45, wood: 60, goal: 'hero',   boss: 1 },
+  king:    { name: 'The Hollow King', hp: 6800, sp: 1.2, dmg: 30, r: 2.1, xp: 0,  wood: 0,  goal: 'hearth', boss: 1, last: 1 },
+  brood:   { name: 'Mother of Wisps', hp: 780,  sp: 2.5, dmg: 18, r: 1.5, xp: 30, wood: 40, goal: 'hero',   boss: 1 },
+  twin:    { name: 'The Shield Sisters', hp: 1250, sp: 1.8, dmg: 22, r: 1.45, xp: 25, wood: 30, goal: 'hero', boss: 1 },
+  grudge:  { name: 'Old Grudge',      hp: 2500, sp: 1.8, dmg: 26, r: 1.7, xp: 45, wood: 60, goal: 'tower',  boss: 1 },
+  queen:   { name: 'The Pale Queen',  hp: 6200, sp: 1.15, dmg: 28, r: 2, xp: 0,  wood: 0,  goal: 'hearth', boss: 1, last: 1 },
+};
+// Who can wait at the end of each stage. The first one listed comes in the first two runs.
+export const BOSSES = [['antler', 'brood'], ['matron', 'twin', 'grudge'], ['king', 'queen']];
+// Champions: a common monster, bigger and with one trait. They only walk the hard road.
+export const CHAMPS = { swift: 'Swift', stout: 'Stout', brood: 'Bursting', drain: 'Dousing' };
+
+// Shown when one of these first walks into view. what: what it does. how: what to do about it.
+export const BEASTS = {
+  wisp:    { what: 'Small, but much faster than you.', how: 'Let it come to you, or dash.' },
+  snuffer: { what: 'Stops short and throws water at the hearth.', how: 'Go and hunt it down.' },
+  spitter: { what: 'Spits at you from a distance.', how: 'Keep moving sideways.' },
+  sapper:  { what: 'Ignores you and smashes your towers.', how: 'Kill it before it reaches one.' },
+  brute:   { what: 'Slow, tough, and puts out a big part of the fire.', how: 'Start on it early.' },
+  warden:  { what: 'Its green circle shields everyone inside.', how: 'Kill the warden first.' },
+  antler:  { what: 'Charges in a straight line.', how: 'Step out of the red strip.' },
+  matron:  { what: 'Summons rattlers and spits in a fan.', how: 'Stay to her side.' },
+  king:    { what: 'Stomps to stop your towers and marches on the fire.', how: 'Leave the red circle. Beat him to win.' },
+  brood:   { what: 'Spins out rings of light and calls wisps.', how: 'Slip between the lights.' },
+  twin:    { what: 'Two sisters who shield each other. The last one left goes wild.', how: 'Hurt both, then finish them together.' },
+  grudge:  { what: 'Leaps onto your towers and crushes them.', how: 'Get out of the red circle, then hit it hard.' },
+  queen:   { what: 'Drops three red circles in a row and calls snuffers to the fire.', how: 'Keep moving. Beat her to win.' },
+};
+
+export const TOWERS = {
+  crossbow: { name: 'Crossbow', cost: 25, range: 9.5, rate: .7,  dmg: 13, hp: 150, desc: 'Fast bolts, one target' },
+  mortar:   { name: 'Catapult', cost: 45, range: 13,  rate: 2.4, dmg: 38, hp: 170, desc: 'Slow boulders, wide blast' },
+  bell:     { name: 'Bell',     cost: 35, range: 6.5, rate: 2,   dmg: 9,  hp: 220, desc: 'Tolls to slow a crowd' },
+  coil:     { name: 'Coil',     cost: 55, range: 7.5, rate: 1.3, dmg: 20, hp: 160, desc: 'Lightning that jumps' },
+};
+export const TOWER_MAX = 4;
+// At level 3 a tower takes one of two paths.
+export const PATHS = {
+  ballista: { of: 'crossbow', name: 'Ballista',   desc: 'Huge bolt through a whole line' },
+  repeater: { of: 'crossbow', name: 'Repeater',   desc: 'Fires more than twice as fast' },
+  firepot:  { of: 'mortar',   name: 'Firepot',    desc: 'Leaves the ground burning' },
+  cluster:  { of: 'mortar',   name: 'Scatter',    desc: 'Four smaller boulders at once' },
+  frost:    { of: 'bell',     name: 'Frost Bell', desc: 'Long slow, and they take 35% more damage' },
+  war:      { of: 'bell',     name: 'War Bell',   desc: 'Towers nearby fire 40% faster' },
+  storm:    { of: 'coil',     name: 'Storm Coil', desc: 'Jumps to five more enemies' },
+  thunder:  { of: 'coil',     name: 'Thunderhead', desc: 'One massive strike that stuns' },
+};
+
+// Every run draws a new map: a look and its feature, a second random feature, 2 to 4 winding trails and 7 to 9 sites.
+export const THEMES = {
+  dusk:   { name: 'Clearings', nouns: ['Crossroads', 'Clearing', 'Hollow'], feature: 'barrels' },
+  lake:   { name: 'Marshes', nouns: ['Marsh', 'Mere', 'Shallows'], feature: 'ice' },
+  amber:  { name: 'High passes', nouns: ['Pass', 'Quarry', 'Ridge'], feature: 'boulders' },
+  graves: { name: 'Graveyards', nouns: ['Graveyard', 'Barrows', 'Churchyard'], feature: 'graves' },
+};
+export const ADJECTIVES = ['Crooked', 'Silent', 'Hungry', 'Broken', 'Old', 'Weeping', 'Lost', 'Bitter', 'Hidden', 'Howling', 'Pale', 'Restless'];
+export const FEATURES = {
+  barrels:  'Powder barrels', ice: 'Slippery mud', boulders: 'Boulders block the way', graves: 'Graves that open', springs: 'Healing springs',
+};
+
+// Dash is always there. The second movement skill is picked before a run.
+export const SKILLS = {
+  leap:  { name: 'Leap',  desc: 'Jump over the horde. The landing stuns and hurts', cd: 7 },
+  blink: { name: 'Blink', desc: 'Vanish and leave a decoy that explodes', cd: 8 },
+  rush:  { name: 'Rush',  desc: 'Sprint through enemies and set your path on fire', cd: 9 },
+};
+
+export const POWERS = {
+  ash:   { name: 'Fire Ring',   desc: 'Burns everything around you' },
+  bram:  { name: 'War Cry',     desc: 'Stuns enemies and weakens them' },
+  wren:  { name: 'Thunderclap', desc: 'Twenty lightning strikes' },
+  odile: { name: 'Overtime',    desc: 'Patches up towers and doubles their speed' },
+};
+
+// Relics change a rule instead of a number. goal: how a locked one joins the pool.
+export const RELICS = {
+  phoenix: { name: 'Phoenix Feather', desc: 'Your dash leaves an explosion behind' },
+  cinder:  { name: 'Cinder Heart',    desc: '+70% weapon damage while the hearth is below half' },
+  drum:    { name: 'War Drum',        desc: 'Towers within a few steps of you fire 60% faster' },
+  urn:     { name: 'Ash Urn',         desc: 'One in five enemies explodes when it falls' },
+  winter:  { name: "Owl's Eye",    desc: 'Enemies near the hearth walk 25% slower' },
+  horn:    { name: "Hunter's Horn",   desc: 'Your power charges twice as fast' },
+  tooth:   { name: 'Wolf Tooth',      desc: 'Each kill heals you a little' },
+  coin:    { name: 'Cracked Coin',    desc: 'Choose from four cards, not three' },
+  flint:   { name: 'Storm Flint',     desc: 'Every 12th kill calls chain lightning', goal: ['kills', 3000, 'Defeat 3,000 enemies'] },
+  sapling: { name: 'Old Sapling',     desc: 'Timber you spend also mends the hearth', goal: ['built', 25, 'Build 25 towers'] },
+  cloak:   { name: 'Moth Cloak',      desc: 'Dash and movement skills recharge twice as fast', goal: ['events', 10, 'Finish 10 events'] },
+  skull:   { name: "King's Skull",    desc: '+50% weapon damage, but the fire no longer heals you', goal: ['night', 3, 'Win Night 2'] },
+  bell:    { name: 'Cracked Bell',    desc: 'Levelling up stuns everything near you', goal: ['agnes', 1, 'Bring Agnes to the village'] },
+  tear:    { name: 'Frozen Tear',     desc: 'Your dash freezes whatever you pass', goal: ['ines', 1, 'Bring Ines to the village'] },
+  spyglass:{ name: 'Spyglass',        desc: 'Towers see 35% farther', goal: ['streak', 3, "Play Tonight's run on 3 days"] },
+  second:  { name: 'Second Flame',    desc: 'The hearth relights once, at half strength', goal: ['streak', 7, "Play Tonight's run on 7 days"] },
+};
+
+// Pairs of relics that do something extra together.
+export const BONDS = [
+  ['phoenix', 'cloak', 'Ashen Wings', 'Dash explosions are twice as strong and leave fire'],
+  ['cinder', 'skull', 'Last Stand', 'The Cinder Heart always burns'],
+  ['urn', 'flint', 'Chain Reaction', 'Twice as many enemies explode'],
+  ['drum', 'spyglass', 'Siege Song', 'The War Drum reaches every tower'],
+  ['winter', 'tear', 'Deep Cold', 'Slowed enemies take 35% more damage'],
+  ['tooth', 'bell', 'Feast', 'Every level heals you fully'],
+  ['horn', 'second', 'Old Oath', 'Your power also mends the hearth'],
+  ['coin', 'sapling', 'Old Money', '40 timber with every level'],
+];
+
+// After each boss the road splits. Every road names its danger, its reward and who waits at the end.
+export const ROADS = {
+  quiet:  { name: 'Quiet road', icon: 'mend', bad: '', good: 'Heal fully and mend half the hearth' },
+  champ:  { name: "Champions' road", icon: 'crown', bad: 'Champions hunt you', good: 'Each one drops a chest or a pile of timber' },
+  cursed: { name: 'Cursed road', icon: 'skull', bad: '', good: 'A relic' },
+};
+// What the cursed road can do to the rest of the night: a danger and a gift.
+export const OMENS = {
+  heavy: { name: 'Heavy Footsteps', bad: 'Twice as many brutes', good: 'Towers hit 30% harder', brute: 2, tower: 1.3 },
+  gale:  { name: 'Howling Gale',    bad: 'Enemies walk 15% faster', good: 'Attack 20% faster', eSpeed: 1.15, haste: 1.2 },
+  dying: { name: 'Dying Fire',      bad: 'The hearth loses 30% of its size', good: '+35% weapon damage', shrink: .7, might: 1.35 },
+  horde: { name: 'Endless Horde',   bad: '40% more rattlers and wisps', good: '+45% XP', chase: 1.4, xp: 1.45 },
+  crows: { name: 'Crow Bait',       bad: 'Many more sappers', good: 'Towers cost 35% less', sapper: 3, towerCost: .65 },
+  snow:  { name: 'Long Rain',     bad: 'Many more snuffers', good: 'The hearth slowly mends itself', snuffer: 3, mend: 1.6 },
+  blood: { name: 'Blood Price',     bad: 'You lose 25 health', good: 'Power charges 70% faster', cut: 25, charge: 1.7 },
+  moon:  { name: "Hunter's Moon",   bad: 'Enemies have 20% more health', good: '80 timber now, and double from kills', eHp: 1.2, timber: 80, wood: 2 },
+  march: { name: 'Forced March',    bad: 'Husks on every trail', good: 'One more relic', allTrails: 1, relic: 1 },
+};
+export const EVENTS = {
+  sled:  { name: 'Lost cart',     text: 'Stand by the cart to unload it', time: 30 },
+  totem: { name: 'Cursed totem',  text: 'Break the totem, it speeds up the husks', time: 50 },
+  thief: { name: 'Golden thief',  text: 'Catch the thief before it escapes', time: 24 },
+  storm: { name: 'Night storm',   text: 'Take cover by the hearth or a tower', time: 16 },
+};
+export const MEDALS = [['Bronze', 1500, 10], ['Silver', 3500, 25], ['Gold', 6000, 60]];
+
+export const WEAPONS = {
+  // Ash
+  bolt:    { name: 'Firebolt', pair: 'crossbow', fused: 'Comet Volley', fdesc: 'Four comets that explode on impact',
+    lv: ['Shoots the nearest enemy', 'Two bolts, more damage', 'Three bolts, double damage'] },
+  meteor:  { name: 'Falling Star', pair: 'mortar', fused: 'Starfall', fdesc: 'Five stars that leave the ground burning',
+    lv: ['Drops a star on the thickest crowd', 'Two stars, more damage', 'Three big stars, double damage'] },
+  breath:  { name: 'Dragon Breath', pair: 'bell', fused: "Dragon's Roar", fdesc: 'Fire in front and behind that weakens enemies',
+    lv: ['Breathes fire at enemies close by', 'Reaches farther, more damage', 'A wide blaze, double damage'] },
+  trail:   { name: 'Ember Steps', pair: 'hearthstone', fused: 'Wildfire', fdesc: 'Huge burning steps that last twice as long',
+    lv: ['Your footsteps burn', 'Hotter, wider steps', 'Much hotter, longer steps'] },
+  // Bram
+  axe:     { name: 'Woodaxe', pair: 'mortar', fused: 'Quake Axes', fdesc: 'Axes blast the ground before they return',
+    lv: ['Flies out and comes back', 'Throws two axes, more damage', 'Three big axes, double damage'] },
+  stomp:   { name: 'Bear Stomp', pair: 'bell', fused: 'Earthshaker', fdesc: 'A huge stomp that stuns the whole crowd',
+    lv: ['Stomps when enemies crowd you', 'Wider, and stuns longer', 'Shakes everything around you'] },
+  log:     { name: 'Rolling Log', pair: 'crossbow', fused: 'Avalanche', fdesc: 'Four logs that burst at the end',
+    lv: ['Rolls over a line of enemies', 'Two logs, more damage', 'Three logs, double damage'] },
+  trap:    { name: 'Bear Traps', pair: 'coil', fused: 'Thunder Traps', fdesc: 'Each trap also throws lightning around',
+    lv: ['Drops traps that bite and hold', 'More traps, stronger bite', 'Six traps with a huge bite'] },
+  // Wren
+  spark:   { name: 'Spark', pair: 'coil', fused: 'Tempest', fdesc: 'Nine strikes, and each one jumps',
+    lv: ['Strikes two enemies near you', 'Strikes four, more damage', 'Strikes seven, double damage'] },
+  gale:    { name: 'Whirlwind', pair: 'bell', fused: 'Twin Cyclone', fdesc: 'Two great winds that never rest',
+    lv: ['A wind that roams and drags enemies in', 'Stronger and lasts longer', 'Pulls in a whole crowd'] },
+  spear:   { name: 'Storm Spear', pair: 'crossbow', fused: 'Skysplitter', fdesc: 'Three spears that call down lightning',
+    lv: ['Pierces everything where you run', 'Two spears, more damage', 'Three spears, double damage'] },
+  static:  { name: 'Static', pair: 'boots', fused: 'Thunderstep', fdesc: 'Every few steps a storm breaks loose',
+    lv: ['Running builds a shock that jumps', 'Builds faster, jumps farther', 'Shocks at almost every step'] },
+  // Odile
+  lantern: { name: 'Lanterns', pair: 'bell', fused: 'Midnight Halo', fdesc: 'Two rings of lanterns that slow enemies',
+    lv: ['Three circle you, one flies at enemies', 'Four in a wider ring, more damage', 'Five in the ring, two fly out'] },
+  moths:   { name: 'Candle Moths', pair: 'coil', fused: 'Moth Storm', fdesc: 'A swarm that never stops hunting',
+    lv: ['Two moths hunt enemies down', 'Three moths, more damage', 'Five moths, double damage'] },
+  candle:  { name: 'Candles', pair: 'hearthstone', fused: 'Altar Candles', fdesc: 'They also mend the towers and fire nearby',
+    lv: ['Leaves candles that shoot flames', 'Three candles, more damage', 'Four candles, double damage'] },
+  beam:    { name: 'Lighthouse', pair: 'crossbow', fused: 'Dawn Beam', fdesc: 'Two long beams that slow what they touch',
+    lv: ['A beam of light that turns around you', 'Longer, more damage', 'Very long, double damage'] },
+};
+export const PASSIVES = {
+  might:       { name: 'Hot Blood',    desc: '+24% weapon damage' },
+  haste:       { name: 'Quick Hands',  desc: '+18% attack speed' },
+  boots:       { name: 'Good Boots',   desc: '+16% walking speed' },
+  magnet:      { name: 'Lodestone',    desc: '+70% pickup range' },
+  vitality:    { name: 'Thick Coat',   desc: '+40 health, and heal 60' },
+  hearthstone: { name: 'Hearthstone',  desc: '+120 hearth health, and it mends itself' },
+  mason:       { name: 'Mason',        desc: '+32% tower damage' },
+  timber:      { name: 'Lumberjack',   desc: '+40% timber from kills' },
+  reach:       { name: 'Watchtower',   desc: '+14% tower range and speed' },
+  // Each hero has two charms nobody else can find.
+  kindling:    { name: 'Kindling',     desc: 'More of your kills leave a small fire' },
+  wick:        { name: 'Long Wick',    desc: 'Your heat fades 30% slower' },
+  hide:        { name: 'Bear Hide',    desc: 'Take 12% less damage' },
+  grudge:      { name: 'Grudge',       desc: '+30% damage to stunned enemies' },
+  tailwind:    { name: 'Tailwind',     desc: 'Dash is ready 18% sooner' },
+  edge:        { name: 'Keen Eye',     desc: '+8% chance to hit twice as hard' },
+  oil:         { name: 'Lamp Oil',     desc: 'Towers near you hit 25% harder' },
+  wax:         { name: 'Beeswax',      desc: '+30% tower health, and they mend themselves' },
+};
+
+// kit: the only weapons this hero can find. charms: the same for charms. craft: what this hero must do well; it fills the ring at their feet.
+// base: a balance factor for weapon damage. trait: what makes the hero's dash their own (sim.dash). gait: how they carry themselves (view.pose).
+export const HEROES = {
+  ash:   { name: 'Ash', kit: ['bolt', 'meteor', 'breath', 'trail'], charms: ['might', 'haste', 'magnet', 'vitality', 'hearthstone', 'boots', 'kindling', 'wick'], craft: 'Heat', cdesc: 'Kills make you hotter, and hot means more damage. Stop and it fades.', base: .88,   weapon: 'bolt',    cost: 0,   coat: 0xb8452a, desc: 'Fire mage. Steady at everything.', trait: 'Dash leaves burning ground', hp: 100, sp: 5.2, w: 1.06, h: 1.04, gait: { hz: 1, hop: .13, lean: .17, sway: .05, arm: 1 } },
+  bram:  { name: 'Bram', kit: ['axe', 'stomp', 'log', 'trap'], charms: ['might', 'vitality', 'timber', 'boots', 'mason', 'hearthstone', 'hide', 'grudge'], craft: 'Rage', cdesc: 'The more enemies around you, the harder you hit and the less it hurts.', base: 1.4,  weapon: 'axe',     cost: 150, coat: 0x3c7a4e, desc: 'Bear-hat woodcutter. Tough, and slow to arrive.', trait: 'Dash knocks enemies flat', hp: 135, sp: 4.8, w: 1.2, h: 1.06, gait: { hz: .8, hop: .07, lean: .1, sway: .13, arm: .8 } },
+  wren:  { name: 'Wren', kit: ['spark', 'gale', 'spear', 'static'], charms: ['might', 'haste', 'boots', 'magnet', 'timber', 'reach', 'tailwind', 'edge'], craft: 'Momentum', cdesc: 'Builds up while you run. Standing still or getting hit loses it.', base: .84,  weapon: 'spark',   cost: 300, coat: 0xe0a21c, desc: 'Storm chaser. Quick, and breaks easily.', trait: 'Dash is ready a third sooner', hp: 98, sp: 5.9, w: .92, h: .97, gait: { hz: 1.22, hop: .24, lean: .32, sway: .03, arm: 1.25 } },
+  odile: { name: 'Odile', kit: ['lantern', 'moths', 'candle', 'beam'], charms: ['might', 'haste', 'vitality', 'hearthstone', 'mason', 'reach', 'oil', 'wax'], craft: 'Lamplight', cdesc: 'You and your towers are stronger side by side. Far away it goes dark.', base: .54, weapon: 'lantern', cost: 500, coat: 0x34549c, desc: 'Lantern knight. Towers cost 10% less.', trait: 'Dash mends the nearest tower', hp: 100, sp: 5.2, towerCost: .9, w: 1, h: 1.12, gait: { hz: .95, hop: .05, lean: .05, sway: .02, arm: .55 } },
+};
+
+// The village around the hearth. Each house is a lasting upgrade.
+export const CAMP = {
+  might:   { name: 'Forge',        desc: '+4% weapon damage', max: 5, cost: 40 },
+  health:  { name: 'Kitchen',      desc: '+8 health', max: 5, cost: 30 },
+  wood:    { name: 'Woodshed',     desc: '+10 starting timber', max: 5, cost: 30 },
+  hearth:  { name: 'Stone yard',   desc: '+50 hearth health', max: 5, cost: 35 },
+  magnet:  { name: 'Ring maker',   desc: '+12% pickup range', max: 4, cost: 25 },
+  reroll:  { name: 'Card house',   desc: '+1 new set of cards each run', max: 3, cost: 60 },
+};
+// One lost traveller a day. Whoever is next waits as long as it takes, so a missed day loses nothing.
+// They come in when a run lasts GUEST_T seconds. s: size, coat, body: which figure, gift: what they bring, soon: what the player hears the day before.
+export const GUEST_T = 90;
+export const FOLK = {
+  kit:    { name: 'Kit', trade: 'slingshot champion', s: .68, coat: 0xffc043, body: 'hood', gift: 'Stands by the fire and pelts monsters with acorns. They slow down.', soon: 'a child with very good aim' },
+  tove:   { name: 'Tove', trade: 'dyer', s: .95, coat: 0x8c2f4a, body: 'rogue', gift: 'Dyes coats. Every hero can wear five colours.', soon: 'someone with stained hands' },
+  marta:  { name: 'Marta', trade: 'cook', s: 1, coat: 0xe9e2d0, body: 'rogue', gift: 'Hot stew turns up twice as often.', soon: 'someone you can smell coming' },
+  wil:    { name: 'Wil', trade: 'mapmaker', s: 1.05, coat: 0x3f7f9c, body: 'mage', gift: 'You choose the land for your next night.', soon: 'someone who is never lost, except now' },
+  agnes:  { name: 'Agnes', trade: 'bell ringer', s: .92, coat: 0x2a4b56, body: 'hood', gift: 'Adds the Cracked Bell relic: levelling up stuns everything near you.', soon: 'a ringing sound from the woods' },
+  bo:     { name: 'Bo', trade: 'powder thief', s: 1.1, coat: 0x6b3a2a, body: 'barb', gift: 'Hides six more powder barrels on every map.', soon: 'someone who smells of smoke' },
+  osk:    { name: 'Osk', trade: 'smith', s: 1.15, coat: 0x4a5d3a, body: 'barb', gift: 'Any hero can start with any weapon.', soon: 'the sound of a hammer' },
+  hanne:  { name: 'Hanne', trade: 'forager', s: 1, coat: 0x1f5a58, body: 'hood', gift: 'Gathers everything lying around for you, every 25 seconds.', soon: 'small footprints around the berry bushes' },
+  pell:   { name: 'Pell', trade: 'carter', s: 1, coat: 0xb8733f, body: 'knight', gift: 'Your first tower each night costs nothing.', soon: 'a cart with one wheel' },
+  ines:   { name: 'Ines', trade: 'glass blower', s: .98, coat: 0xa8dcd8, body: 'mage', gift: 'Adds the Frozen Tear relic: your dash freezes whatever you pass.', soon: 'something that glitters' },
+};
+export const COATS = [0xf4512c, 0x2f7d62, 0xffc043, 0x3f7f9c, 0x8c2f4a, 0xf0ece0];
+
+// Rules a nightly run can carry. Values multiply the base numbers.
+export const MODS = {
+  stampede: { name: 'Stampede',      desc: 'Enemies move 20% faster and give 30% more XP', eSpeed: 1.2, xp: 1.3 },
+  glass:    { name: 'Glass coat',    desc: 'You hit 50% harder with 35% less health', might: 1.5, hp: .65 },
+  crowd:    { name: 'Crowded woods', desc: '35% more enemies, each 20% weaker', count: 1.35, eHp: .8 },
+  giants:   { name: 'Thick hides',   desc: '30% fewer enemies, each 45% tougher, double timber', count: .7, eHp: 1.45, wood: 2 },
+  masons:   { name: "Masons' night", desc: 'Towers hit 50% harder and cost 25% more', tower: 1.5, towerCost: 1.25 },
+  timber:   { name: 'Felled trees',  desc: 'Start with 100 extra timber and a half-size hearth', startWood: 100, hearth: .5 },
+  swift:    { name: 'Tailwind',      desc: 'You move 20% faster, towers fire 15% slower', heroSpeed: 1.2, towerRate: .85 },
+};
+
+export const TASKS = {
+  kills:  { text: 'Defeat 400 enemies',         goal: 400 },
+  towers: { text: 'Build 10 towers',            goal: 10 },
+  fuse:   { text: 'Fuse a weapon with a tower', goal: 1 },
+  boss:   { text: 'Defeat 2 bosses',            goal: 2 },
+  time:   { text: 'Survive 10 minutes in total', goal: 600 },
+  level:  { text: 'Reach level 10 in a run',    goal: 10, best: true },
+  events: { text: 'Finish 5 events',            goal: 5 },
+  power:  { text: 'Use your power 6 times',     goal: 6 },
+  upgrade:{ text: 'Upgrade towers 8 times',     goal: 8 },
+};
+// New players meet the systems one at a time: learn counts finished runs.
+export const LESSONS = [
+  null,
+  { title: 'You have a power now', items: [['ember', 'Hero power', 'A round button lights up when it is ready. Tap it.'], ['spyglass', 'Events and relics', 'Follow the green arrow for rewards that change your run.']] },
+{ title: 'The road splits', items: [['boots', 'Choose your road', 'After a boss you pick the way on: a quiet road, one with champions, or a cursed one.'], ['skull', 'Who waits there', 'Each road shows the boss at its end. Relics you hold can also work together.']] },
+];
+export const CHEST = { free: 25, ad: 40 }; // embers from today's two chests
+export const BOOST_WOOD = 60;
+export const TASK_REWARD = 25;
+// One line on the score screen about how the night ended.
+export const ENDS = {
+  imp: 'Rattlers pulled you down.', wisp: 'A wisp caught you.', husk: 'Too many husks reached the fire.', spitter: 'A spitter got you from a distance.', brute: 'A brute stamped the fire out.', snuffer: 'Snuffers drowned the fire.',
+  sapper: 'A sapper finished it.', warden: 'A warden walked in untouched.', antler: 'Old Antler ran you over.', matron: 'The Matron outlasted you.', king: 'The Hollow King took the hearth.', storm: 'The storm got you a few steps from the fire.', totem: 'The totem held you too long.',
+  brood: 'The Mother of Wisps burned you out.', twin: 'The Shield Sisters stood longer.', grudge: 'Old Grudge flattened you.', queen: 'The Pale Queen took the hearth.',
+};
+export const EVENT_END = { sled: ['Cart unloaded', 'The mud took the cart'], totem: ['Totem broken', 'The totem crumbles away'], thief: ['Caught it', 'It got away'], storm: ['The storm passes', 'The storm passes'] };
+
+// ---- seasons ----
+// The look of the world. The Old Forest is the normal one; the others change colours, trees, what falls from the sky and a few words.
+// To add a season, copy one, change it, and it appears in Settings.
+// trees and decor: [model, size, leaf colour, snow on top]. cap: what lies on top of rocks. fall: what drifts down. sky: four moments from dusk to deep night.
+const g4 = (dusk, lake, amber, graves) => ({ dusk, lake, amber, graves });
+// calm: how much colour the scenery keeps, then how bright it is in red, green and blue. Figures and attacks are not touched by it.
+export const SEASONS = {
+  forest: { name: 'Old Forest', calm: [.55, .52, .64, .6], trees: [['tree2', 4.3, 0x3f8048], ['tree1', 4.6, 0x2f6b46], ['tree2', 3.6, 0x7d9a3c], ['dead', .85]], decor: [['stump', 5], ['bush', 1.5], ['log', 1], ['reed', 4], ['bush', 1.1]], cap: 0x7f9a45, stone: 0x9b9d86, tuft: [0x4f7f3c, 0x6c9a44], bloom: 0xf2e2a4,
+    ground: g4('#6f9c56', '#5f9268', '#8b9c4e', '#668a60'), blot: ['rgba(168,186,98,.32)', 'rgba(74,116,62,.26)', 'rgba(150,140,80,.2)'], path: ['rgba(152,132,88,.7)', 'rgba(134,110,74,.75)', 0x8a6f4a], pebble: ['rgba(104,82,56,.45)', 'rgba(214,196,150,.6)'], pave: ['#a39f86', '#b5b096', '#938f78'], mud: ['rgba(92,88,52,.7)', '#4f7468', 'rgba(190,220,190,.8)'],
+    dust: [0xcdbb86, 0xa89468], fall: { colors: [0xd98a35, 0xe0b04a, 0x7f9a45], size: .24, speed: .55, n: 170 }, flies: true, ball: [0x4f8fa8, 0xa8dce8], hold: 0x7d8f3c, storm: '#c9d3b4',
+    king: { robe: 0x4a3526, body: 0x66703c, face: 0xd8c08e, beard: 0x7f9a45, horn: 0x8f5f38, fist: 0x8d8f74, eye: 0xffa02a },
+    sky: [[0xc6cc8e, 0xf6f8e2, 0x7f9a68, 1.8, 0xffe2b4, 1.8], [0x7f9c6c, 0xe8f0cc, 0x648558, 1.75, 0xffd09a, 1.5], [0x35604f, 0xb9dcbc, 0x466c55, 1.7, 0xc4e4c6, 1.4], [0x1b4038, 0xa2d0bb, 0x35604f, 1.65, 0xaedccb, 1.4]] },
+  spring: { name: 'Spring', calm: [.58, .64, .7, .64], trees: [['tree2', 4.2, 0xf09bb0], ['tree1', 4.4, 0x4f9a58], ['tree2', 3.7, 0xf7c3c9]], decor: [['stump', 5], ['bush', 1.5, { leaf: 0x7fb85a }], ['reed', 4], ['bush', 1.2, { leaf: 0xf0a8b8 }]], cap: 0xa3bf5a, stone: 0xa9aa94, tuft: [0x86ad4a, 0xa0c25c], bloom: 0xfff1f0,
+    ground: g4('#a8c872', '#98c486', '#c2c872', '#9cbd7c'), blot: ['rgba(236,240,180,.4)', 'rgba(140,178,92,.26)', 'rgba(246,206,206,.3)'], path: ['rgba(190,160,114,.7)', 'rgba(170,138,96,.7)', 0xa08258], pebble: ['rgba(120,98,70,.4)', 'rgba(232,218,180,.6)'], pave: ['#b0ad98', '#c1bda8', '#a09d88'], mud: ['rgba(120,130,80,.6)', '#6fa39a', 'rgba(214,240,228,.6)'],
+    dust: [0xe6dcae, 0xc7b98a], fall: { colors: [0xffc4cf, 0xffe3e6, 0xf79bb0], size: .2, speed: .5, n: 240 }, ball: [0x4f9fb8, 0xb8ecf2], hold: 0x86ad4a, storm: '#dfeede',
+    king: { robe: 0x3f4a30, body: 0x5f7f44, face: 0xe2cfa0, beard: 0xf0a8b4, horn: 0x8f5f38, fist: 0x9aa08a, eye: 0xffd23f },
+    sky: [[0xf0d8c4, 0xfffaf0, 0xa9c48c, 1.85, 0xffe6c4, 1.8], [0x9fbc98, 0xf2f6e2, 0x7fa274, 1.75, 0xffd2a4, 1.5], [0x3c6d62, 0xc0e6d0, 0x4f7f68, 1.7, 0xcdebd4, 1.4], [0x1f4a48, 0xa9d9cc, 0x3b6b62, 1.65, 0xb6e4da, 1.4]] },
+  autumn: { name: 'Autumn', calm: [.5, .7, .61, .58], trees: [['pine', .72], ['tree2', 4.2, 0xd9772a], ['tree2', 3.7, 0xe0a83a], ['dead', .85]], decor: [['pumpkin', 1.7], ['pumpkin', 2.4], ['stump', 5], ['bush', 1.4, { leaf: 0xc9762b }]], cap: 0xc9762b, stone: 0xa39a88, tuft: [0xb5832f, 0xcf9a3c], bloom: 0xc8502a,
+    ground: g4('#b09a58', '#98985f', '#bd924e', '#948a5a'), blot: ['rgba(232,186,96,.36)', 'rgba(200,110,48,.22)', 'rgba(170,140,80,.26)'], path: ['rgba(148,118,82,.7)', 'rgba(126,98,68,.72)', 0x7d5c40], pebble: ['rgba(200,96,40,.5)', 'rgba(236,184,90,.6)'], pave: ['#a89c86', '#b9ad96', '#988c76'], mud: ['rgba(96,76,48,.7)', '#5a7068', 'rgba(220,210,170,.8)'],
+    dust: [0xe0b46a, 0xb8823e], fall: { colors: [0xe0702a, 0xf0a83a, 0xb8432a], size: .3, speed: .7, n: 300 }, ball: [0x4f7f98, 0xa8cfe0], hold: 0xb5832f, storm: '#e0c9a0',
+    king: { robe: 0x4a2a1f, body: 0x9a4a26, face: 0xe0c08a, beard: 0xe39a35, horn: 0x6b4630, fist: 0x8f8470, eye: 0xffc23a },
+    sky: [[0xe6bb84, 0xfff4e0, 0xa0905f, 1.8, 0xffd4a4, 1.8], [0xa08a60, 0xf2e6c8, 0x7a7450, 1.7, 0xffc08a, 1.5], [0x4a5a50, 0xd0d8b8, 0x5f6a50, 1.7, 0xdce0c0, 1.4], [0x24403f, 0xb0ccbc, 0x46584c, 1.65, 0xc0dac8, 1.4]] },
+  winter: { name: 'Winter', calm: [.7, .56, .64, .7], snowy: true, trees: [['tree1', 4.6, 0x23614f, 1], ['tree2', 4.2, 0x2c6d58, 1], ['dead', .85]], decor: [['stump', 5, { cap: 0xf7fbf6 }], ['rock3', 5, { cap: 0xf7fbf6 }]], cap: 0xf7fbf6, stone: 0xa9b8b4, tuft: [0xc9dcd8, 0xe4eeea], bloom: 0xffffff,
+    ground: g4('#e9f0ea', '#d8ecf3', '#f4ead6', '#dbe4d4'), blot: ['rgba(255,255,255,.28)', 'rgba(182,214,216,.22)', 'rgba(246,226,229,.3)'], path: ['rgba(179,203,205,.75)', 'rgba(149,175,177,.8)', 0x93a9a8], pebble: ['rgba(108,140,142,.5)', 'rgba(228,241,242,.7)'], pave: ['#9ab0b2', '#aec2c3', '#8ba1a3'], mud: ['rgba(255,255,255,.7)', '#9fdcec', 'rgba(255,255,255,.75)'],
+    dust: [0xffffff, 0xdaebec], fall: { colors: [0xffffff], size: .16, speed: 1, n: 420 }, ball: [0xffffff, 0x8fd4ff], hold: 0xa8e4ff, storm: '#e8f6ff',
+    king: { robe: 0x2c4a86, body: 0x3f66ab, face: 0xdff0ff, beard: 0xf7fbff, horn: 0xa8e4ff, fist: 0xa8e4ff, eye: 0x8ff0ff, ice: true },
+    sky: [[0x8fb5a6, 0xf4f7ec, 0x7fa8a2, 1.75, 0xffdcb0, 1.7], [0x4c8582, 0xd3efe2, 0x4d8482, 1.7, 0xffc896, 1.4], [0x215a60, 0x9fdad4, 0x34686d, 1.7, 0xb6e6dc, 1.4], [0x123f49, 0x8bcdd2, 0x2c5d66, 1.65, 0xa9dfe4, 1.4]],
+    words: [[ENEMIES.king, 'name', 'The Winter King'], [BEASTS.snuffer, 'what', 'Stops short and throws snow at the hearth.'], [BEASTS.king, 'what', 'Stomps to freeze your towers and marches on the fire.'], [THEMES.lake, 'name', 'Frozen lakes'], [THEMES.lake, 'nouns', ['Lake', 'Mere', 'Shallows']], [FEATURES, 'ice', 'Slippery ice'], [EVENTS.storm, 'name', 'Blizzard'], [EVENTS.sled, 'name', 'Lost sled'], [EVENTS.sled, 'text', 'Stand by the sled to unload it'], [EVENT_END, 'sled', ['Sled unloaded', 'The snow took the sled']], [EVENT_END, 'storm', ['The blizzard passes', 'The blizzard passes']], [FOLK.kit, 'trade', 'snowball champion'], [FOLK.kit, 'gift', 'Stands by the fire and pelts monsters with snowballs. They slow down.'], [ENDS, 'snuffer', 'Snuffers smothered the fire with snow.'], [ENDS, 'king', 'The Winter King took the hearth.'], [ENDS, 'storm', 'You froze a few steps from the fire.']] },
+};
+export let LOOK = SEASONS.forest; const plainWords = SEASONS.winter.words.map(([o, k]) => [o, k, o[k]]);
+export function setSeason(id) { LOOK = SEASONS[id] || SEASONS.forest; for (const [o, k, v] of plainWords) o[k] = v; for (const [o, k, v] of LOOK.words || []) o[k] = v; }

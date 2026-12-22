@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hold the Hearth</title>
+<meta name="claude:search" content="A 3D survivor and tower defense browser game set in an old forest at night, with spring, autumn and winter looks. The player steers a small hero who attacks on their own, builds crossbow, catapult, bell and coil towers on fixed sites around a bonfire, dashes, picks cards and relics, and fights bosses until dawn. Every run has a new random map. Has a daily run, four heroes and a village that grows between runs. Similar to Vampire Survivors with towers; a casual roguelike.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1c3a3c">
+<link rel="stylesheet" href="style.css">
+<script>
+// Ad network. 'demo' shows a placeholder card. See README.md before switching.
+window.HTH_ADS = { provider: 'demo' };
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas><canvas id="fx"></canvas>
+<div id="vig"></div><div id="frost"></div><div id="flash"></div>
+<div id="stick" hidden><i></i></div>
+
+<div id="hud" hidden>
+  <div id="xp"><i></i><span id="lvl">1</span></div>
+  <div class="top">
+    <div class="bars">
+      <div class="bar hp" aria-label="Your health"><i></i><b id="hpT"></b></div>
+      <div class="bar hh" aria-label="Hearth health"><i></i><b id="hhT"></b></div>
+      <div class="line"><div id="wood"></div><div id="relbar"></div></div>
+    </div>
+    <div id="clock">0:00</div>
+    <div class="right"><button id="pause" aria-label="Pause"></button></div>
+  </div>
+  <div id="boss" hidden><span></span><div class="bar"><i class="gh"></i><i></i></div></div>
+  <div id="toast" role="status"></div>
+  <div id="hint"></div>
+  <div id="beast" hidden></div>
+  <div id="acts"><button id="dash" aria-label="Dash"><span class="i"></span></button><button id="skill"><span class="i"></span></button><button id="power"><span class="i"></span></button><button id="build" hidden><span class="i"></span><em></em><b></b></button></div>
+  <div id="combo" hidden></div>
+  <div id="stamp"></div>
+</div>
+<div id="ui"><div class="boot">Lighting the fire…</div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
