@@ -1,8 +1,9 @@
 // Progress lives in this browser's localStorage. If storage is blocked the game still runs.
 import { FOLK, GUEST_T, TASKS, TASK_REWARD, MODS, HEROES, RELICS, MEDALS } from './data.js';
+import { STAR_PAY } from './tale.js';
 import { rng, hash, pick, today } from './rng.js';
 const KEY = 'hold-the-hearth.v1';
-const fresh = () => ({ embers: 0, heroes: ['ash'], hero: 'ash', camp: {}, night: 1, best: 0, runs: 0, streak: { n: 0, last: '' }, daily: { date: '', best: 0 }, tasks: { date: '', prog: {}, paid: [] }, stats: { kills: 0, built: 0, events: 0, streak: 0 }, chest: { date: '', n: 0 }, boost: false, deeds: {}, fresh: [], met: [], crafts: [], folk: [], came: '', coat: {}, weapon: '', land: '', season: 'forest', learn: 0, tutor: 0, slid: 0, skill: 'leap', stick: 'locked', lefty: false, sound: true, music: true, gentle: false });
+const fresh = () => ({ embers: 0, heroes: ['ash'], hero: 'ash', camp: {}, night: 1, best: 0, runs: 0, streak: { n: 0, last: '' }, daily: { date: '', best: 0 }, tasks: { date: '', prog: {}, paid: [] }, stats: { kills: 0, built: 0, events: 0, streak: 0 }, chest: { date: '', n: 0 }, boost: false, deeds: {}, fresh: [], met: [], story: {}, crafts: [], folk: [], came: '', coat: {}, weapon: '', land: '', season: 'forest', learn: 0, tutor: 0, slid: 0, skill: 'leap', stick: 'locked', lefty: false, sound: true, music: true, gentle: false });
 export let save = fresh();
 const folkGoals = () => Object.fromEntries(save.folk.map(k => [k, 1]));
 // The next traveller, whoever that is, and whether they can come in today (one a day).
@@ -13,6 +14,7 @@ export function relicPool() { const v = { ...save.stats, ...folkGoals(), night: 
 export const relicProgress = k => { const g = RELICS[k].goal; return ({ ...save.stats, ...folkGoals(), night: save.night })[g[0]] || 0; };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 if (save.runs && !save.learn) save.learn = 1; // played before lessons existed
+if (save.learn === 2 && save.runs > 2) save.learn = 3; // played before the stones in the woods came
 export function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} }
 
 export function daily(date = today()) {
@@ -28,11 +30,17 @@ export function roll() { // start a new day
 // deeds.js needs the save, so it hands its two functions over here.
 let tell = () => {}, settle = () => [];
 export const hook = (a, b) => { tell = a; settle = b; };
+// A finished story map. stars: what this try earned. Stars once earned stay.
+export function bankStory(sim, map, stars) {
+  roll(); const won = sim.over === 'win', S = save.story[map.id] ||= { stars: [], won: false, seen: false }, fresh = stars.map((s, i) => s && !S.stars[i]), out = [], pay = (label, n) => { save.embers += n; out.push([label, n]); };
+  S.stars = stars.map((s, i) => !!(s || S.stars[i])); if (won && !S.won) { S.won = true; if (save.learn < 3) save.learn++; pay('Map won', 25); } else if (won) pay('Map won again', 8); const n = fresh.filter(Boolean).length; if (n) pay(n === 1 ? 'New star' : `${n} new stars`, n * STAR_PAY);
+  const T = save.stats; T.kills += sim.kills; T.built += sim.built; const deeds = settle(); if (deeds.length) out.push([deeds.length === 1 ? 'Achievement' : 'Achievements', deeds.reduce((a, d) => a + d[2], 0)]); store(); return { fresh, stars: S.stars, lines: out, total: out.reduce((a, l) => a + l[1], 0) };
+}
 export function bank(sim, isDaily) {
   roll(); const out = [], had = relicPool(); const pay = (label, n) => { save.embers += n; out.push([label, n]); }, score = sim.score();
   // Every village after the first is part of the same journey, so it is not a new run and has its own record: how far you got.
   const on = sim.stage > 1, won = sim.over === 'win'; pay('Score', Math.floor(score / 30)); if (won) on ? pay(`Village ${sim.stage} saved`, 30 + 5 * Math.min(14, sim.stage)) : pay('Reached dawn', 50);
-  const far = save.stats.far || 0, record = on ? won && sim.stage > far : score > save.best; if (!on) { save.runs++; if (sim.t > 60 && save.learn < 2) save.learn++; save.best = Math.max(save.best, score); }
+  const far = save.stats.far || 0, record = on ? won && sim.stage > far : score > save.best; if (!on) { save.runs++; if (sim.t > 60 && save.learn < 3) save.learn++; save.best = Math.max(save.best, score); }
   const T = save.stats; T.kills += sim.kills; T.built += sim.built; T.events += sim.eventsDone;
   if (isDaily) { for (const [name, need, n] of MEDALS) if (score >= need && !(save.daily.medals ||= []).includes(name)) { save.daily.medals.push(name); if (name === 'Gold') T.gold = (T.gold || 0) + 1; pay(name + ' medal', n); } save.daily.best = Math.max(save.daily.best, score); if (save.streak.last !== today()) { save.streak.n++; save.streak.last = today(); T.streak = Math.max(T.streak, save.streak.n); pay(`Night ${save.streak.n} kept`, Math.min(70, 10 * save.streak.n)); } }
   let came = ''; if (!on && sim.guest && sim.t >= GUEST_T && !save.folk.includes(sim.guest)) { came = sim.guest; save.folk.push(came); save.came = today(); }

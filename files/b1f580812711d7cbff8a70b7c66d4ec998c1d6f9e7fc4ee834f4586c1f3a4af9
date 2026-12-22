@@ -1,0 +1,68 @@
+// The rules of story mode that need no screen: which maps are open, when a star is earned, and how a map's waves become a list of monsters.
+//
+// A map: { id, name, theme, seed, hero, wood, towers, trails, sites, put, stones, waves, hp, count, from, learn, goals, before, after, during, cast }
+//   hero: who plays it, '' for the player's pick. towers: which ones can be built, all if left out. learn: how much of the game is in it, as in save.learn (0 if left out). from: seconds of night that count as passed (monsters are stronger).
+//   trails: { a: degrees (0 right, 90 bottom), bend, wave, shift }. sites: [x, z]. put: barrels, graves [x, z]; boulders, springs, ice [x, z, r]. stones: [kind, x, z].
+//   waves: { at, over, trail: index | 'all' | 'around', n: { monster: how many } }. The map is won when all of them are beaten.
+//   before, after, during[].say: lines of a scene, { who, say, look: [x, z] }. during also has at (seconds) or first (a monster). cast: villagers by the fire.
+import { ENEMIES, HEROES, TOWERS, THEMES, STONES, FOLK, GUESTS } from './data.js';
+import { rng } from './rng.js';
+
+export const GOALS = {
+  win:     { text: () => 'Keep the fire burning', met: () => true },
+  hearth:  { text: n => `Keep ${Math.round(n * 100)}% of the hearth`, met: (s, n) => s.hearth.hp >= s.hearth.max * n - .5 },
+  health:  { text: n => `Finish with ${Math.round(n * 100)}% health`, met: (s, n) => s.hero.hp >= s.hero.max * n - .5 },
+  time:    { text: n => `Win within ${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')}`, met: (s, n) => s.clock <= n },
+  towers:  { text: n => n ? `Build at most ${n} ${n === 1 ? 'tower' : 'towers'}` : 'Build no towers', met: (s, n) => s.built <= n },
+  build:   { text: n => `Build ${n} ${n === 1 ? 'tower' : 'towers'}`, met: (s, n) => s.built >= n },
+  nobreak: { text: () => 'Lose no tower', met: s => !s.tally.lost },
+  power:   { text: n => `Use your power ${n === 1 ? 'once' : `${n} times`}`, met: (s, n) => s.powerUses >= n },
+  streak:  { text: n => `${n} knockouts in a row`, met: (s, n) => s.tally.combo >= n },
+};
+// The stars of a chapter light a picture in the sky, three for each map: points on a field of 100 by 100, and the lines between them.
+export const SKIES = [
+  { name: 'The Lamp', at: [[50, 48], [42, 65], [58, 65], [50, 23], [33, 31], [67, 31], [27, 43], [73, 43], [28, 77], [72, 77], [37, 91], [63, 91], [38, 15], [62, 15], [50, 5]],
+    line: [[0, 1], [0, 2], [1, 2], [3, 4], [3, 5], [4, 5], [4, 6], [5, 7], [6, 8], [7, 9], [8, 10], [9, 11], [10, 11], [3, 12], [3, 13], [12, 14], [13, 14]] },
+];
+// Who stands by the fire in these scenes.
+export const castOf = lines => [...new Set((lines || []).map(l => l.who).filter(w => FOLK[w] || GUESTS[w]))];
+export const goalText = g => GOALS[g.k].text(g.n);
+// Which stars this win earns, one yes or no for each goal. A lost map earns none.
+export const earned = (sim, map) => map.goals.map(g => sim.over === 'win' && GOALS[g.k].met(sim, g.n));
+export const STAR_PAY = 15; // embers for each new star
+
+export const mapsOf = story => story.flatMap(c => c.maps);
+export const starsAt = (save, id) => (save.story[id]?.stars || []).filter(Boolean).length;
+export const starSum = (save, maps) => maps.reduce((n, m) => n + starsAt(save, m.id), 0);
+// A map opens once the one before it is won.
+export function isOpen(story, save, id) { const l = mapsOf(story), i = l.findIndex(m => m.id === id); return i === 0 || !!save.story[l[i - 1]?.id]?.won; }
+export const nextMap = (story, id) => { const l = mapsOf(story); return l[l.findIndex(m => m.id === id) + 1]; };
+// The map to play next: the first one not won yet, or the last.
+export const current = (story, save) => mapsOf(story).find(m => !save.story[m.id]?.won) || mapsOf(story).at(-1);
+
+// Every monster of the map with the second it appears, in order. Kinds are mixed within a wave, bosses come at its end.
+export function muster(map, seed) {
+  const r = rng(seed), out = [];
+  map.waves.forEach((w, i) => {
+    const l = Object.entries(w.n).flatMap(([type, n]) => Array.from({ length: Math.max(1, Math.round(n * (ENEMIES[type].boss ? 1 : map.count || 1))) }, () => ({ type, k: ENEMIES[type].boss ? 2 : r() }))).sort((a, b) => a.k - b.k);
+    l.forEach((q, j) => out.push({ at: w.at + (w.over || 0) * j / l.length, type: q.type, trail: w.trail ?? 0, wave: i, j }));
+  });
+  return out.sort((a, b) => a.at - b.at);
+}
+// Mistakes in a map that would spoil it; tools/story.mjs prints them. sim: the map loaded into a Sim, to measure sites against its trails.
+export function faults(m, sim) {
+  const bad = [], R = (x, z) => Math.hypot(x, z), no = (what, k, all) => { if (!all[k]) bad.push(`no ${what} called ${k}`); };
+  no('season of light', m.theme, THEMES); if (m.hero) no('hero', m.hero, HEROES); (m.towers || []).forEach(k => no('tower', k, TOWERS)); (m.stones || []).forEach(q => no('stone', q[0], STONES)); (m.cast || []).forEach(k => no('villager', k, FOLK));
+  m.sites.forEach((q, i) => {
+    const r = R(...q); if (r < 6 || r > 23) bad.push(`site ${i} is ${r.toFixed(1)} from the hearth`);
+    m.sites.slice(i + 1).forEach((o, j) => { if (R(q[0] - o[0], q[1] - o[1]) < 5) bad.push(`sites ${i} and ${i + j + 1} are too close`); });
+    for (const [x, z, br] of m.put?.boulders || []) if (R(q[0] - x, q[1] - z) < br + 1.6) bad.push(`site ${i} is inside a boulder`);
+    if (sim) m.trails.forEach((_, j) => { const w = sim.offTrail({ x: q[0], z: q[1] }, j); if (w < 2.2) bad.push(`site ${i} stands ${w.toFixed(1)} from the middle of trail ${j}`); });
+  });
+  for (const w of m.waves) { for (const k in w.n) no('monster', k, ENEMIES); if (typeof w.trail === 'number' && !m.trails[w.trail]) bad.push(`no trail ${w.trail}`); }
+  for (const g of m.goals) no('goal', g.k, GOALS); if (m.goals.length !== 3) bad.push('needs three goals');
+  const lines = [...(m.before || []), ...(m.after || []), ...(m.during || []).flatMap(q => q.say)];
+  for (const l of lines) { if (l.who && l.who !== 'otter' && !HEROES[l.who] && !FOLK[l.who] && !GUESTS[l.who] && !ENEMIES[l.who]) bad.push(`nobody called ${l.who}`); if (l.say.length > 130) bad.push(`a line of ${l.say.length} letters: ${l.say.slice(0, 30)}...`); }
+  for (const q of m.during || []) if (q.first && !m.waves.some(w => w.n[q.first])) bad.push(`waits for ${q.first}, which never comes`);
+  return bad;
+}

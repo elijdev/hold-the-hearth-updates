@@ -1,7 +1,7 @@
 // The things in the world. Figures, buildings and nature are KayKit models (see kit.js); small effects are built from simple shapes here.
 import * as T from '../vendor/three.module.min.js';
 import { geo, join } from './kit.js';
-import { LOOK, HEROES, FOLK } from './data.js';
+import { LOOK, HEROES, FOLK, GUESTS } from './data.js';
 const C = (h, k = 1) => { const c = new T.Color(h); return [c.r * k, c.g * k, c.b * k]; };
 export const G = {
   box: (x, y, z) => new T.BoxGeometry(x, y, z), ball: (r, d = 1) => new T.IcosahedronGeometry(r, d), cone: (r, h, n = 7) => new T.ConeGeometry(r, h, n),
@@ -25,7 +25,13 @@ export const FIGURES = Object.keys(SIZE);
 export const PLAIN = ['imp', 'husk', 'wisp', 'spitter', 'snuffer', 'sapper']; // these also have a lighter copy, name + '_s'
 export const enemyGeo = (k, plain) => geo(plain ? k + '_s' : BODY[k] || k, { dye: k === 'king' ? [LOOK.king.robe, LOOK.king.horn] : k === 'antler' ? [LOOK.king.body] : [] });
 export const heroGeo = id => geo(id, { dye: [HEROES[id].coat] });
-export const folkGeo = id => geo('f_' + FOLK[id].body, { dye: [FOLK[id].coat] });
+export const folkGeo = (id, F = FOLK[id] || GUESTS[id]) => geo('f_' + F.body, { dye: [F.coat] });
+// The empty chair of the story: home-made, a little crooked, with a blanket over its back for whoever is late. Its front looks along +z.
+export const chairGeo = () => merge([
+  ...[[-.36, .34, .03], [.36, .34, -.04]].map(([x, z, t]) => [G.cyl(.06, .075, .56, 6), DARK, [x, .28, z], [0, 0, t]]), ...[[-.36, .04], [.36, -.03]].map(([x, t]) => [G.cyl(.055, .08, 1.5, 6), DARK, [x, .75, -.34], [-.1, 0, t]]),
+  [G.box(.92, .1, .84), WOOD, [0, .58, 0], [0, .03, 0]], [G.box(.7, .13, .07), WOOD, [0, .92, -.38], [-.1, 0, .03]], [G.box(.72, .15, .07), WOOD, [0, 1.3, -.42], [-.1, 0, -.04]],
+  [G.box(.5, .56, .05), 0x2f7d79, [.04, 1.14, -.33], [-.12, 0, .05]], [G.box(.5, .06, .2), 0x2f7d79, [.05, 1.42, -.42], [-.1, 0, .05]], [G.box(.5, .4, .05), 0x2f7d79, [.05, 1.22, -.5], [-.06, 0, .05]], [G.box(.51, .07, .055), 0xe9b45c, [.03, .94, -.305], [-.12, 0, .05]],
+]);
 
 // Towers: a stone base with the weapon on top. The head turns.
 const TOWER = { crossbow: 0x3f8f4a, mortar: 0xc23a2e, bell: 0xf0a52a, coil: 0x2f78c4 };
@@ -63,6 +69,15 @@ const bush = (s, { leaf = 0x4f8a48 } = {}) => merge([[-.42, .3, 0, .5], [.36, .3
 const log = () => join([['lumber', [0, 0, 0], [0, 0, 0], 1.6]]);
 export const decorGeo = () => LOOK.decor.map(([name, s, o]) => name === 'bush' ? bush(s, o) : name === 'log' ? log() : join([[name, [0, 0, 0], [0, 0, 0], s, o]]));
 export const marshGeo = (name, s) => join([[name, [0, .03, 0], [0, 0, 0], s]]);
+// The stones in the woods: a leaning slab on a ring of cobbles with a sign cut into it that glows. The strongbox is a chest on a stump.
+const SIGN = {
+  wish: k => [[new T.OctahedronGeometry(.3), k, [0, 1.75, .36], , [1, 1.4, .4], 1], [G.box(.12, .5, .1), k, [0, 1, .42], , , 1]],
+  dare: k => [[G.box(.13, 1, .1), k, [0, 1.5, .39], [0, 0, .7], 1, 1], [G.box(.13, 1, .1), k, [0, 1.5, .39], [0, 0, -.7], 1, 1]],
+  crow: k => [[G.ball(.36, 1), k, [0, 1.65, .3], , [1.1, 1, .5], 1], [G.box(.4, .3, .16), k, [0, 1.28, .4], , 1, 1], ...[-.16, .16].map(x => [G.ball(.11, 1), 0x1c2a2a, [x, 1.65, .47]]), ...[-.07, .07].map(x => [G.box(.04, .2, .05), 0x1c2a2a, [x, 1.22, .48]])],
+  pond: k => [[G.ring(.34, .07, 16), k, [0, 1.65, .4], , 1, 1], [G.ring(.34, .07, 16), k, [0, 1.15, .42], , 1, 1]],
+};
+export const stoneGeo = (kind, colour) => kind === 'box' ? join([['stump', [0, 0, 0], [0, 0, 0], 4.2], ['chest', [0, .62, 0], [0, .3, 0], .95], ...around(6, 1.25, (x, z, a, i) => [i % 2 ? 'rock1' : 'rock2', [x, 0, z], [0, a * 3, 0], 1.3])])
+  : join([[merge([[G.rock(1), 0x8d9288, [0, 1.15, 0], [0, .3, 0], [.78, 1.45, .42]], [G.rock(.8), 0x7a8078, [.1, .35, -.05], [.2, .9, 0], [1.05, .6, .75]], ...SIGN[kind](colour)])], ...around(7, 1.2, (x, z, a, i) => [i % 2 ? 'rock2' : 'rock1', [x, 0, z], [0, a * 2.3, 0], 1.3])]);
 export const shotGeo = {
   bolt: () => merge([[G.ball(.2, 1), 0xffb43a, [0, 0, .08], , [1, 1, 1.3]], [G.cone(.18, .8, 7), 0xff6a2b, [0, 0, -.4], [-1.57, 0, 0]]]),
   comet: () => merge([[G.ball(.36, 1), 0xffe08a], [G.cone(.34, 1.5, 7), 0xff5a24, [0, 0, -.75], [-1.57, 0, 0]]]),
@@ -72,6 +87,7 @@ export const shotGeo = {
   log: () => join([['lumber', [0, .1, 0], [0, 1.571, 0], 2.1]]), spear: () => merge([[G.cyl(.05, .05, 2, 6), 0xf6e2a8, [0, 0, -.2], [1.57, 0, 0]], [G.cone(.17, .7, 4), 0xbdf6ff, [0, 0, 1.1], [1.57, 0, 0]]]),
   trap: () => merge([[G.cyl(.62, .66, .12, 10), 0x4a4f52, [0, .06, 0]], [G.cyl(.18, .2, .2, 8), 0xe0a23a, [0, .12, 0]], ...around(9, .56, (x, z, a) => [G.cone(.1, .42, 4), 0xd6dcdc, [x, .26, z], [-Math.cos(a) * .35, 0, Math.sin(a) * .35]])]),
   candle: () => merge([[G.cyl(.2, .26, .9, 8), 0xf4ead0, [0, .45, 0]], [G.cyl(.34, .4, .12, 9), 0x8a5a34, [0, .06, 0]], [G.ball(.1, 0), 0xfff0b0, [0, 1, 0], , , 1]]),
+  find: () => merge([[G.ball(.42, 1), 0xb8603a, [0, .4, 0], , [1, .9, 1]], [G.cyl(.16, .24, .2, 8), 0x8a3f28, [0, .8, 0]], [G.ring(.2, .06, 10), 0xffd27a, [0, .76, 0], [1.57, 0, 0], 1, .7], [G.cone(.22, .3, 7), 0xd87f4a, [0, 1, 0], [3.14, 0, 0]]]),
   xp: () => merge([[new T.OctahedronGeometry(.26), 0x2fe6d0, [0, 0, 0], , [.8, 1.25, .8]]]), chest: () => join([['chest', [0, 0, 0], [0, 0, 0], .95]]), stew: () => join([['mug', [0, .25, 0], [0, 0, 0], 1.15]]),
 };
 // A house starts as a cleared lot with a stack of material, becomes a frame, and is finished from halfway on. A flag goes up at the last level.
