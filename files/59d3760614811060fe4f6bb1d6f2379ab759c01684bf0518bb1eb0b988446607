@@ -2,7 +2,7 @@
 import { FOLK, GUEST_T, TASKS, TASK_REWARD, MODS, HEROES, RELICS, MEDALS } from './data.js';
 import { rng, hash, pick, today } from './rng.js';
 const KEY = 'hold-the-hearth.v1';
-const fresh = () => ({ embers: 0, heroes: ['ash'], hero: 'ash', camp: {}, night: 1, best: 0, runs: 0, streak: { n: 0, last: '' }, daily: { date: '', best: 0 }, tasks: { date: '', prog: {}, paid: [] }, stats: { kills: 0, built: 0, events: 0, streak: 0 }, chest: { date: '', n: 0 }, boost: false, deeds: {}, fresh: [], met: [], crafts: [], folk: [], came: '', coat: {}, weapon: '', land: '', season: 'forest', learn: 0, skill: 'leap', stick: 'locked', lefty: false, sound: true, music: true, gentle: false });
+const fresh = () => ({ embers: 0, heroes: ['ash'], hero: 'ash', camp: {}, night: 1, best: 0, runs: 0, streak: { n: 0, last: '' }, daily: { date: '', best: 0 }, tasks: { date: '', prog: {}, paid: [] }, stats: { kills: 0, built: 0, events: 0, streak: 0 }, chest: { date: '', n: 0 }, boost: false, deeds: {}, fresh: [], met: [], crafts: [], folk: [], came: '', coat: {}, weapon: '', land: '', season: 'forest', learn: 0, tutor: 0, slid: 0, skill: 'leap', stick: 'locked', lefty: false, sound: true, music: true, gentle: false });
 export let save = fresh();
 const folkGoals = () => Object.fromEntries(save.folk.map(k => [k, 1]));
 // The next traveller, whoever that is, and whether they can come in today (one a day).

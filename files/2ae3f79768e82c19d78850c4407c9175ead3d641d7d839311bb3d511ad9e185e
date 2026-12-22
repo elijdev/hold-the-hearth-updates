@@ -1,0 +1,74 @@
+// Achievements. Each has one or more steps; every step is a star and pays embers once.
+// get returns how far the player is, from the save. Early steps come in the first runs, the last ones take months.
+import { save, store } from './save.js';
+import { HEROES, RELICS, FOLK, CAMP, PATHS, WEAPONS, OMENS, SKILLS, THEMES, SEASONS } from './data.js';
+const n = v => v.toLocaleString('en'), st = k => save.stats[k] || 0, foe = k => save.stats.foe?.[k] || 0, set = k => save.stats.sets?.[k]?.length || 0, size = o => Object.keys(o).length;
+const COMMON = ['imp', 'wisp', 'husk', 'spitter', 'snuffer', 'sapper', 'brute', 'warden'], hours = v => v / 3600;
+const D = (group, id, icon, name, steps, text, get) => ({ group, id, icon, name, steps, text, get });
+export const DEEDS = [
+  D('The long night', 'dawn', 'ember', 'Dawnbringer', [1, 10, 50, 150], v => v === 1 ? 'Reach dawn' : `Reach dawn ${v} times`, () => Math.max(st('wins'), save.night - 1)),
+  D('The long night', 'night', 'moon', 'Deeper Dark', [1, 2, 3, 4, 6], v => `Win Night ${v}`, () => save.night - 1),
+  D('The long night', 'level', 'up', 'Night Scholar', [10, 14, 18, 22], v => `Reach level ${v} in one run`, () => st('level')),
+  D('The long night', 'score', 'crown', 'Song of the Village', [2000, 5000, 7500, 10000], v => `Score ${n(v)} in one run`, () => save.best),
+  D('The long night', 'daily', 'star', 'Faithful Watch', [1, 7, 30, 100, 365], v => `Play Tonight's run on ${v} ${v === 1 ? 'day' : 'different days'}`, () => st('streak')),
+  D('The long night', 'gold', 'coin', 'Golden Nights', [1, 10, 50], v => `Earn the gold medal ${v === 1 ? 'once' : `${v} times`} in Tonight's run`, () => st('gold')),
+  D('The long night', 'time', 'haste', 'Sleepless', [1, 10, 40], v => `Keep the fire lit for ${v} ${v === 1 ? 'hour' : 'hours'} in total`, () => hours(st('time'))),
+
+  D('The journey', 'far', 'boots', 'The Long Road', [2, 4, 7, 12, 20], v => `Save village ${v} on one journey`, () => st('far')),
+  D('The journey', 'saved', 'ember', 'Keeper of Many Fires', [5, 50, 250], v => `Save ${v} villages after the first`, () => st('saved')),
+
+  D('The hunt', 'kills', 'skull', 'Monster Hunter', [1000, 10000, 100000, 500000], v => `Defeat ${n(v)} monsters`, () => st('kills')),
+  D('The hunt', 'boss', 'horn', 'Giant Slayer', [1, 15, 100, 400], v => v === 1 ? 'Defeat a boss' : `Defeat ${v} bosses`, () => st('bosses')),
+  D('The hunt', 'streak', 'axe', 'Unbroken', [100, 500, 1500, 3000], v => `Reach a streak of ${n(v)}`, () => st('combo')),
+  D('The hunt', 'brute', 'tooth', 'Tree Feller', [25, 500, 5000], v => `Defeat ${n(v)} brutes`, () => foe('brute')),
+  D('The hunt', 'sapper', 'crossbow', 'Tower Guard', [50, 1000, 7500], v => `Defeat ${n(v)} sappers`, () => foe('sapper')),
+  D('The hunt', 'snuffer', 'winter', 'Keep It Dry', [50, 1000, 7500], v => `Defeat ${n(v)} snuffers`, () => foe('snuffer')),
+  D('The hunt', 'warden', 'magnet', 'Shieldbreaker', [20, 300, 2500], v => `Defeat ${n(v)} wardens`, () => foe('warden')),
+  D('The hunt', 'thief', 'coin', 'Not So Fast', [1, 15, 60], v => v === 1 ? 'Catch the golden thief' : `Catch the golden thief ${v} times`, () => foe('thief')),
+  D('The hunt', 'every', 'spyglass', 'Know Them All', [COMMON.length], v => `Defeat 500 of each of the ${v} common monsters`, () => COMMON.filter(k => foe(k) >= 500).length),
+
+  D('Towers and fire', 'built', 'mortar', 'Builder', [10, 100, 500, 1500], v => `Build ${n(v)} towers`, () => st('built')),
+  D('Towers and fire', 'raised', 'repair', 'Master Mason', [20, 300, 1500, 4000], v => `Upgrade towers ${n(v)} times`, () => st('upgraded')),
+  D('Towers and fire', 'paths', 'bell', 'Every Trade', [2, size(PATHS)], v => v === size(PATHS) ? `Raise all ${v} level 3 tower types` : `Raise ${v} different level 3 tower types`, () => set('paths')),
+  D('Towers and fire', 'fire', 'mend', 'Warm Hands', [50, 80, 95], v => `Win with the hearth never below ${v}%`, () => st('low')),
+  D('Towers and fire', 'whole', 'up', 'Not One Stone', [1], () => 'Win without losing a tower, with at least 4 built', () => st('whole')),
+  D('Towers and fire', 'mono', 'coil', 'Stubborn', [1], () => 'Win with only one kind of tower', () => st('mono')),
+  D('Towers and fire', 'few', 'wood', 'Bare Bones', [1], () => 'Win with 3 towers or fewer', () => st('few')),
+
+  ...Object.keys(HEROES).map(h => D('Heroes', 'h_' + h, h, `${HEROES[h].name}'s Road`, [1, 10, 30], v => `Reach dawn ${v === 1 ? '' : `${v} times `}as ${HEROES[h].name}`, () => save.stats.hw?.[h] || 0)),
+  D('Heroes', 'all4', 'might', 'Four Friends', [size(HEROES)], () => 'Unlock every hero', () => save.heroes.length),
+  D('Heroes', 'power', 'second', 'Full Power', [10, 250, 1000, 3000], v => `Use a hero power ${n(v)} times`, () => st('powers')),
+  D('Heroes', 'fused', 'bolt', 'Fire and Iron', [1, 3, 5, size(WEAPONS)], v => v === size(WEAPONS) ? `Make all ${v} fusions, across every hero` : v === 1 ? 'Fuse a weapon with a tower' : `Make ${v} different fusions`, () => set('fused')),
+  D('Heroes', 'moves', 'leap', 'Light Feet', [size(SKILLS)], v => `Win with each of the ${v} movement skills`, () => set('skills')),
+  D('Heroes', 'clean', 'cloak', 'Untouched', [60, 150, 300], v => `Go ${v === 60 ? 'a minute' : `${v / 60} minutes`} from the start without being hurt`, () => st('clean')),
+  D('Heroes', 'nodash', 'boots', 'Feet on the Ground', [1], () => 'Win without using Dash', () => st('nodash')),
+
+  D('The village', 'folk', 'heal', 'Open Door', [1, 5, size(FOLK)], v => v === 1 ? 'Guide a traveller home' : v === size(FOLK) ? `Guide all ${v} travellers home` : `Guide ${v} travellers home`, () => save.folk.length),
+  D('The village', 'camp', 'timber', 'A Real Village', [3, 12, Object.values(CAMP).reduce((a, c) => a + c.max, 0)], (v, last) => last ? 'Finish every house' : `Raise houses ${v} times`, () => Object.values(save.camp).reduce((a, b) => a + b, 0)),
+  D('The village', 'events', 'star', 'Helping Hand', [5, 50, 250, 750], v => `Finish ${v} events`, () => st('events')),
+  D('The village', 'relics', 'phoenix', 'Collector', [4, 10, size(RELICS)], v => v === size(RELICS) ? `Hold every relic at least once` : `Hold ${v} different relics`, () => set('relics')),
+  D('The village', 'deals', 'drum', 'Deal Maker', [3, size(OMENS)], v => v === size(OMENS) ? `Bear all ${v} curses of the cursed road` : `Bear ${v} different curses`, () => set('omens')),
+  D('The village', 'lands', 'boots', 'Wanderer', [2, size(THEMES)], v => v === size(THEMES) ? `Win in all ${v} lands` : `Win in ${v} different lands`, () => set('lands')),
+  D('The village', 'trip', 'boots', 'Mind the Cat', [100, 3000, 30000], v => `Let the otter cat knock over ${n(v)} monsters`, () => st('trip')),
+  D('The village', 'seasons', 'sapling', 'All Year Round', [2, size(SEASONS)], v => v === size(SEASONS) ? `Win in all ${v} seasons` : `Win in ${v} different seasons`, () => set('seasons')),
+];
+export const PAY = [5, 15, 40, 100, 250]; // embers for the first, second, third... star
+export const STARS = DEEDS.reduce((a, d) => a + d.steps.length, 0);
+export const stars = () => DEEDS.reduce((a, d) => a + (save.deeds[d.id] || 0), 0);
+const RANKS = [[0, 'Spark'], [8, 'Kindler'], [25, 'Torchbearer'], [50, 'Firekeeper'], [80, 'Nightwarden'], [STARS, 'Keeper of the Hearth']];
+export const rank = () => RANKS.findLast(([k]) => stars() >= k)[1];
+export const nextRank = () => RANKS.find(([k]) => stars() < k);
+// Gives every star that has been reached since last time. Returns [name, star, embers] for each deed that moved.
+export function settle() {
+  const out = []; for (const d of DEEDS) { const had = save.deeds[d.id] || 0, v = d.get(); let k = had, e = 0; while (k < d.steps.length && v >= d.steps[k]) e += PAY[k++]; if (k > had) { save.deeds[d.id] = k; save.embers += e; if (!save.fresh.includes(d.id)) save.fresh.push(d.id); out.push([d.name, k, e]); } }
+  if (out.length) store(); return out;
+}
+// Adds one finished run to the long-term counters that achievements read.
+export function count(sim) {
+  const S = save.stats, T = sim.tally, won = sim.over === 'win', add = (k, v) => S[k] = (S[k] || 0) + v, top = (k, v) => S[k] = Math.max(S[k] || 0, v), sets = S.sets ||= {}, put = (k, ...v) => sets[k] = [...new Set([...(sets[k] || []), ...v])];
+  add('bosses', sim.bossKills); add('trip', sim.tally.trip || 0); add('upgraded', sim.upgraded); add('powers', sim.powerUses); add('time', Math.round(sim.clock)); top('combo', T.combo); if (sim.stage < 2) { top('level', sim.level); top('clean', Math.floor(T.clean ?? sim.t)); }
+  const F = S.foe ||= {}; for (const k in T.foe) F[k] = (F[k] || 0) + T.foe[k];
+  put('paths', ...sim.towers.map(t => t.path).filter(Boolean)); put('fused', ...Object.keys(sim.weapons).filter(k => sim.weapons[k].fused)); put('omens', ...sim.omens); put('relics', ...Object.keys(sim.relics));
+  if (!won) return; top('far', sim.stage); if (sim.stage > 1) { add('saved', 1); put('lands', sim.map.theme); return; } add('wins', 1); const H = S.hw ||= {}; H[sim.heroId] = (H[sim.heroId] || 0) + 1; put('skills', sim.skill); put('lands', sim.map.theme); put('seasons', save.season); top('low', Math.floor(T.low * 100));
+  if (!T.lost && sim.built >= 4) S.whole = 1; if (sim.built && new Set(sim.towers.map(t => t.type)).size === 1) S.mono = 1; if (sim.built <= 3) S.few = 1; if (!T.dash) S.nodash = 1;
+}

@@ -1,5 +1,5 @@
 // The game rules. No drawing and no browser calls here, so a run can also be simulated in Node.
-import { GUEST_T, RUN, ENEMIES, TOWERS, TOWER_MAX, PATHS, THEMES, ADJECTIVES, FEATURES, SKILLS, RELICS, OMENS, EVENTS, WEAPONS, PASSIVES, HEROES, BOSSES, BONDS, CHAMPS, LOCALS, TRIP, VILLAGES, GIFTS } from './data.js';
+import { GUEST_T, OTTER, RUN, ENEMIES, TOWERS, TOWER_MAX, PATHS, THEMES, ADJECTIVES, FEATURES, SKILLS, RELICS, OMENS, EVENTS, WEAPONS, PASSIVES, HEROES, BOSSES, BONDS, CHAMPS, LOCALS, TRIP, VILLAGES, GIFTS } from './data.js';
 import { rng, pick } from './rng.js';
 
 const CRAFT = .45, BESIDE = 56; // damage a full ring adds, and how close a tower must be to Odile (squared)
@@ -61,6 +61,7 @@ export class Sim {
     this.acc = { chase: 0, march: 0 }; this.bossI = 0; this.bossList = BOSSES.map(l => learn > 1 ? l[Math.floor(this.rs() * l.length)] : l[0]); this.id = 0; this.ev = [];
     this.tally = { foe: {}, combo: 0, low: 1, clean: null, lost: 0, dash: 0 }; // what achievements want to know about a run
     this.grid = Array.from({ length: GRID * GRID }, () => []);
+    this.cat = { x: 1.6, z: 5, a: 0, mode: 'stand', t: 0, cd: 14, still: 0, v: 0 };
     if (trip) this.arrive(trip);
   }
   // Takes up a journey: the same hero with everything they have learned, in a new village.
@@ -305,6 +306,7 @@ export class Sim {
   // A new village starts quietly, so there is time to build.
   ease() { return this.stage > 1 ? Math.min(1, .3 + this.clock / 40) : 1; }
   spawner(dt) {
+    if (this.drill) return; // the tutorial sends its own monsters
     const t = this.t, c = this.m.count, bossUp = this.enemies.some(e => e.boss) ? .75 : 1, T = this.trails.length;
     this.waveT -= dt;
     if (this.waveT <= 0) {
@@ -579,6 +581,27 @@ export class Sim {
     this.shots = this.shots.filter(s => s.t > 0);
   }
 
+  // The otter cat keeps close to the hero. When monsters crowd in it slides through them on its belly and small ones fall over for a moment.
+  // It never hurts anything and nothing hurts it. modes: stand, run, crouch, slide.
+  otter(dt) {
+    const c = this.cat, h = this.hero, O = OTTER; c.t += dt; c.cd -= dt;
+    if (c.mode === 'crouch') { if (c.t >= O.wind) { c.mode = 'slide'; c.t = 0; c.hit = new Set(); this.emit('slide', { x: c.x, z: c.z }); } return; }
+    if (c.mode === 'slide') {
+      const sp = O.reach / O.time; c.x += Math.sin(c.a) * sp * dt; c.z += Math.cos(c.a) * sp * dt;
+      this.near(c.x, c.z, .75, e => { if (e.boss || c.hit.has(e.id)) return; c.hit.add(e.id); const s = (e.x - c.x) * Math.cos(c.a) - (e.z - c.z) * Math.sin(c.a) > 0 ? 1 : -1, big = e.r > .7; if (!big) e.stun = Math.max(e.stun || 0, O.down); e.kx += (Math.cos(c.a) * s + Math.sin(c.a)) * (big ? .5 : 2); e.kz += (-Math.sin(c.a) * s + Math.cos(c.a)) * (big ? .5 : 2); this.emit('topple', { x: e.x, z: e.z, n: c.hit.size }); });
+      if (c.t >= O.time) { this.tally.trip = (this.tally.trip || 0) + c.hit.size; c.mode = 'run'; c.t = 0; } return;
+    }
+    // Beside the hero, on the side it is already on.
+    const dx = c.x - h.x, dz = c.z - h.z, d = Math.hypot(dx, dz) || 1; if (d > 17) { const a = h.a + Math.PI; c.x = h.x + Math.sin(a) * 9; c.z = h.z + Math.cos(a) * 9; }
+    if (c.cd <= 0 && !this.drill && d < 6) {
+      c.cd = .4; const n = Array(12).fill(0); let all = 0; this.near(c.x, c.z, O.reach, e => { if (e.boss || e.r > .7) return; const ex = e.x - c.x, ez = e.z - c.z; if (Math.hypot(e.x - h.x, e.z - h.z) > 8) return; all++; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, f = ex * Math.sin(a) + ez * Math.cos(a), s = Math.abs(ex * Math.cos(a) - ez * Math.sin(a)); if (f > .3 && s < 1.1) n[i]++; } });
+      const b = n.indexOf(Math.max(...n)); if (all >= O.crowd && n[b] >= 3) { c.mode = 'crouch'; c.t = 0; c.cd = O.cd; c.a = b / 12 * TAU; return; }
+    }
+    if (d > (c.mode === 'run' ? 1.7 : 2.9)) { const sp = Math.min(O.speed * (d > 7 ? 1.7 : 1), 3 + (d - 1.5) * 4); c.mode = 'run'; c.v = sp; const q = Math.atan2(-dx, -dz); c.a += Math.atan2(Math.sin(q - c.a), Math.cos(q - c.a)) * Math.min(1, dt * 12); c.x += Math.sin(c.a) * sp * dt; c.z += Math.cos(c.a) * sp * dt; c.still = 0; }
+    else { c.mode = 'stand'; c.still += dt; }
+    for (const [q, m] of [[this.hearth, this.hearth.r + .35], ...this.boulders.map(b => [b, b.r + .3]), ...this.towers.map(b => [b, 1.1])]) { const ox = c.x - q.x, oz = c.z - q.z, l = Math.hypot(ox, oz) || .01; if (l < m) { c.x = q.x + ox / l * m; c.z = q.z + oz / l * m; } }
+  }
+
   // ---- pickups and levels ----
   // What the villagers do during a run. Nothing here needs a button.
   village(dt) {
@@ -587,7 +610,7 @@ export class Sim {
     if (this.folk.has('hanne') && (this.dogT -= dt) <= 0) { this.dogT = 25; let n = 0; for (const g of this.gems) if (g.kind === 'xp') { g.pull ||= 8; n++; } if (n) this.emit('fetch'); }
   }
   pickups(dt) {
-    this.village(dt);
+    this.village(dt); this.otter(dt);
     const h = this.hero, R = this.magnet() ** 2;
     for (const g of this.gems) {
       const d = d2(g, h); if (!g.pull && d < R) g.pull = 6;
