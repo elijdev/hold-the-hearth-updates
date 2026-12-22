@@ -1,6 +1,8 @@
-# Hold the Hearth updates
+# Three Fires Left updates
 
-The Hold the Hearth Android app downloads new versions of the game from here. Nothing in this repository is edited by hand: `tools/publish.mjs` in the game's source writes it.
+The game was called Hold the Hearth before, which is why this repository has that name.
+
+The Three Fires Left Android app downloads new versions of the game from here. Nothing in this repository is edited by hand: `tools/publish.mjs` in the game's source writes it.
 
 - `latest.json`: the newest version, with the hash and size of every file, signed.
 - `files/`: the game files, each named after its SHA-256 hash.

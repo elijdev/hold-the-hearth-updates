@@ -193,11 +193,11 @@ body:has(.dim) :is(#hint,#toast,#beast){visibility:hidden}.card.road p{text-alig
 /* The opening: studio, then the game's logo with a fire that grows as things load (js/open.js). */
 #load{position:absolute;inset:0;z-index:9;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 44%,#1f4644,#12292b 62%,#0c1c1e);color:var(--snow);text-align:center;transition:opacity .4s}#load.out{opacity:0;pointer-events:none}
 .logo,.studio{display:grid;justify-items:center;animation:rise .5s both}@keyframes rise{from{opacity:0}}
-.logo svg{width:clamp(96px,26vmin,170px);height:auto;overflow:visible}.logo .fire{transform-box:fill-box;transform-origin:50% 100%;transform:scale(calc(.3 + .7*var(--p,0)));transition:transform .5s}
-.logo strong{font:700 clamp(60px,21vmin,132px)/.78 "Grenze Gotisch",serif;margin-top:10px;text-shadow:0 4px 0 #0c1c1e}.logo strong span{display:block;font-size:.5em;line-height:1;color:var(--gold)}
+.logo svg{width:clamp(150px,42vmin,270px);height:auto;overflow:visible}.logo .fire{transform-box:fill-box;transform-origin:50% 100%;/* one fire after another catches as the game loads */transform:scale(clamp(.22,calc(.22 + (var(--p,0)*3 - var(--n))*.78),1));transition:transform .5s}
+.logo strong{font:700 clamp(46px,17vmin,112px)/.8 "Grenze Gotisch",serif;margin-top:10px;text-shadow:0 4px 0 #0c1c1e}.logo strong{text-align:center;white-space:nowrap}.logo strong span{display:block;font-size:.58em;line-height:1;color:var(--gold)}
 .logo .bar{width:min(210px,56vw);height:9px;margin-top:30px;background:#0c1c1e;border-radius:6px;overflow:hidden}.logo .bar i{display:block;height:100%;background:var(--gold);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .35s}
 .logo p{margin:9px 0 0;font-size:15px;color:#b9cdc4;max-width:300px}.logo .btn{margin-top:16px}.studio img{max-width:min(360px,64vw);max-height:38vh}.studio b{font-size:clamp(26px,8vmin,44px);line-height:1.1;margin-top:14px}
-@media(max-height:480px) and (min-aspect-ratio:1/1){.logo{grid-template-columns:auto auto;column-gap:26px;align-items:center}.logo svg{grid-row:1/4;width:36vh}.logo strong{font-size:27vh;margin:0;text-align:left;justify-self:start}.logo .bar{margin-top:16px;justify-self:start}.logo p{justify-self:start;margin-top:5px}}
+@media(max-height:480px) and (min-aspect-ratio:1/1){.logo{grid-template-columns:auto auto;column-gap:26px;align-items:center}.logo svg{grid-row:1/4;width:min(52vh,34vw)}.logo strong{font-size:min(23vh,11vw);margin:0;text-align:left;justify-self:start}.logo .bar{margin-top:16px;justify-self:start}.logo p{justify-self:start;margin-top:5px}}
 
 /* The tutorial points at one thing at a time with a slow ring, and can be left at any moment. */
 .point{animation:point 1.4s ease-in-out infinite alternate!important}@keyframes point{from{box-shadow:0 0 0 3px #ffc24a}to{box-shadow:0 0 0 9px #ffc24a66}}#acts .point{border-radius:50%}
@@ -229,3 +229,6 @@ body:has(.scene) :is(#hud .right,#acts,#stick,#toast,#hint,#beast,#find){visibil
 .tell{max-width:560px;margin:0 auto}.tell .chap{margin-top:10px}.more{text-align:center;color:#a9cfc6;margin:0 0 20px}.panel .sky svg{height:130px}
 @media(min-width:700px) and (min-height:600px){.tell{max-width:760px}.sky svg{height:210px}.panel .sky svg{height:180px}}
 @media(max-height:520px){.tell{display:grid;grid-template-columns:200px 1fr;gap:14px;align-items:center;max-width:none}.sky svg{height:96px}.panel .sky svg{height:84px}.more{margin:0}}
+.say.flip canvas{transform:scaleX(-1)}.scene>:not(.heavens){z-index:1}
+.heavens{position:absolute;inset:0 0 auto;height:60%;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;padding:78px 4px 0;background:linear-gradient(#0b1b28 64%,#0b1b2800);animation:dawn 2.2s both;pointer-events:none}.heavens svg{width:50%;height:26%;min-height:0;flex:none}.heavens path{fill:none;stroke:#f3d99a8c;stroke-width:.9}.heavens g{fill:#ffe9b0}.heavens .halo{opacity:.2}.heavens .late{animation:dawn 1.6s var(--t) both}
+@media(orientation:landscape){.heavens{padding:14px 90px 30px;height:58%}.heavens svg{width:20%;height:78%}}
