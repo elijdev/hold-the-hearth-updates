@@ -62,6 +62,8 @@ export class View {
     this.rangeM = new T.Mesh(new T.RingGeometry(.975, 1, 72).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .38, depthWrite: false })); this.rangeM.position.y = .07; S.add(this.rangeM);
     // A thin ring that keeps the hero easy to find in a crowd.
     this.mark = new T.Mesh(new T.RingGeometry(.88, 1, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xfff3d0, transparent: true, opacity: .4, depthWrite: false })); S.add(this.mark);
+    // A ring in the logo's water blue under the otter cat, so its pale fur is never lost among pale monsters or on snow.
+    this.ripple = new T.Mesh(new T.RingGeometry(.84, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x62dcec, transparent: true, opacity: .8, depthWrite: false })); S.add(this.ripple);
     // It fills up as the hero plays the way they are good at (sim.craft).
     const mg = new T.RingGeometry(.8, 1.08, 48, 1, Math.PI / 2, Math.PI * 2).rotateX(-Math.PI / 2); this.fill = new T.Mesh(mg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, depthWrite: false })); S.add(this.fill);
     // Fire
@@ -97,10 +99,10 @@ export class View {
   // The otter cat. In a run the sim moves it; by the fire at home it sleeps, wakes, plays with its pebble, and likes to be petted.
   otter(S, dt, opt) {
     const c = S.cat, o = this.cat ||= new Otter(this.scene), T0 = this.time; this.glee -= dt; this.petT -= dt; let pose = c.mode, x = c.x, z = c.z, a = c.a, k = Math.min(1, (c.v || 0) / 7);
-    if (opt.title) { const tall = this.cam.aspect < 1, base = Math.PI / 2 - S.trails[0], b = base + (tall ? .06 : .4), r = tall ? 5.5 : 5.1, q = T0 % 46; x = Math.sin(b) * r; z = Math.cos(b) * r; a = b + (tall ? .35 : -.5); pose = this.petT > 0 ? (this.petT > .9 ? 'roll' : 'up') : q < 9 ? 'stand' : q < 22 ? 'up' : q < 24 ? 'stand' : 'sleep'; if (pose === 'sleep') a -= .9; }
+    if (opt.title) { const tall = this.cam.aspect < 1, base = Math.PI / 2 - S.trails[0], b = base + (tall ? .06 : .4), r = tall ? 5.5 : 5.1, q = T0 % 46; x = Math.sin(b) * r; z = Math.cos(b) * r; a = b + (tall ? .35 : -.5); pose = this.petT > 0 ? (this.petT > .9 ? 'roll' : 'up') : q < 8 ? 'stand' : q < 18 ? 'up' : q < 20 ? 'stand' : q < 32 ? 'float' : 'sleep'; if (pose === 'sleep') a -= .9; }
     else if (S.over === 'win' || (this.glee > 0 && pose === 'stand')) pose = 'cheer'; else if (S.over) pose = 'crouch'; else if (pose === 'stand' && c.still > 1.6) pose = 'up';
     if (!opt.title && pose !== 'run' && pose !== 'slide' && pose !== 'crouch') { const q = Math.atan2(S.hero.x - x, S.hero.z - z), f = c.still > .4 ? q : a; c.a += Math.atan2(Math.sin(f - c.a), Math.cos(f - c.a)) * Math.min(1, dt * 5); a = c.a; }
-    const G = o.g; if (opt.title || Math.hypot(G.position.x - x, G.position.z - z) > 8) { G.position.set(x, 0, z); G.rotation.y = a; } G.position.set(x, 0, z); G.scale.setScalar(opt.title ? 1.15 : 1.02); G.rotation.y += Math.atan2(Math.sin(a - G.rotation.y), Math.cos(a - G.rotation.y)) * (dt ? Math.min(1, dt * 16) : 1); o.step(Math.min(dt, .05), pose, k); this.blob.add(x, .03, z, 0, .5);
+    const G = o.g; if (opt.title || Math.hypot(G.position.x - x, G.position.z - z) > 8) { G.position.set(x, 0, z); G.rotation.y = a; } G.position.set(x, 0, z); G.scale.setScalar(opt.title ? 1.15 : 1.02); G.rotation.y += Math.atan2(Math.sin(a - G.rotation.y), Math.cos(a - G.rotation.y)) * (dt ? Math.min(1, dt * 16) : 1); o.step(Math.min(dt, .05), pose, k); this.blob.add(x, .03, z, 0, .5); this.ripple.visible = !opt.title && !S.over; this.ripple.position.set(x, .06, z); this.ripple.scale.setScalar(.92 + Math.sin(this.time * 2.4) * .04);
     if (pose === 'slide' && dt > 0) { if (Math.random() < dt * 40) this.fx.puffs(x, .1, z, 1, LOOK.dust, .6, .7, .5, 0, .6); }
   }
   // Is this point of the screen on the otter cat?
