@@ -1,6 +1,7 @@
 // The game rules. No drawing and no browser calls here, so a run can also be simulated in Node.
 import { GUEST_T, HEAL, DREAD, OTTER, RUN, ENEMIES, TOWERS, TOWER_MAX, PATHS, THEMES, ADJECTIVES, FEATURES, SKILLS, RELICS, OMENS, EVENTS, WEAPONS, PASSIVES, HEROES, BOSSES, BONDS, CHAMPS, LOCALS, TRIP, VILLAGES, GIFTS, FINDS, LUCK, STONES, WOODS } from './data.js';
 import { rng, pick } from './rng.js';
+import { muster } from './tale.js';
 
 const CRAFT = .45, BESIDE = 56; // damage a full ring adds, and how close a tower must be to Odile (squared)
 const TAU = Math.PI * 2, CELL = 3, GRID = 32;
@@ -36,14 +37,14 @@ const WILES = {
 
 export class Sim {
   // mods: merged rule multipliers; camp: permanent upgrade levels.
-  constructor({ seed = 1, hero = 'ash', mods = {}, camp = {}, night = 1, theme = '', skill = 'leap', learn = 9, boost = 0, folk = [], guest = '', weapon = '', trip = null, relics = Object.keys(RELICS).filter(k => !RELICS[k].goal) } = {}) {
+  constructor({ seed = 1, hero = 'ash', mods = {}, camp = {}, night = 1, theme = '', skill = 'leap', learn = 9, boost = 0, folk = [], guest = '', weapon = '', trip = null, map = null, relics = Object.keys(RELICS).filter(k => !RELICS[k].goal) } = {}) {
     this.rs = rng(seed); this.rc = rng(seed ^ 0x9e3779b9);
     const m = this.m = { eSpeed: 1, xp: 1, might: 1, hp: 1, count: 1, eHp: 1, wood: 1, tower: 1, towerCost: 1, startWood: 0, hearth: 1, heroSpeed: 1, towerRate: 1, haste: 1, chase: 1, brute: 1, sapper: 1, snuffer: 1, charge: 1, mend: 0, ...mods };
     this.night = night; m.eHp *= .94 * (1 + .18 * (night - 1)); m.count *= 1 + .06 * (night - 1); this.nightDmg = 1 + .08 * (night - 1);
     if (learn === 1) m.count *= 1.2; const H = this.H = HEROES[hero]; // fewer kinds of danger, so a few more of them
     this.heroId = hero; this.camp = camp; this.folk = new Set(folk.filter(Boolean)); m.eHp *= 1 + .015 * this.folk.size; // monsters keep pace with the help you get
      this.guest = guest; this.dogT = 25; this.kitT = 3;
-    this.t = this.t0 = trip ? TRIP.t0 : 0; this.over = null; this.revived = false; this.stage = 1; this.depth = 1; this.mast = {}; this.slots = RUN.weaponSlots; this.bossAt = RUN.bossAt;
+    this.story = map; this.t = this.t0 = trip ? TRIP.t0 : map?.from || 0; this.over = null; this.revived = false; this.stage = 1; this.depth = 1; this.mast = {}; this.slots = RUN.weaponSlots; this.bossAt = RUN.bossAt;
     const hp = Math.round((H.hp + 8 * (camp.health || 0)) * m.hp);
     this.hero = { x: 0, z: 4, hp, max: hp, a: 0, moving: false, inv: 0, hurt: 0, vx: 0, vz: 0, dash: 0, dashCd: 0 };
     const hh = Math.round((500 + 50 * (camp.hearth || 0)) * m.hearth);
@@ -56,13 +57,14 @@ export class Sim {
     this.orbit = 0; this.lanterns = []; this.traps = []; this.candles = []; this.whirls = []; this.beamA = 0; this.walked = 0; this.craft = 0; this.wave = 0; this.waveT = 2; this.trailsOn = [];
     this.skill = skill; this.learn = learn; this.seen = new Set(); this.sel = null; this.skillCd = 0; this.makeMap(theme);
     this.pool = relics; this.relics = {}; this.pendingRelic = 0; this.pendingRoad = 0; this.omens = []; this.roads = []; this.champs = 0; this.champT = 0; this.champN = 0; this.eventI = 0; this.event = null; this.eventsDone = 0;
+    if (map) { this.queue = muster(map, seed); this.ahead = 0; this.waveNow = -1; this.stones = (map.stones || []).map(([kind, x, z], i) => ({ id: -1 - i, kind, x, z, prog: 0, t: 0 })); m.eHp *= map.hp || 1; }
     this.eventList = []; const kinds = Object.keys(EVENTS); while (this.eventList.length < RUN.events.length) this.eventList.push(...pick(this.rs, kinds, 4)); if (this.eventList[0] === 'storm') this.eventList[0] = 'sled';
     this.charge = 0; this.powerUses = 0; this.graveT = 22; this.overtime = 0;
     this.acc = { chase: 0, march: 0 }; this.bossI = 0; this.bossList = BOSSES.map(l => learn > 1 ? l[Math.floor(this.rs() * l.length)] : l[0]); this.id = 0; this.ev = [];
     this.tally = { foe: {}, combo: 0, low: 1, clean: null, lost: 0, dash: 0 }; // what achievements want to know about a run
     this.grid = Array.from({ length: GRID * GRID }, () => []);
     this.dread = 0; this.room = { hero: 0, fire: 0 }; this.calmT = { hero: 9, fire: 9 }; this.stewT = 0;
-    this.finds = {}; this.risk = 0; this.bones = 0; this.marks = 0; this.coalT = 8; this.procs = 0; this.boxes = 0; this.stones = []; this.stoneT = 4; this.rf = rng(seed ^ 0x51ed27); this.power1();
+    this.finds = {}; this.risk = 0; this.bones = 0; this.marks = 0; this.coalT = 8; this.procs = 0; this.boxes = 0; this.stones ||= []; this.stoneT = 4; this.rf = rng(seed ^ 0x51ed27); this.power1();
     this.cat = { x: 1.6, z: 5, a: 0, mode: 'stand', t: 0, cd: 14, still: 0, v: 0 };
     if (trip) this.arrive(trip); this.found = Object.keys(this.finds).length > 0;
   }
@@ -89,7 +91,16 @@ export class Sim {
   }
   get clock() { return this.t - this.t0; }
   mastery(id) { return 1 + TRIP.step * (this.mast[id] || 0); }
+  // A map drawn by hand for the story.
+  drawn(M) {
+    const at = l => (l || []).map(([x, z, r]) => ({ x, z, r: r ?? .8 })), F = M.put || {};
+    this.trails = M.trails.map(t => t.a * Math.PI / 180); this.bends = M.trails.map(t => ({ b: t.bend || 0, f: t.wave || .12, p: t.shift || 0 })); this.map = { name: M.name, desc: '', theme: M.theme, march: 1 }; this.features = [];
+    const kinds = M.towers || Object.keys(TOWERS); this.only = M.towers || null;
+    this.sites = M.sites.map(([x, z], i) => { const q = { x, z, outer: Math.hypot(x, z) > 12, type: kinds[i % kinds.length] }; q.trail = this.trails.findIndex((_, j) => this.offTrail(q, j) < 4.2); return q; });
+    this.boulders = at(F.boulders); this.graves = at(F.graves); this.springs = at(F.springs); this.ice = at(F.ice); this.barrels = at(F.barrels).map(b => ({ ...b, r: .6, fuse: 0, back: 0 }));
+  }
   makeMap(theme) {
+    if (this.story) return this.drawn(this.story);
     const r = this.rs, id = theme || pick(r, Object.keys(THEMES), 1)[0], TH = THEMES[id], second = pick(r, Object.keys(FEATURES).filter(f => f !== TH.feature), 1)[0], F = this.features = [TH.feature, second];
     const n = [2, 3, 3, 3, 4, 4][Math.floor(r() * 6)], off = r() * TAU, step = TAU / n;
     this.trails = Array.from({ length: n }, (_, i) => off + i * step + (r() - .5) * (step - 1.25) * .6); this.bends = this.trails.map(() => ({ b: (r() < .5 ? -1 : 1) * (.1 + r() * .2), f: .09 + r() * .09, p: r() * 2 }));
@@ -192,7 +203,7 @@ export class Sim {
     if (e.type === 'poacher' || e.type === 'ram') this.teles = this.teles.filter(t => t.id !== e.id);
     if (e.type === 'brood') for (let i = 0; i < 9; i++) this.spawn('wisp', e.x + Math.cos(i * .7) * 2, e.z + Math.sin(i * .7) * 2, true);
     if (e.type === 'twin') { const o = this.enemies.find(o => o !== e && o.type === 'twin' && o.hp > 0); if (o) { o.wild = true; o.hp = Math.min(o.max, o.hp + o.max * .2); this.teles = this.teles.filter(t => t.id !== e.id); this.emit('pulse', { x: o.x, z: o.z, r: 5 }); return; } }
-    if (e.boss) { this.bossKills++; if (e.last) { this.over = 'win'; this.emit('win'); return; } if (this.learn > 1 && this.stage < 2) this.pendingRoad++; this.gems.push({ x: e.x, z: e.z, kind: 'chest', v: 1, relic: 1 }); this.teles = this.teles.filter(t => t.id !== e.id); }
+    if (e.boss) { this.bossKills++; if (e.last) { this.over = 'win'; this.emit('win'); return; } if (this.learn > 1 && this.stage < 2 && !this.story) this.pendingRoad++; this.gems.push({ x: e.x, z: e.z, kind: 'chest', v: 1, relic: 1 }); this.teles = this.teles.filter(t => t.id !== e.id); }
     if (this.stewT <= 0 && Math.random() < (this.folk.has('marta') ? .024 : .012) && (this.stewT = (this.folk.has('marta') ? HEAL.cook : HEAL.stew) / (this.stage > 1 ? 1 : HEAL.first))) this.gems.push({ x: e.x, z: e.z + .5, kind: 'stew', v: 25 });
     if (D.xp) { if (this.gems.length > 260) { const g = this.gems.find(g => g.kind === 'xp'); if (g) { g.v += D.xp; return; } } this.gems.push({ x: e.x, z: e.z, kind: 'xp', v: D.xp }); }
   }
@@ -207,7 +218,7 @@ export class Sim {
   // How bold the night is. It watches how safe the player has been, not which upgrades they have.
   weigh(dt) {
     const h = this.hero, H = this.hearth, D = DREAD, ease = this.stage > 1 ? 1 : HEAL.first; this.stewT -= dt; for (const [k, q] of [['hero', h], ['fire', H]]) { const r = q.max * HEAL[k] * ease; this.calmT[k] += dt; this.room[k] = Math.min(r * 2, this.room[k] + r * dt); }
-    if (this.learn < 3 || this.drill) return; const a = h.hp / h.max, b = H.hp / H.max, far = this.stage > 1, top = far ? 1e9 : D.first; this.safeT = Math.min(a, b) > .85 ? (this.safeT || 0) + dt : 0; const calm = far ? D.rush * (1 + this.safeT / D.bored) : 1; // the longer nothing gets through, the faster it climbs
+    if (this.learn < 3 || this.drill || this.story) return; const a = h.hp / h.max, b = H.hp / H.max, far = this.stage > 1, top = far ? 1e9 : D.first; this.safeT = Math.min(a, b) > .85 ? (this.safeT || 0) + dt : 0; const calm = far ? D.rush * (1 + this.safeT / D.bored) : 1; // the longer nothing gets through, the faster it climbs
     if (Math.min(a, b) < D.low) this.dread = Math.max(0, this.dread - D.down * dt); else if (a > D.safe && b > D.safe && this.clock > (this.stage > 1 ? 20 : 90)) { const was = this.dread; this.dread = Math.min(top, was + D.up * calm * dt); if (this.stage > 1 && Math.floor(this.dread) > Math.floor(was) && this.dread > (this.bold || 0)) { this.bold = this.dread; this.emit('bold'); } }
   }
   hurtHero(n, by = '') {
@@ -315,8 +326,8 @@ export class Sim {
   spawn(type, x, z, force) {
     const D = ENEMIES[type]; if (this.enemies.length > 200 && !D.boss && !force) return {};
     const R = RUN.R - .5, d = Math.hypot(x, z); if (d > R) { x *= R / d; z *= R / d; }
-    const end = D.boss && (D.last || (this.stage > 1 && this.bossI > 2)), base = D.boss && this.stage > 1 ? (end ? 6500 : 2300) * (type === 'twin' ? .55 : 1) : D.hp; // on the journey any boss can be the last one
-    const hp = base * (D.boss ? this.m.eHp * (1 + .02 * (this.stage > 1 ? 18 : this.level)) * this.depth * this.wild(.6) : this.hpScale());
+    const end = D.boss && (D.last || (!this.story && this.stage > 1 && this.bossI > 2)), base = D.boss && this.stage > 1 ? (end ? 6500 : 2300) * (type === 'twin' ? .55 : 1) : D.hp; // on the journey any boss can be the last one
+    const hp = base * (D.boss ? this.m.eHp * (1 + .02 * (this.stage > 1 ? 18 : this.level)) * this.depth * this.wild(.6) * (this.story?.boss || 1) : this.hpScale());
     const e = { id: ++this.id, type, x, z, hp, max: hp, r: D.r, sp: D.sp * (D.boss || type === 'thief' ? 1 : this.m.eSpeed) * (.9 + Math.random() * .2), dmg: D.dmg * (1 + this.t / 600) * this.nightDmg * (1 + DREAD.dmg * this.danger()), goal: D.goal, boss: D.boss, last: end, kx: 0, kz: 0, slow: 0, flash: 0, cd: 0, act: 2 + Math.random() * 2, a: 0, ph: Math.random() * TAU, born: 0 };
     if (type === 'rockback') e.shell = 8; if (type === 'lurker') e.under = 9;
     this.enemies.push(e); return e;
@@ -335,11 +346,27 @@ export class Sim {
     if (this.learn > 0) this.local().forEach((k, i) => { if (ENEMIES[k].goal === 'hearth' && t > 50 + i * 90) w[k] = 1.6; });
     let s = 0; for (const k in w) s += w[k]; let r = this.rs() * s; for (const k in w) if ((r -= w[k]) <= 0) return k; return 'husk';
   }
-  onTrail(i, type) { const q = this.trailAt(i, RUN.R - 1), e = this.spawn(type, q.x + (this.rs() - .5) * 4, q.z + (this.rs() - .5) * 4); if (e.goal === 'hearth') e.trail = i; return e; }
+  onTrail(i = Math.floor(this.rs() * this.trails.length), type) { const q = this.trailAt(i, RUN.R - 1), e = this.spawn(type, q.x + (this.rs() - .5) * 4, q.z + (this.rs() - .5) * 4); if (e.goal === 'hearth') e.trail = i; return e; }
   // A new village starts quietly, so there is time to build.
   ease() { return this.stage > 1 ? Math.min(1, .3 + this.clock / 40) : 1; }
+  // The story's waves. When the field is empty the next one does not keep the player waiting.
+  script(dt) {
+    const Q = this.queue, all = this.trails.map((_, i) => i); if (Q.length && !this.enemies.length && Q[0].at - this.clock - this.ahead > 3) this.ahead = Q[0].at - this.clock - 3;
+    const now = this.clock + this.ahead;
+    if (Q.length && Q[0].wave > this.waveNow && Q[0].at - now < 3) { const w = this.waveNow = Q[0].wave, t = Q[0].trail; this.wave = w + 1; this.trailsOn = t === 'all' ? all : typeof t === 'number' ? [t] : []; if (this.trailsOn.length) this.emit('wave', { n: this.wave, dirs: this.trailsOn.map(i => this.trails[i]) }); }
+    while (Q.length && Q[0].at <= now) {
+      const { type, trail, j } = Q.shift(), boss = ENEMIES[type].boss; if (trail === 'around' && !boss) { this.ring(type); continue; }
+      const i = trail === 'all' ? j % all.length : trail === 'around' ? 0 : trail; if (!boss) { this.onTrail(i, type); continue; }
+      const q = this.trailAt(i, RUN.R - 6); this.spawn(type, q.x, q.z); if (type === 'twin') { this.spawn(type, q.x + 3, q.z + 3); if (Q[0]?.type === 'twin') Q.shift(); } this.emit('boss', { type });
+    }
+    if (Q.length) this.open(dt);
+    if (!Q.length && !this.enemies.some(e => e.hp > 0) && !this.over) { this.over = 'win'; this.emit('win'); }
+  }
+  // Graves open now and then.
+  open(dt) { if (this.graves.length && (this.graveT -= dt) < 0) { this.graveT = 11; const g = this.graves[Math.floor(this.rs() * this.graves.length)]; for (let i = 0; i < 1.5 + this.t / 75; i++) this.spawn(i % 3 ? 'imp' : 'husk', g.x + (this.rs() - .5) * 2, g.z + (this.rs() - .5) * 2); this.emit('grave', { x: g.x, z: g.z }); } }
   spawner(dt) {
     if (this.drill) return; // the tutorial sends its own monsters
+    if (this.story) return this.script(dt);
     const t = this.t, c = this.m.count * (1 + DREAD.count * Math.min(5, this.danger())), bossUp = this.enemies.some(e => e.boss) ? .75 : 1, T = this.trails.length;
     this.waveT -= dt;
     if (this.waveT <= 0) {
@@ -355,7 +382,7 @@ export class Sim {
     while (this.acc.chase > 1) { this.acc.chase--; this.ring(); }
     this.acc.march += dt * (.16 + t * .0038) * c * bossUp * this.ease() * (this.trailsOn.length ? 1 : 0) * (this.map.march || 1);
     while (this.acc.march > 1) { this.acc.march--; this.onTrail(this.trailsOn[Math.floor(this.rs() * this.trailsOn.length)], this.marcher()); }
-    if (this.graves.length && (this.graveT -= dt) < 0) { this.graveT = 11; const g = this.graves[Math.floor(this.rs() * this.graves.length)]; for (let i = 0; i < 1.5 + t / 75; i++) this.spawn(i % 3 ? 'imp' : 'husk', g.x + (this.rs() - .5) * 2, g.z + (this.rs() - .5) * 2); this.emit('grave', { x: g.x, z: g.z }); }
+    this.open(dt);
     this.runEvent(dt); if (this.m.mend) this.mend('fire', this.m.mend * dt);
     const b = this.bossList[this.bossI];
     if (this.champs && !this.enemies.some(e => e.boss) && (this.champT -= dt) <= 0) { this.champT = 19; this.champion(); }
@@ -377,7 +404,7 @@ export class Sim {
   // Stones in the woods: standing by one fills its ring.
   woods(dt) {
     if (this.f('coal') && (this.coalT -= dt) <= 0) { this.coalT = 6; this.blast(0, 0, 11, this.hearth.max * .07 * this.f('coal') * (1 + this.t / 110) * this.depth ** .8 * this.allDmg, 4); this.emit('pulse', { x: 0, z: 0, r: 11 }); }
-    if (this.learn < 3 || this.drill) return; const h = this.hero; this.stoneT -= dt; if (this.stoneT <= 0 && this.stones.length < WOODS.max) { this.stoneT = this.stones.length < WOODS.few ? .1 : WOODS.back; this.newStone(); }
+    if ((this.learn < 3 || this.drill) && !this.story) return; const h = this.hero; this.stoneT -= dt; if (!this.story && this.stoneT <= 0 && this.stones.length < WOODS.max) { this.stoneT = this.stones.length < WOODS.few ? .1 : WOODS.back; this.newStone(); }
     this.stone = null;
     for (const s of this.stones) {
       s.t += dt; const on = d2(s, h) < WOODS.r ** 2 * 1.2; if (on) this.stone = s; if (s.kind === 'box' && on && this.wood < this.boxCost()) { s.poor = true; continue; } s.poor = false;
@@ -596,7 +623,7 @@ export class Sim {
   // How dangerous the monsters close to the hero or the fire are. The music listens to this.
   peril() { let n = 0; for (const e of this.enemies) { const w = { brute: 2, warden: 2, sapper: 1.4, snuffer: 1, spitter: 1, digger: 1.6, rockback: 1.4, drummer: 1.2, ram: 1.2, poacher: 1, slinger: 1, shade: .8, powder: .8, lurker: .6 }[e.type]; if (w && (e.x * e.x + e.z * e.z < 144 || d2(e, this.hero) < 144)) n += w; } return n; }
   build(type) {
-    const s = this.siteNear(); if (!s || s.tower) return 'Walk to an empty site'; const c = this.towerCost(type); if (this.wood < c) return 'Not enough timber';
+    const s = this.siteNear(); if (!s || s.tower) return 'Walk to an empty site'; if (this.only && !this.only.includes(type)) return 'Not here'; const c = this.towerCost(type); if (this.wood < c) return 'Not enough timber';
     this.spend(c); this.built++; this.marks += this.f('hammer'); const hp = TOWERS[type].hp * (1 + .15 * this.p('wax')), t = s.tower = { id: ++this.id, type, x: s.x, z: s.z, outer: s.outer, lv: 1, path: '', cd: .4, a: 0, ice: 0, hp, max: hp, hurt: 0, broken: false }; this.towers.push(t); this.emit('build', { x: t.x, z: t.z }); return '';
   }
   // path: required when going from level 2 to 3.

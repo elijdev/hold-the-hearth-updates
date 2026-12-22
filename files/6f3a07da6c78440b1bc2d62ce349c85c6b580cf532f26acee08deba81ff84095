@@ -2,13 +2,16 @@ import { Sim } from './sim.js';
 import { View, TINTS } from './view.js';
 import { T, heroGeo, enemyGeo, folkGeo } from './models.js';
 import { still, posed } from './kit.js';
-import { RUN, TOWERS, TOWER_MAX, PATHS, SKILLS, POWERS, RELICS, BEASTS, LESSONS, OMENS, EVENTS, MEDALS, WEAPONS, PASSIVES, HEROES, CAMP, MODS, TASKS, TASK_REWARD, CHEST, BOOST_WOOD, ENEMIES, ENDS, EVENT_END, FOLK, COATS, THEMES, GUEST_T, SEASONS, setSeason, BONDS, ROADS, CHAMPS, LOCALS, LOOK, TRIP, GIFTS, FINDS, RARE, STONES } from './data.js';
-import { save, store, daily, mergeMods, roll, bank, relicPool, relicProgress, nextFolk, guest, hook } from './save.js';
+import { GUESTS, RUN, TOWERS, TOWER_MAX, PATHS, SKILLS, POWERS, RELICS, BEASTS, LESSONS, OMENS, EVENTS, MEDALS, WEAPONS, PASSIVES, HEROES, CAMP, MODS, TASKS, TASK_REWARD, CHEST, BOOST_WOOD, ENEMIES, ENDS, EVENT_END, FOLK, COATS, THEMES, GUEST_T, SEASONS, setSeason, BONDS, ROADS, CHAMPS, LOCALS, LOOK, TRIP, GIFTS, FINDS, RARE, STONES } from './data.js';
+import { save, store, daily, mergeMods, roll, bank, relicPool, relicProgress, bankStory, nextFolk, guest, hook } from './save.js';
 import { DEEDS, STARS, stars, rank, nextRank, settle, count } from './deeds.js';
 import { today } from './rng.js';
 import { audio } from './audio.js';
 import { ads } from './ads.js';
 import { icon } from './icons.js';
+import { Otter } from './otter.js';
+import { STORY } from './story.js';
+import { goalText, earned, starsAt, starSum, castOf, SKIES, isOpen, nextMap, current, mapsOf } from './tale.js';
 
 const $ = s => document.querySelector(s), ui = $('#ui'), hud = $('#hud'), stick = $('#stick');
 const REVIVE_COST = 60, clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, num = n => Math.round(n).toLocaleString('en');
@@ -39,7 +42,7 @@ const drop = e => { if (!e || e.pointerId === joy.id) { joy.id = null; joy.ix = 
 field.addEventListener('pointerup', drop); field.addEventListener('pointercancel', drop); field.addEventListener('lostpointercapture', drop); addEventListener('contextmenu', e => e.preventDefault()); 
 // Turning the phone in a run pauses it, so nothing is lost while the screen moves around.
 let wide = innerWidth > innerHeight, redraw = false;
-addEventListener('resize', () => { redraw = true; setTimeout(homeStick, 60); const w = innerWidth > innerHeight; if (w === wide) return; wide = w; if (state === 'play' && !sim.over) pause(); });
+addEventListener('resize', () => { redraw = true; setTimeout(homeStick, 60); const w = innerWidth > innerHeight; if (w === wide) return; wide = w; if (ui.querySelector('.path')) atlas(); if (state === 'play' && !sim.over) pause(); });
 // In-game buttons act on touch, not on release: browsers send no click for a second finger while the first is steering.
 const press = (b, fn) => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.unlock(); fn(); });
 for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => audio.unlock(), true); addEventListener('blur', () => keys.clear());
@@ -65,11 +68,11 @@ function title() {
   state = 'title'; if (LOOK !== SEASONS[save.season]) { setSeason(save.season); if (port) port.cache = {}; } roll(); settle(); hud.hidden = true; drop(); const d = daily(); night = Math.min(night, save.night);
   sim = new Sim({ seed: 53, hero: save.hero }); sim.t = 80; view.setRun(sim, 53, save); const map = mapOf(d.seed), G = guest(), N = nextFolk();
   screen(`<header><button class="sq" id="set" aria-label="Settings">${icon('gear')}</button><button class="sq ${save.fresh.length ? 'dot' : ''}" id="deeds" aria-label="Achievements">${icon('trophy')}</button><button class="sq" id="how" aria-label="How to play">?</button><span style="flex:1;white-space:nowrap">${save.streak.n ? `${save.streak.n} ${save.streak.n === 1 ? 'night' : 'nights'} kept` : ''}</span>${emberChip()}</header><h1>Hold the Hearth</h1>${N ? `<p class="call">${G ? `<b>${FOLK[N].name}, ${FOLK[N].trade}, is lost.</b> Hold until ${clock(GUEST_T)} to guide them in.` : `<b>${FOLK[save.folk.at(-1)].name} is home.</b> Tomorrow: ${FOLK[N].soon}.`}</p>` : ''}<div class="sp"></div>
-  <div class="play ${save.learn < 2 ? 'flip' : ''}">${save.trip ? `<button class="big trip" id="trip"><strong>Journey</strong><span>${HEROES[save.trip.hero].name}, on to village ${save.trip.stage}</span></button>` : ''}<button class="big ${save.learn < 2 || save.trip ? 'two' : ''}" id="daily"><strong>Tonight's run</strong><span>${save.daily.best ? `${HEROES[d.hero].name}. Best ${num(save.daily.best)}` : `${HEROES[d.hero].name}, new map daily`}</span></button>
+  <div class="play ${save.learn < 2 ? 'flip' : ''}">${STORY.length ? `<button class="big tale" id="tale"><strong>Story</strong><span>${current(STORY, save).name}</span></button>` : ''}${save.trip ? `<button class="big trip" id="trip"><strong>Journey</strong><span>${HEROES[save.trip.hero].name}, on to village ${save.trip.stage}</span></button>` : ''}<button class="big ${save.learn < 2 || save.trip ? 'two' : ''}" id="daily"><strong>Tonight's run</strong><span>${save.daily.best ? `${HEROES[d.hero].name}. Best ${num(save.daily.best)}` : `${HEROES[d.hero].name}, new map daily`}</span></button>
   <div class="night">${save.night > 1 ? `<button class="st" id="nl" aria-label="Easier night" ${night <= 1 ? 'disabled' : ''}>‹</button>` : ''}<button class="big ${save.learn < 2 ? '' : 'two'}" id="free"><strong>Night ${night}</strong><span>${HEROES[save.hero].name}${save.boost ? ', boosted' : save.land ? ', ' + THEMES[save.land].name : ' with ' + SKILLS[save.skill].name}</span></button>${save.night > 1 ? `<button class="st" id="nr" aria-label="Harder night" ${night >= save.night ? 'disabled' : ''}>›</button>` : ''}</div>
   <div class="row"><button class="btn" id="heroes">Heroes</button><button class="btn ${canRaise() ? 'dot' : ''}" id="camp">Village</button><button class="btn" id="relics">Book</button><button class="btn ${save.chest.n ? '' : 'dot'}" id="tasks">Today</button></div></div>`, 'title');
   on('#trip', () => { state = 'sheet'; roadsOn(title); }); // The very first tap on Play leads through the tutorial. It can be skipped, and the ? button plays it again.
-  const first = go => save.runs || save.tutor || save.taught ? go() : tutorial(go); on('#how', () => tutorial()); on('#daily', () => first(() => dailyInfo(d))); on('#free', () => first(() => lesson({ night, hero: save.hero, seed: (Math.random() * 2 ** 32) >>> 0, mods: [] }))); on('#nl', () => { night--; title(); }); on('#nr', () => { night++; title(); }); on('#heroes', heroes); on('#camp', camp); on('#tasks', tasks); on('#relics', relics); on('#set', settings); on('#deeds', deeds);
+  const first = go => save.runs || save.tutor || save.taught ? go() : tutorial(go); on('#how', () => tutorial()); on('#tale', () => first(() => atlas())); on('#daily', () => first(() => dailyInfo(d))); on('#free', () => first(() => lesson({ night, hero: save.hero, seed: (Math.random() * 2 ** 32) >>> 0, mods: [] }))); on('#nl', () => { night--; title(); }); on('#nr', () => { night++; title(); }); on('#heroes', heroes); on('#camp', camp); on('#tasks', tasks); on('#relics', relics); on('#set', settings); on('#deeds', deeds);
 }
 // One short card when a new part of the game opens up.
 function lesson(o) {
@@ -90,8 +93,11 @@ function sheet(name, body, chip = emberChip()) { state = 'sheet'; screen(`<div c
 let port; const POSE = { twin: ['idle', .3], grudge: ['idle', .3], queen: ['raise', .5], ash: ['cast', .3], bram: ['idle', .4], wren: ['idle', .9], odile: ['idle', .4], brute: ['idle', .3], matron: ['raise', .5] };
 function portrait(id, cv) { // one small renderer draws each hero and monster picture once
   if (!port) { const r = new T.WebGLRenderer({ alpha: true, antialias: true, canvas: document.createElement('canvas') }); r.setSize(320, 280, false); const s = new T.Scene(); s.add(new T.HemisphereLight(0xffffff, 0x95b9bb, 2.2)); const l = new T.DirectionalLight(0xffe0b0, 2.4); l.position.set(3, 5, 5); s.add(l); port = { r, s, m: still(), c: new T.PerspectiveCamera(30, 320 / 280, .1, 80), cache: {} }; }
+  if (id === 'otter' && !port.cache.otter) {
+    const s = port.s, o = new Otter(s); o.step(.5, 'up', 0); o.g.rotation.y = .45; o.g.updateMatrixWorld(true); const b = new T.Box3(); o.bones.forEach(q => b.expandByPoint(q.getWorldPosition(new T.Vector3()))); const y = (b.min.y + b.max.y) / 2 + .1, d = (b.max.y - b.min.y + .75) * 1.95; port.c.position.set(0, y + d * .14, d); port.c.lookAt(0, y, 0); port.r.render(s, port.c); const k = document.createElement('canvas'); k.width = 320; k.height = 280; k.getContext('2d').drawImage(port.r.domElement, 0, 0); port.cache.otter = k; s.remove(o.g);
+  }
   if (!port.cache[id]) {
-    const o = new T.Mesh(FOLK[id] ? posed(folkGeo(id), 'idle', .4) : HEROES[id] ? posed(heroGeo(id), ...POSE[id]) : posed(enemyGeo(id), ...(POSE[id] || ['idle', .4])), port.m);
+    const o = new T.Mesh(FOLK[id] || GUESTS[id] ? posed(folkGeo(id), 'idle', .4) : HEROES[id] ? posed(heroGeo(id), ...POSE[id]) : posed(enemyGeo(id), ...(POSE[id] || ['idle', .4])), port.m);
     o.rotation.y = .45; port.s.add(o); const b = new T.Box3().setFromObject(o), q = b.getCenter(new T.Vector3()), z = b.getSize(new T.Vector3()), d = Math.max(z.y, z.x * .86) * 1.72 + z.z * .5; port.c.position.set(q.x, q.y + d * .16, q.z + d); port.c.lookAt(q);
     port.m.color.setRGB(...(TINTS[id] || [1, 1, 1])); port.r.render(port.s, port.c); const k = document.createElement('canvas'); k.width = 320; k.height = 280; k.getContext('2d').drawImage(port.r.domElement, 0, 0); port.cache[id] = k; port.s.remove(o); o.geometry.dispose();
   }
@@ -196,6 +202,74 @@ function journey(q, road, extra) {
   sim = new Sim({ ...o, mods: {}, skill: q.skill, learn: 9, relics: relicPool(), camp: save.camp, folk: q.folk, theme: road.theme, trip: { ...structuredClone(q), ...road } }); if (extra) { sim.wood += 60; sim.hearth.hp = sim.hearth.max; }
   const at = sim.trailAt(sim.trailsOn[0] ?? 0, 10.5); sim.hero.x = at.x; sim.hero.z = at.z; view.setRun(sim, road.seed); const mine = ownFolk(); view.travel(sim, mine, someFolk(mine.length ? 2 : 3, mine)); begin(o, `Village ${sim.stage}: ${road.name}`);
 }
+// ---- the story ----
+// The path of maps, one chapter at a time. Every map shows the stars it has.
+let page = -1;
+// The picture in the sky that a chapter's stars light up. Stars that are new since it was last shown come on softly, one after another.
+const lit = {}; function heaven(m) {
+  const c = STORY.findIndex(c => c.maps.includes(m)), S = SKIES[c]; if (!S) return ''; const on = STORY[c].maps.flatMap(q => three(q.id)), old = lit[c] || on; let k = 0; const late = on.map((v, i) => v && !old[i] ? .5 + k++ * .6 : 0); lit[c] = on; return picture(S, on, late);
+}
+function picture(S, on, late, tag = true) {
+  const X = p => (p[0] - 50) * 1.2 + 100, Y = p => p[1] * .9 + 5, dust = Array.from({ length: 46 }, (_, i) => `<circle cx="${(i * 73.7 + 11) % 200}" cy="${(i * 37.3 + i * i * 1.7) % 100}" r="${.25 + i % 4 * .12}" fill="#cfe3e6" opacity=".45"/>`).join('');
+  return `<svg viewBox="0 0 200 100" role="img" aria-label="${S.name}, ${on.filter(Boolean).length} of ${on.length} stars">${tag ? dust : ''}${S.line.map(([a, b]) => { const A = S.at[a], B = S.at[b], yes = on[a] && on[b], t = Math.max(late[a], late[b]); return `<path d="M${X(A)} ${Y(A)}L${X(B)} ${Y(B)}" class="${yes ? 'on' : ''} ${yes && t ? 'late' : ''}" style="--t:${t + .5}s"/>`; }).join('')}${S.at.slice(0, on.length).map((p, i) => `<g class="${on[i] ? 'on' : ''} ${late[i] ? 'late' : ''}" style="--t:${late[i]}s"><circle cx="${X(p)}" cy="${Y(p)}" r="4.600" class="halo"/><circle cx="${X(p)}" cy="${Y(p)}" r="${on[i] ? 1.9 : 1.1}"/></g>`).join('')}</svg>`;
+}
+// The end of the story: every picture comes back into the sky, one after another.
+let heavenT = 0; const heavens = () => { heavenT = performance.now(); return `<div class="heavens">${SKIES.map((S, c) => picture(S, S.at.map(() => true), S.at.map((_, i) => .6 + c * .9 + i * .12), false)).join('')}</div>`; };
+const starRow = (l, cls = '') => `<span class="st3 ${cls}">${l.map((s, i) => `<i class="${s ? 'on' : ''}" style="--n:${i}">★</i>`).join('')}</span>`, three = id => [0, 1, 2].map(i => !!save.story[id]?.stars[i]);
+function atlas(pick) {
+  const at = current(STORY, save); if (pick || page < 0) page = STORY.findIndex(c => c.maps.some(m => m.id === (pick || at.id))); const C = STORY[page], open = id => isOpen(STORY, save, id);
+  if (sim.story) { sim = new Sim({ seed: 53, hero: save.hero }); sim.t = 80; view.setRun(sim, 53, save); }
+  const n = C.maps.length, flat = innerWidth > innerHeight && innerHeight < 620, pos = i => { const a = 18 + 64 * (.5 + .5 * Math.sin(i * 1.9 + .6)), b = 100 * (i + .5) / n; return flat ? [b, a] : [a, b]; }, line = C.maps.slice(1).map((m, i) => { const [a, b] = pos(i), [c, d] = pos(i + 1), x = (a + c) / 2, y = (b + d) / 2; return `<path class="${open(m.id) ? 'on' : ''}" d="M${a} ${b}C${flat ? `${x} ${b} ${x} ${d}` : `${a} ${y} ${c} ${y}`} ${c} ${d}"/>`; }).join('');
+  sheet('Story', `<div class="tell"><div class="sky">${heaven(C.maps[0])}</div><div class="chap"><button class="btn" id="cl" ${page ? '' : 'disabled'} aria-label="Chapter before">‹</button><div><em>Chapter ${page + 1}</em><strong>${C.name}</strong><p>${C.line}</p></div><button class="btn" id="cr" ${page < STORY.length - 1 ? '' : 'disabled'} aria-label="Next chapter">›</button></div></div>
+    <div class="path" style="--n:${n}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${line}</svg>${C.maps.map((m, i) => { const ok = open(m.id), [x, y] = pos(i); return `<button class="spot ${ok ? '' : 'shut'} ${m.id === at.id && !save.story[m.id]?.won ? 'here' : ''}" data-m="${m.id}" style="left:${x}%;top:${y}%" ${ok ? '' : 'disabled'}><b>${ok ? i + 1 : icon('lock')}</b><span>${ok ? m.name : '???'}</span>${ok ? starRow(three(m.id)) : ''}</button>`; }).join('')}</div>`, `<span class="emb sum">★<b>${starSum(save, C.maps)}/${n * 3}</b></span>`);
+  on('#cl', () => { page--; atlas(); }); on('#cr', () => { page++; atlas(); }); on('[data-m]', b => brief(mapsOf(STORY).find(m => m.id === b.dataset.m)));
+}
+// What to do on this map, before it starts.
+function brief(m) {
+  const S = save.story[m.id], got = three(m.id), H = m.hero || save.hero, i = STORY.find(c => c.maps.includes(m)).maps.indexOf(m); state = 'sheet';
+  screen(`<div class="panel brief"><h2>${m.name}</h2><div class="who"><canvas></canvas><div>${m.goals.map((g, k) => `<p class="${got[k] ? 'on' : ''}"><i>★</i>${goalText(g)}</p>`).join('')}</div></div><p class="how">${m.hero ? `You play as ${HEROES[H].name}.` : `You play as ${HEROES[H].name}. Change that under Heroes.`}</p>${S?.won && (m.before || m.after) ? '<button class="btn" id="again">Watch the scenes</button>' : ''}<div class="row"><button class="btn" id="back">Back</button><button class="btn hot" id="go">Play</button></div></div>`, 'dim');
+  portrait(H, ui.querySelector('canvas')); on('#back', () => atlas(m.id)); on('#go', () => enter(m)); on('#again', () => { setMap(m); tell3(m.before, () => { home3(); gather(m, m.after, true); tell3(m.after, () => atlas(m.id)); }); });
+}
+// Whoever speaks in a scene can be seen in it. Friends stand around the fire, to the left first, so the empty chair stays in view; monsters nobody has beaten yet wait where the scene looks.
+function gather(m, lines, after) {
+  const past = mapsOf(STORY), known = w => FOLK[w] || GUESTS[w] || HEROES[w] || after || past.slice(0, past.indexOf(m)).some(q => q.waves.some(v => v.n[w])); let at = [0, -22]; const spot = {}; for (const l of lines || []) { if (l.look && Math.hypot(...l.look) > 12) at = l.look; spot[l.who] ||= at; }
+  for (const w of castOf(lines)) for (const key of w === 'twin' ? ['twin', 'twin2'] : [w]) {
+    if (w === sim.heroId || view.folk[key]) continue; if (!known(w)) { const [x, z] = spot[w], q = Math.min(1, 13.5 / Math.hypot(x, z)), o = key === 'twin2' ? 2.6 : 0; view.stand(w, x * q + o, z * q, Math.atan2(-x, -z), key, true); continue; }
+    const i = Object.keys(view.folk).length, a = 2.5 + i * .72, r = ENEMIES[w] ? 3.9 : 3.5; view.stand(w, Math.cos(a) * r, Math.sin(a) * r, Math.atan2(-Math.cos(a), 1), key);
+  }
+}
+function setMap(m) {
+  const hero = m.hero || save.hero, o = { hero, night: 1, seed: m.seed || 1, mods: [] }; run = { ...o, map: m, trip: null, watched: false, reroll: false, paths: {}, asides: (m.during || []).slice() };
+  sim = new Sim({ ...o, mods: {}, skill: save.skill, learn: m.learn ?? 0, relics: relicPool(), folk: [], map: m }); if (m.wood !== undefined) sim.wood = m.wood; // no village upgrades: a story map is the same challenge for everybody
+  hud.hidden = true;
+  view.setRun(sim, o.seed); gather(m, [...(m.cast || []).map(who => ({ who })), ...(m.before || []), ...(m.during || []).flatMap(q => q.say).filter(l => !ENEMIES[l.who])]); return o;
+}
+// The fight is for the hero: heroes and monsters who only came to talk step aside.
+const home3 = () => { for (const k in view.folk) if (!FOLK[k] && !GUESTS[k]) view.leave(k); };
+function enter(m) { const o = setMap(m), go = () => { home3(); (save.story[m.id] ||= { stars: [], won: false }).seen = true; store(); begin(o, m.name); }; save.story[m.id]?.seen ? go() : tell3(m.before, go); }
+// A scene: one line at a time, with the face of whoever speaks. Tap for the next line, or skip them all. mid: the fight waits behind it.
+let tale = { look: null, mid: false, skip() {} };
+function tell3(lines, then, mid = false) {
+  if (!lines?.length) return then(); state = 'scene'; drop(); if (mid) ads.play(false); let i = -1, t0 = 0, last = '', side = 1, stars = ''; const end = () => { tale.look = null; ui.innerHTML = ''; then(); };
+  const step = () => { if (++i >= lines.length) return end(); const L = lines[i], name = L.who === 'otter' ? OTTER_NAME : L.who === 'twin' ? 'Shield Sister' : HEROES[L.who]?.name || (FOLK[L.who] || GUESTS[L.who])?.name || ENEMIES[L.who]?.name || ''; if (L.who && (L.who !== last || L.who === 'twin')) { side = 1 - side; last = L.who; } if (L.act) view.act3(L.act); if (L.act === 'stars') stars = heavens(); t0 = performance.now(); audio.play(L.who === 'otter' ? 'pet' : 'card', { i });
+    const S = !mid && (L.look && Math.hypot(...L.look) > 12 && Object.values(view.folk).find(q => Math.hypot(q.x, q.z) > 8) || view.folk[L.who]), far = S && Math.hypot(S.x, S.z) > 8; tale.look = far ? { x: S.x * .75, z: S.z * .75 } : L.look ? { x: L.look[0], z: L.look[1] } : mid ? null : L.who === 'otter' ? { x: sim.cat.x, z: sim.cat.z } : { x: sim.hero.x * .6, z: sim.hero.z * .6 };
+    screen(`${stars}<button class="btn skip" id="skip">Skip</button><button class="say ${L.who === 'twin' && side ? 'flip' : ''} ${L.who ? side ? 'right' : '' : 'told'}">${L.who ? '<canvas></canvas>' : ''}<span>${name ? `<strong>${name}</strong>` : ''}<p>${L.say}</p></span><em>${i + 1 < lines.length ? 'Tap to go on' : mid ? 'Tap to fight on' : 'Tap to finish'}</em></button>`, i ? 'low scene still' : 'low scene'); if (L.who) portrait(L.who, ui.querySelector('canvas'));
+    on('#skip', end); ui.querySelector('.say').addEventListener('click', () => { if (performance.now() - t0 > (L.act === 'stars' ? 3500 : L.act ? 1700 : 250) && state === 'scene') step(); }); };
+  tale = { look: null, mid, skip: end }; step();
+}
+// Lines in the middle of a fight: at a time, or when a monster first walks into view.
+function aside() {
+  const now = sim.clock + sim.ahead, L = run.asides, i = L.findIndex(q => q.first ? sim.enemies.some(e => { if (e.type !== q.first || e.born < .4) return false; const [x, y] = view.proj(e.x, e.r, e.z); return x > 24 && x < innerWidth - 24 && y > 100 && y < innerHeight - 60; }) : now >= q.at); if (i < 0) return false; const [q] = L.splice(i, 1);
+  if (save.story[run.map.id]?.won) return false; if (q.first) { sim.seen.add(q.first); if (!save.met.includes(q.first)) { save.met.push(q.first); store(); } } tell3(q.say.map(l => q.first && !l.look ? { ...l, look: (e => [e.x, e.z])(sim.enemies.find(e => e.type === q.first)) } : l), back, true); return true;
+}
+// The end of a map: the scene that follows it, then the stars.
+function tally() {
+  const m = run.map, won = sim.over === 'win', old = !!save.story[m.id]?.won, stars = earned(sim, m), b = bankStory(sim, m, stars), next = nextMap(STORY, m.id); moment = null; hud.classList.remove('cine'); $('#stamp').className = ''; hud.hidden = true; homeStick(); ads.play(false); $('#vig').style.opacity = 0;
+  const show = () => { state = 'results'; if (won) audio.hit('level', .7, 1.1); screen(`<div class="panel"><h2>${won ? m.name : sim.over === 'quit' ? 'Map left' : sim.over === 'hearth' ? 'The hearth went out' : 'You need a rest'}</h2>${won ? `<div class="sky">${heaven(m)}</div>` : `<p class="how">${ENDS[sim.cause] || ''} ${BEASTS[sim.cause]?.how || 'Try again, the night is not over.'}</p>`}<div class="goals">${m.goals.map((g, i) => `<p class="${b.stars[i] ? 'on' : ''}"><i>★</i><span>${goalText(g)}</span>${b.fresh[i] ? '<b>New</b>' : ''}</p>`).join('')}</div>${b.lines.map(l => `<div class="ln"><span>${l[0]}</span><b>+${l[1]}</b></div>`).join('')}<div class="row act"><button class="btn" id="home">Story</button><button class="btn" id="re">Again</button>${won && next ? '<button class="btn hot" id="on">Next</button>' : ''}</div></div>`, 'dim');
+    const leave = async go => { if (adBusy) return; adBusy = true; const shown = won && !run.watched && sim.t > 90 && await ads.between(); adBusy = false; shown ? atlas(m.id) : go(); }; on('#home', () => leave(() => atlas((won && next || m).id))); on('#re', () => leave(() => enter(m))); on('#on', () => leave(() => { atlas(next.id); brief(next); })); };
+  if (won && !old) { sim.gems.length = 0; view.sun1 = null; const h = sim.hero, c = sim.cat; h.x = 0; h.z = 4.4; h.vx = h.vz = 0; c.x = 1.5; c.z = 5.3; home3(); gather(m, m.after, true); /* everybody comes back to the fire */ tell3(m.after, show); } else show();
+}
+const OTTER_NAME = 'Otter cat';
 function toast(t, s = 2.2) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); toastT = s; }
 let guide = null;
 // Finds are told in a small line that leaves the fight alone. Several in a row take turns.
@@ -227,7 +301,7 @@ let meetT = 0, beastT = 0, spot = null;
 function beasts(dt) {
   if ((beastT -= dt) < 0) $('#beast').hidden = true; if ((meetT -= dt) > 0) return; meetT = .3;
   for (const e of sim.enemies) { if (!BEASTS[e.type] || sim.seen.has(e.type) || e.born < .4 || e.under > 0) continue; const [x, y] = view.proj(e.x, e.r, e.z); if (x < 24 || x > innerWidth - 24 || y < 150 * Math.min(1, innerHeight / 700) || y > innerHeight - 60) continue;
-    sim.seen.add(e.type); const first = !save.met.includes(e.type); if (!first && e.type === 'wisp') continue; if (first) { save.met.push(e.type); store(); meet(e); } else { const b = $('#beast'); b.innerHTML = `<canvas></canvas><div><b>${ENEMIES[e.type].name}</b>${BEASTS[e.type].how}</div>`; portrait(e.type, b.firstChild); b.hidden = false; beastT = 4; meetT = 5; } return; }
+    sim.seen.add(e.type); const first = !save.met.includes(e.type); if (!first && e.type === 'wisp') continue; if (run.asides?.some(q => q.first === e.type) && !save.story[run.map.id]?.won) { sim.seen.delete(e.type); continue; } if (first) { save.met.push(e.type); store(); meet(e); } else { const b = $('#beast'); b.innerHTML = `<canvas></canvas><div><b>${ENEMIES[e.type].name}</b>${BEASTS[e.type].how}</div>`; portrait(e.type, b.firstChild); b.hidden = false; beastT = 4; meetT = 5; } return; }
 }
 function meet(e) {
   state = 'meet'; spot = e; drop(); ads.play(false); audio.play('wave'); const B = BEASTS[e.type], t0 = performance.now();
@@ -240,7 +314,8 @@ const KINDS = Object.keys(TOWERS), shop = KINDS.map(k => { const b = document.cr
 let siteAt = null;
 function siteButton() {
   const B = $('#build'), o = sim.over || run.tut?.i < 5 ? null : sim.offer(), at = o && o.do !== 'max' ? o.q : null, fresh = at !== siteAt; siteAt = at; const empty = !!at && !o.t;
-  shop.forEach((b, i) => { b.hidden = !empty; if (!empty) return; const k = KINDS[i], cost = sim.towerCost(k); if (fresh) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } txt(b.children[2], cost ? String(cost) : 'Free'); b.setAttribute('aria-label', `${TOWERS[k].name}, ${cost} timber. ${TOWERS[k].desc}`); b.style.setProperty('--p', Math.min(1, sim.wood / (cost || 1))); b.classList.toggle('ready', sim.wood >= cost); });
+  let slot = sim.only ? KINDS.length - KINDS.filter(k => sim.only.includes(k)).length : 0; // fewer towers sit nearest the thumb
+  shop.forEach((b, i) => { b.hidden = !empty; if (!empty) return; const k = KINDS[i]; if (sim.only && !sim.only.includes(k)) { b.hidden = true; return; } if (b.dataset.s !== String(slot)) b.dataset.s = slot; slot++; const cost = sim.towerCost(k); if (fresh) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } txt(b.children[2], cost ? String(cost) : 'Free'); b.setAttribute('aria-label', `${TOWERS[k].name}, ${cost} timber. ${TOWERS[k].desc}`); b.style.setProperty('--p', Math.min(1, sim.wood / (cost || 1))); b.classList.toggle('ready', sim.wood >= cost); });
   B.hidden = !at || empty; if (B.hidden) return; if (fresh) { B.classList.remove('pop'); void B.offsetWidth; B.classList.add('pop'); }
   const { t, cost } = o, name = { upgrade: `Level ${t.lv + 1}`, repair: 'Repair', rebuild: 'Rebuild' }[o.do]; txt(B.children[0], icon(o.do === 'upgrade' ? 'up' : 'repair')); txt(B.children[1], name); txt(B.children[2], String(cost));
   B.setAttribute('aria-label', `${name}, ${cost} timber`); B.style.setProperty('--p', Math.min(1, sim.wood / cost)); B.classList.toggle('ready', sim.wood >= cost);
@@ -260,16 +335,16 @@ function pathPick(t) {
 let mood = { avg: 0, on: false, t: 0 };
 function feel(dt) { const p = sim.peril(), m = mood; if (sim.enemies.some(e => e.boss)) { m.on = false; m.t = 0; return; } m.t += dt; m.on ? (p < Math.max(2, m.avg * .9) && m.t > 9 || m.t > 36) && (m.on = false, m.t = 0) : p >= Math.max(3, m.avg * 1.3 + 1) && m.t > 14 && (m.on = true, m.t = 0); m.avg += (p - m.avg) * Math.min(1, dt / 30); }
 function scene() {
-  if (state === 'boot') return 'none'; if (state === 'title' || state === 'sheet' || state === 'village') return 'title'; if (state === 'results' && sim.over === 'quit') return 'title';
+  if (state === 'boot') return 'none'; if (state === 'scene' && !tale.mid || state === 'title' || state === 'sheet' || state === 'village') return 'title'; if (state === 'results' && sim.over === 'quit') return 'title';
   if (moment?.k === 'boss' && moment.t < BOOM) return audio.score.now; if (sim.over) { const w = sim.over === 'win' ? 'win' : 'lose', s = audio.score; return s.now === 'title' || (s.now === w && !s.voices.length) ? 'title' : w; }
   const b = sim.enemies.find(e => e.boss); return b ? (b.last ? 'king' : 'boss') : mood.on ? 'danger' : 'fight';
 }
 const el = { xp: $('#xp i'), lvl: $('#lvl'), hp: $('.hp i'), hpT: $('#hpT'), hh: $('.hh i'), hhT: $('#hhT'), clock: $('#clock'), wood: $('#wood') }, txt = (e, v) => { if (e._v !== v) { e._v = v; e.innerHTML = v; } };
 function drawHud(dt) {
-  const s = sim; const up = moment?.k === 'level'; el.xp.style.width = up ? '100%' : Math.min(100, s.xp / s.need() * 100) + '%'; el.xp.parentNode.classList.toggle('full', up); txt(el.lvl, run.tut ? `Tutorial, ${run.tut.i + 1} of ${STEPS.length}` : s.stage > 1 ? `Village ${s.stage}, level ${s.level}` : 'Level ' + s.level); el.hp.style.transform = `scaleX(${s.hero.hp / s.hero.max})`; txt(el.hpT, `You ${Math.ceil(s.hero.hp)}`); el.hh.style.transform = `scaleX(${s.hearth.hp / s.hearth.max})`; el.hh.parentNode.classList.toggle('hit', s.hearth.hurt > 0); el.hp.parentNode.classList.toggle('hit', s.hero.hurt > 0); txt(el.hhT, `Hearth ${Math.ceil(s.hearth.hp)}`);
+  const s = sim; const up = moment?.k === 'level'; el.xp.style.width = up ? '100%' : Math.min(100, s.xp / s.need() * 100) + '%'; el.xp.parentNode.classList.toggle('full', up); txt(el.lvl, run.map ? `${run.map.name}, level ${s.level}` : run.tut ? `Tutorial, ${run.tut.i + 1} of ${STEPS.length}` : s.stage > 1 ? `Village ${s.stage}, level ${s.level}` : 'Level ' + s.level); el.hp.style.transform = `scaleX(${s.hero.hp / s.hero.max})`; txt(el.hpT, `You ${Math.ceil(s.hero.hp)}`); el.hh.style.transform = `scaleX(${s.hearth.hp / s.hearth.max})`; el.hh.parentNode.classList.toggle('hit', s.hearth.hurt > 0); el.hp.parentNode.classList.toggle('hit', s.hero.hurt > 0); txt(el.hhT, `Hearth ${Math.ceil(s.hearth.hp)}`);
   txt(el.clock, clock(s.clock));  txt(el.wood, `${icon('wood')}<b>${s.wood}</b>`);
   const b = s.enemies.find(e => e.boss), B = $('#boss'), dying = moment?.k === 'boss' && moment.t < BOOM; B.hidden = !b && !dying; if (b || dying) { if (b) B.firstElementChild.textContent = ENEMIES[b.type].name; for (const i of B.querySelectorAll('i')) i.style.transform = `scaleX(${b ? Math.max(0, b.hp / b.max) : 0})`; }
-  siteButton(); if (run.tut) { teach(dt); if (state !== 'play') return; } else { feel(dt); hint(); if (!moment || moment.k === 'ramp') beasts(dt); } const D = $('#dash'), Pw = $('#power'), cd = Math.max(0, s.hero.dashCd / s.dashMax()); D.style.setProperty('--p', 1 - cd); D.classList.toggle('ready', cd === 0); const full = s.charge >= 1; Pw.style.setProperty('--p', s.charge); if (full && !Pw.classList.contains('ready')) audio.play('ready'); Pw.classList.toggle('ready', full); Pw.hidden = !full || s.learn < 1;
+  siteButton(); if (run.tut) { teach(dt); if (state !== 'play') return; } else { feel(dt); hint(); if (run.map && !s.over && !moment && aside()) return; if (!moment || moment.k === 'ramp') beasts(dt); } const D = $('#dash'), Pw = $('#power'), cd = Math.max(0, s.hero.dashCd / s.dashMax()); D.style.setProperty('--p', 1 - cd); D.classList.toggle('ready', cd === 0); const full = s.charge >= 1; Pw.style.setProperty('--p', s.charge); if (full && !Pw.classList.contains('ready')) audio.play('ready'); Pw.classList.toggle('ready', full); Pw.hidden = !full || s.learn < 1;
   const Sk = $('#skill'), sc = Math.max(0, s.skillCd / (SKILLS[s.skill].cd * (s.relics.cloak ? .5 : 1))); Sk.style.setProperty('--p', 1 - sc); Sk.classList.toggle('ready', sc === 0); const cb = s.comboT > 0 && s.combo >= 20; $('#combo').hidden = !cb; if (cb) { txt($('#combo'), `${s.combo}<small>${s.frenzy > 0 ? 'Frenzy!' : 'streak'}</small>`); $('#combo').classList.toggle('hot', s.frenzy > 0); }
   tell(dt); { const n = Math.floor(s.danger()), R = $('#risk'); R.hidden = n < 1; if (n > 0) txt(R, `${icon('skull')}${n}`); }
   txt($('#relbar'), Object.keys(s.relics).map(icon).join('')); $('#frost').style.opacity = view.cold * .55 || 0; if ((toastT -= dt) < 0) $('#toast').classList.remove('on'); $('#vig').style.opacity = Math.max(0, s.hero.hurt * 2.4, s.hero.hp < s.hero.max * .3 ? .35 : 0);
@@ -311,7 +386,7 @@ function back() { screen(''); state = 'play'; if (!moment || moment.k === 'level
 function pause() {
   state = 'pause'; drop(); ads.play(false); const own = Object.entries(sim.weapons).map(([id, w]) => `<div class="ln"><span>${w.fused ? WEAPONS[id].fused : WEAPONS[id].name}</span><b>${w.fused ? 'Fused' : 'Level ' + (w.lv + 1) / 2}</b></div>`).join('') + Object.entries(sim.passives).map(([id, l]) => `<div class="ln"><span>${PASSIVES[id].name}</span><b>Level ${Math.floor(l / 2)}</b></div>`).join('') + Object.keys(sim.relics).map(k => `<div class="ln"><span>${RELICS[k].name}</span><b>Relic</b></div>`).join('') + BONDS.filter(b => sim.relics[b[0]] && sim.relics[b[1]]).map(b => `<div class="ln"><span>${b[2]}: ${b[3].toLowerCase()}</span><b>Pair</b></div>`).join('') + Object.entries(sim.mast).map(([k, n]) => `<div class="ln"><span>${MASTERY[k]?.[0] || weaponName(k)}</span><b>Mastery ${+n.toFixed(1)}</b></div>`).join('') + sim.omens.map(k => `<div class="ln"><span>${OMENS[k].name}</span><b>Curse</b></div>`).join('');
   const got = Object.entries(sim.finds).sort((a, b) => FINDS[b[0]].rare - FINDS[a[0]].rare || b[1] - a[1]);
-  screen(`<div class="panel"><h2>Paused</h2>${got.length ? `<div class="bag">${got.map(([k, n]) => `<button class="r${FINDS[k].rare}" data-k="${k}" aria-label="${FINDS[k].name}">${icon(k)}<b>${n}</b></button>`).join('')}</div><p class="what">Tap a find to see what it does.</p>` : ''}<div>${own}</div><button class="btn" id="opt">${icon('gear')}Settings</button><div class="row"><button class="btn" id="end">${run.tut ? 'Leave tutorial' : run.trip ? 'End journey' : 'End run'}</button><button class="btn hot" id="go">Resume</button></div></div>`, 'dim');
+  screen(`<div class="panel"><h2>Paused</h2>${got.length ? `<div class="bag">${got.map(([k, n]) => `<button class="r${FINDS[k].rare}" data-k="${k}" aria-label="${FINDS[k].name}">${icon(k)}<b>${n}</b></button>`).join('')}</div><p class="what">Tap a find to see what it does.</p>` : ''}<div>${own}</div><button class="btn" id="opt">${icon('gear')}Settings</button><div class="row"><button class="btn" id="end">${run.map ? 'Leave map' : run.tut ? 'Leave tutorial' : run.trip ? 'End journey' : 'End run'}</button><button class="btn hot" id="go">Resume</button></div></div>`, 'dim');
   ui.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { const F = FINDS[b.dataset.k]; ui.querySelector('.what').innerHTML = `<b>${F.name}, ${RARE[F.rare].toLowerCase()}.</b> ${F.desc}`; ui.querySelectorAll('[data-k]').forEach(o => o.classList.toggle('on', o === b)); }));
   on('#go', back); on('#end', () => { if (run.tut) return endTutorial(false); sim.over = 'quit'; results(); }); on('#opt', () => options(pause));
 }
@@ -322,6 +397,7 @@ function fallen() { // one revive per run, by ad or by embers
   const up = () => { sim.revive(); audio.play('fuse'); back(); }; on('#ad', async () => { if (adBusy) return; adBusy = true; const ok = await ads.rewarded(); adBusy = false; if (state !== 'fallen') return; if (ok) { run.watched = true; up(); } else fallen(); }); on('#pay', () => { if (save.embers < REVIVE_COST) return; save.embers -= REVIVE_COST; store(); up(); }); on('#no', results);
 }
 function results() {
+  if (run.map) return tally();
   moment = null; hud.classList.remove('cine'); $('#stamp').className = '';
   state = 'results'; hud.hidden = true; homeStick(); ads.play(false); $('#vig').style.opacity = 0; const b = bank(sim, run.daily), won = sim.over === 'win', s = sim;  if (b.unlocked) night = b.unlocked; let doubled = false;
   // A won night opens the road. A journey that is already waiting is only replaced when the player travels on from here.
@@ -378,7 +454,7 @@ export function tick(dt, draw = true) {
     for (const e of sim.ev) { if (e.k !== 'level') view.event(e); if (e.k === 'level' || (e.k === 'kill' && e.r > 1.4)) view.glee = 1.5; if (e.k === 'slide' && !save.slid && !sim.trip) { save.slid = 1; store(); toast('The otter cat knocks small monsters over', 3); } audio.play(e.k, e); notice(e); if (e.k === 'wave') { waveArrows = 3.5; }  if (e.k === 'eventEnd') { toast(EVENT_END[e.type][e.ok ? 0 : 1], 1.6); if (e.ok) audio.hit('level', .6, 1.12); } if (e.k === 'arrive') { toast(`${FOLK[e.id].name} found the fire`, 2.4); audio.play('chest'); } if (e.k === 'find') told.push(e); if (e.k === 'stone' && e.kind !== 'wish' && e.kind !== 'box') toast({ dare: 'Champions come', crow: 'Danger rises', pond: 'One find doubled' }[e.kind], 1.8); if (e.k === 'dared') toast('Dare won', 1.8); if (e.k === 'bold') toast('The night grows bolder', 2.2); if (e.k === 'champ') toast(`${CHAMPS[e.champ]} ${ENEMIES[e.type].name.toLowerCase()}`, 1.6); if (e.k === 'broken') toast(TOWERS[e.type].name + ' destroyed', 1.6); if (e.k === 'grave' && sim.t < 40) toast('The graves open', 1.6); } sim.ev.length = 0;
     waveArrows -= dt; drawHud(real);
     if (sim.over) { drop(); endT += real; if (endT > (sim.over === 'win' ? 5.2 : 1.2)) { endT = 0; sim.over === 'win' ? results() : fallen(); } } else { endT = 0; if (!moment || moment.k === 'ramp' || moment.k === 'stop') { if (sim.pending > 0) { moment = { k: 'level', t: 0 }; drop(); audio.duck(.45, .7, 1); } else if (sim.pendingRelic > 0 || sim.pendingRoad > 0) next(); } } } }
-  if (!draw || (state === 'sheet' && !redraw)) return; redraw = false; const isTitle = state === 'title' || state === 'village' || state === 'sheet'; const m = moment, boss = m?.k === 'boss' && m.t < BOOM + .7; view.render(sim, state === 'play' || isTitle || state === 'results' ? dt : 0, { real, moment: !!m && m.k !== 'ramp', look: boss ? m : null, zoom: calm ? 0 : boss ? .8 : 0, title: isTitle, village: state === 'village', near: state === 'play' ? reach() : null, sel: state === 'play' && !sim.over ? sim.siteNear() : null, spot: state === 'meet' ? spot : null, waveArrows, guide: state === 'play' ? guide : null, spot2: state === 'play' && run.tut?.i === 0 ? run.tut.spot : null, canBuild: state === 'play' && !!siteAt && !siteAt.tower && KINDS.some(k => sim.wood >= sim.towerCost(k)), top: innerHeight < 520 ? 100 : 170, side: Math.max(...['--sl', '--sr'].map(v => parseFloat(getComputedStyle(document.body).getPropertyValue(v)) || 0)), bottom: innerHeight < 520 ? 60 : big() ? 130 : 300 });
+  if (!draw || (state === 'sheet' && !redraw)) return; redraw = false; const aim = state === 'scene' ? tale.look : null, isTitle = state === 'title' || state === 'village' || state === 'sheet'; const m = moment, boss = m?.k === 'boss' && m.t < BOOM + .7; view.render(sim, state === 'play' || isTitle || state === 'results' || state === 'scene' && !tale.mid ? dt : 0, { real, moment: !!m && m.k !== 'ramp', look: boss ? m : aim, zoom: calm ? 0 : boss ? .8 : aim ? .45 : 0, title: isTitle, village: state === 'village', near: state === 'play' ? reach() : null, sel: state === 'play' && !sim.over ? sim.siteNear() : null, spot: state === 'meet' ? spot : null, waveArrows, mute: state === 'scene' && !tale.mid, guide: state === 'play' ? guide : null, spot2: state === 'play' && run.tut?.i === 0 ? run.tut.spot : null, canBuild: state === 'play' && !!siteAt && !siteAt.tower && KINDS.some(k => sim.wood >= sim.towerCost(k)), top: innerHeight < 520 ? 100 : 170, side: Math.max(...['--sl', '--sr'].map(v => parseFloat(getComputedStyle(document.body).getPropertyValue(v)) || 0)), bottom: innerHeight < 520 ? 60 : big() ? 130 : 300 });
   audio.ear.x = view.focus.x; audio.ear.z = view.focus.z; if (state === 'play') for (const e of view.treads) audio.play('tread', e); view.treads.length = 0;
   if (view.stepped) { view.stepped = false; if (state === 'play') audio.play('step'); } if (view.landed) { view.landed = false; if (state === 'play') audio.play('land'); }
 }
@@ -387,7 +463,7 @@ let fpsN = 0, fpsT = 0;
 function frame(now) { requestAnimationFrame(frame); const ms = now - last; if (ms < 4 || (save.fps && ms < 1000 / save.fps - 3)) return; last = now; if (save.showFps && (fpsN++, now - fpsT > 500)) { txt($('#fps'), Math.round(fpsN * 1000 / (now - fpsT)) + ' FPS'); fpsN = 0; fpsT = now; } if (document.hidden || adBusy) return; const dt = Math.min(.05, ms / 1000); if (state === 'play') view.quality(Math.min(ms, 60)); tick(dt); audio.music(scene(), { soft: state === 'pause' || state === 'cards' || state === 'pick' || state === 'meet', night: sim.t / 360 }); }
 addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'play' && !sim.over) pause(); audio.hush(true); } else audio.hush(false); });
 // The Android app's back button. Returns false on the title screen, where back leaves the game.
-window.hthBack = () => { if (state === 'title' || state === 'boot') return false; if (adBusy) return true; if (state === 'play') { if (!sim.over) pause(); } else if (state === 'pause') resume(); else if (state === 'results') $('#home')?.click(); else if (state === 'sheet' || state === 'village') $('#back') ? $('#back').click() : title(); return true; };
+window.hthBack = () => { if (state === 'title' || state === 'boot') return false; if (adBusy) return true; if (state === 'play') { if (!sim.over) pause(); } else if (state === 'pause') resume(); else if (state === 'scene') tale.skip(); else if (state === 'results') $('#home')?.click(); else if (state === 'sheet' || state === 'village') $('#back') ? $('#back').click() : title(); return true; };
 $('#pause').innerHTML = icon('pause'); $('#dash .i').innerHTML = icon('dash'); $('#pause').addEventListener('click', () => { if (state === 'play' && !sim.over) pause(); });
 
 // Lets the browser draw once, so the loading bar can move between the long steps.
