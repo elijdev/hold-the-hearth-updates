@@ -117,7 +117,8 @@ export class View {
     if (won) { base = 'cheer'; row = frame('cheer', tm); k = 0; rx = rz = 0; }
     if (dead) { base = 'die'; A.fall = Math.min(1, A.fall + dt * 1.25); row = part(['die', 0, 1], A.fall); k = 0; rx = rz = 0; } else A.fall = 0;
     if (base !== A.base) { A.old = A.row; A.fade = 1; A.base = base; } A.row = row; if (over < 0 && A.fade > 0) { over = A.old; k = A.fade; up = 0; }
-    H.a = row; H.b = over < 0 ? row : over; H.k = over < 0 ? 0 : k; H.up = up; const flash = h.hurt > .18; K.setRGB(flash ? 2.6 : 1, 1, 1); H.shown = !(h.inv > .4 && !air && !A.power && !A.cheer && !opt.moment && Math.sin(tm * 40) > 0); if (H.shown) H.add(h.x, y, h.z, ry, sx, sy, sz, rx, rz, K); H.end();
+    H.a = row; H.b = over < 0 ? row : over; H.k = over < 0 ? 0 : k; H.up = up; const flash = h.hurt > .18; // Safe from harm shows as a steady pale tint. Blinking would tire the eyes.
+    const safe = h.inv > .4 && !air && !A.power && !A.cheer && !opt.moment; K.setRGB(flash ? 2.2 : safe ? 1.45 : 1, safe ? 1.5 : 1, safe ? 1.7 : 1); H.shown = true; if (H.shown) H.add(h.x, y, h.z, ry, sx, sy, sz, rx, rz, K); H.end();
     const foot = Math.floor(A.ph / length('run') * 2); if (!title && r > .6 && !air && foot !== A.step) { A.step = foot; this.stepped = true; this.fx.puffs(h.x, .12, h.z, S.heroId === 'bram' ? 2 : 1, LOOK.dust, .6, .5, .4, 0, .55); }
     // Afterimages while dashing, leaping or rushing.
     A.img = (A.img || 0) - dt; if ((dash || air || rush) && A.img <= 0) { A.img = rush ? .07 : .035; this.trail.push({ x: h.x, y, z: h.z, a: ry, row, t: .24 }); } for (const q of this.trail) { q.t -= dt; if (q.t > 0) { const e = this.after; e.a = e.b = q.row; e.k = 0; e.add(q.x, q.y, q.z, q.a, sx * (.55 + q.t * 1.9)); } } this.trail = this.trail.filter(q => q.t > 0); this.after.end();
@@ -158,8 +159,13 @@ export class View {
     const [a, b] = sim.trails, at = [a + .72, a + 1.42, a + 2.2, a + 2.95, b + .85, b + 1.72]; Object.keys(CAMP).forEach((id, i) => { const x = Math.cos(at[i]) * 9, z = Math.sin(at[i]) * 9, m = new T.Mesh(houseGeo(id, home.camp[id] || 0, CAMP[id].max), this.lit); m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); m.rotation.y = Math.atan2(-x, -z); g.add(m); });
     home.folk.forEach((id, i) => { const k = a + .5 + (i * 2.4 % (Math.PI * 2 - 1)), r = 4.2 + (i % 3) * .6, x = Math.cos(k) * r, z = Math.sin(k) * r; this.stand(id, x, z, Math.atan2(-x, -z)); if (i % 3 === 2) this.folk[id].clip = 'sit'; });
   }
+  // Arriving at the next village: those who live there wait at the fire, and your own villagers come in behind you.
+  travel(sim, mine, locals) {
+    const i = sim.trailsOn[0] ?? 0, t = sim.trails[i], h = sim.hero; locals.forEach((id, n) => { const a = t + 2.2 + n * .9; this.stand(id, Math.cos(a) * 3.4, Math.sin(a) * 3.4, Math.atan2(h.x - Math.cos(a) * 3.4, h.z - Math.sin(a) * 3.4)); this.folk[id].clip = 'cheer'; });
+    mine.forEach((id, n) => { const q = sim.trailAt(i, 13.5 + n * 1.7), s = n % 2 ? .8 : -.8, x = q.x + Math.cos(t + 1.57) * s, z = q.z + Math.sin(t + 1.57) * s; this.stand(id, x, z, 0); const o = t + (n - (mine.length - 1) / 2) * .5; this.walkers.push({ id, x, z, tx: Math.cos(o) * 3.5, tz: Math.sin(o) * 3.5, stop: .2 }); });
+  }
   setRun(sim, seed, home) {
-    this.dress(); this.fallen = null; this.glows.length = 0; this.pull = 0; this.people(sim, home); this.walker = null; if (home) for (const k of ['boulders', 'graves', 'barrels', 'springs', 'ice']) sim[k] = sim[k].filter(q => k !== 'barrels' && Math.hypot(q.x, q.z) > 13);
+    this.dress(); this.fallen = null; this.glows.length = 0; this.pull = 0; this.people(sim, home); this.walkers = []; if (home) for (const k of ['boulders', 'graves', 'barrels', 'springs', 'ice']) sim[k] = sim[k].filter(q => k !== 'barrels' && Math.hypot(q.x, q.z) > 13);
     for (const m of this.rings) m.visible = false; this.dying = []; this.dawn = 0; for (const k in this.kick) this.kick[k] = 0; this.treads.length = 0; this.nums.length = this.souls.length = 0; this.fx.clear(); for (const m of this.towers.values()) this.scene.remove(m.g); this.towers.clear(); this.setHero(sim.heroId); this.focus.set(sim.hero.x, 0, sim.hero.z);
     if (this.world) { this.scene.remove(this.world); this.world.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); this.gtex.dispose(); }
     const w = this.world = new T.Group(), r = rng(seed ^ 77), N = 1024, SZ = 96, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), P = v => (v / SZ + .5) * N;
@@ -232,7 +238,7 @@ export class View {
       case 'strike': fx.strike(e.x, e.z); break;
       // Sound that travels over the ground: two thin waves, one behind the other.
       case 'pulse': fx.wave(e.x, e.z, e.r, 0xffdc8a, .6, e.r > 3 ? .42 : .8); if (e.r > 3) fx.wave(e.x, e.z, e.r * .72, 0xffdc8a, .55, .25); break;
-      case 'arrive': { const S = this.sim, q = S.trailAt(S.trailsOn[0] || 0, 26); this.stand(e.id, q.x, q.z, 0); this.walker = { id: e.id, x: q.x, z: q.z }; break; }
+      case 'arrive': { const S = this.sim, q = S.trailAt(S.trailsOn[0] || 0, 26); this.stand(e.id, q.x, q.z, 0); this.walkers.push({ id: e.id, x: q.x, z: q.z, stop: 3.3 }); break; }
       case 'home': fx.wave(0, 0, 11, 0xffc24a, .8); for (let i = 0; i < 18; i++) this.mote(rand(2, -2), 1.5, rand(2, -2), i % 2 ? 0xffc24a : 0xff7a2a, .16, 5, 1); break;
       case 'fetch': fx.wave(this.sim.hero.x, this.sim.hero.z, 9, 0x5ff0d8, .5); break;
       case 'gem': { const h = this.sim.hero; if (Math.random() < .6) this.mote(h.x + rand(.5, -.5), .7, h.z + rand(.5, -.5), 0x7ffbe8, .09, 3.5, .35); break; }
@@ -305,7 +311,7 @@ export class View {
     if (this.wasAir && !(h.air > 0)) { this.act.land = 1; this.landed = true; this.fx.slam(h.x, h.z, 3.4, 0x5ff0d8); } this.wasAir = h.air > 0; this.pose(S, this.act.cheer > 0 || S.over ? Math.max(dt, real) : dt, opt); B.add(h.x, .03, h.z, 0, h.air > 0 ? .4 : .62); { const c = S.craft, on = !opt.title && !S.over; this.mark.visible = on; this.mark.position.set(h.x, .055, h.z); this.fill.visible = on && c > .02; this.fill.position.set(h.x, .06, h.z); this.fill.geometry.setDrawRange(0, Math.round(c * 48) * 6); this.fill.material.color.set(HUE[S.heroId]); this.fill.scale.setScalar(c > .97 ? 1.06 + Math.sin(tm * 7) * .05 : 1); if (on && c > .75 && dt > 0 && Math.random() < dt * 14) this.mote(h.x + rand(.7, -.7), .2, h.z + rand(.7, -.7), HUE[S.heroId], .09, 2.4); }
     if ((S.rush > 0 || S.frenzy > 0) && Math.random() < dt * 25) this.mote(h.x + rand(.6, -.6), .4, h.z + rand(.6, -.6), S.rush > 0 ? 0xff7a2a : 0xffd23f, .14, 2.6, .45);
     // Villagers stand or sit by the fire. Today's traveller runs in from the dark.
-    const w = this.walker; if (w) { const m = this.folk[w.id], d = Math.hypot(w.x, w.z); m.a = Math.atan2(-w.x, -w.z); if (d > 3.3) { w.x += Math.sin(m.a) * dt * 6.5; w.z += Math.cos(m.a) * dt * 6.5; m.x = w.x; m.z = w.z; m.clip = 'run'; } else { m.clip = 'cheer'; this.ring(w.x, w.z, 2.4, 0xffc24a, .6); this.walker = null; } }
+    for (const w of this.walkers) { const m = this.folk[w.id], dx = (w.tx || 0) - w.x, dz = (w.tz || 0) - w.z, d = Math.hypot(dx, dz); m.a = Math.atan2(dx, dz); if (d > w.stop) { w.x += Math.sin(m.a) * dt * 6.5; w.z += Math.cos(m.a) * dt * 6.5; m.x = w.x; m.z = w.z; m.clip = 'run'; } else { m.clip = 'cheer'; m.a = Math.atan2(-w.x, -w.z); this.ring(w.x, w.z, 2.4, 0xffc24a, .6); w.done = true; } } if (this.walkers.length) this.walkers = this.walkers.filter(w => !w.done);
     for (const id in this.folk) { const m = this.folk[id], k = FOLK[id].s * .82, b = m.b; let row = frame(m.clip, tm + m.t), over = row, mix = 0; if (id === 'kit' && S.kitA !== undefined && !opt.title) { m.a = Math.PI / 2 - S.kitA; const q = 1 - Math.min(1, Math.max(0, S.kitT) / 1.4); over = frame('throw', q * 1.2, false); mix = q > 0 ? 1 : 0; } b.a = row; b.b = over; b.k = mix; b.up = 1; b.add(m.x, 0, m.z, m.a, k); b.end(); B.add(m.x, .03, m.z, 0, .55 * k); }
     // Enemies
     const full = [0, 45, 90][this.q], many = S.enemies.length > (this.crowded ? full - 20 : full); if (many !== this.crowded) { this.crowded = many; for (const k of PLAIN) this.en[k].m.geometry = (many ? this.plain : this.fine)[k]; }
@@ -349,6 +355,7 @@ export class View {
     let near = null, nd = 8; if (!opt.title) for (const q of S.sites) { const d = Math.hypot(q.x - h.x, q.z - h.z); if (d < nd && !(q.tower?.lv > 3 && !q.tower.broken && q.tower.hp > q.tower.max * .9)) { nd = d; near = q; } } this.step.visible = !!near; if (near) { this.step.position.set(near.x, .06, near.z); this.step.scale.setScalar(RUN.siteR); const on = near === opt.sel; this.step.material.opacity = on ? .95 : Math.max(0, .7 * (1 - (nd - RUN.siteR) / 5)); this.step.material.color.set(on ? 0xffc24a : 0xffffff); }
     for (const b of S.barrels) if (b.back <= 0) { const f = b.fuse > 0; { const q = f ? .5 + .5 * Math.sin(tm * 14) : 0; K.setRGB(1.1 + q * 1.3, 1.1 + q * .7, 1.1 + q * .2); } this.barB.add(b.x, 0, b.z, b.x, f ? 1.12 : 1, undefined, undefined, 0, 0, K); if (f) { this.warn.add(b.x, .07, b.z, 0, 4.4); this.fx.put(FX.star, b.x, 1.4, b.z, .55, 0xffd23f, 1, { rot: tm * 8 }); } }
     this.ghost.visible = !!S.decoy; if (S.decoy) { this.ghost.position.set(S.decoy.x, 0, S.decoy.z); this.ghost.scale.setScalar(1 + Math.sin(tm * 20) * .06); }
+    if (opt.spot2) this.good.add(opt.spot2.x, .05, opt.spot2.z, 0, 1.7 + Math.sin(tm * 3) * .12);
     const E = S.event; this.sled.visible = E?.type === 'sled'; if (this.sled.visible) { this.sled.position.set(E.x, 0, E.z); this.sled.rotation.y = 1; this.good.add(E.x, .05, E.z, 0, 3); this.good.add(E.x, .08, E.z, 0, 3 * E.prog + .01); }
     const cold = this.cold = lerp(this.cold || 0, E?.type === 'storm' ? 1 : 0, Math.min(1, dt * 2)); if (E?.type === 'storm') { this.good.add(0, .05, 0, 0, 7.7); for (const t of S.towers) if (!t.broken) this.good.add(t.x, .05, t.z, 0, 5); }
     // Towers

@@ -2,7 +2,7 @@
 import { FOLK, GUEST_T, TASKS, TASK_REWARD, MODS, HEROES, RELICS, MEDALS } from './data.js';
 import { rng, hash, pick, today } from './rng.js';
 const KEY = 'hold-the-hearth.v1';
-const fresh = () => ({ embers: 0, heroes: ['ash'], hero: 'ash', camp: {}, night: 1, best: 0, runs: 0, streak: { n: 0, last: '' }, daily: { date: '', best: 0 }, tasks: { date: '', prog: {}, paid: [] }, stats: { kills: 0, built: 0, events: 0, streak: 0 }, chest: { date: '', n: 0 }, boost: false, deeds: {}, fresh: [], met: [], crafts: [], folk: [], came: '', coat: {}, weapon: '', land: '', season: 'forest', learn: 0, skill: 'leap', stick: 'locked', lefty: false, sound: true, music: true, gentle: false });
+const fresh = () => ({ embers: 0, heroes: ['ash'], hero: 'ash', camp: {}, night: 1, best: 0, runs: 0, streak: { n: 0, last: '' }, daily: { date: '', best: 0 }, tasks: { date: '', prog: {}, paid: [] }, stats: { kills: 0, built: 0, events: 0, streak: 0 }, chest: { date: '', n: 0 }, boost: false, deeds: {}, fresh: [], met: [], crafts: [], folk: [], came: '', coat: {}, weapon: '', land: '', season: 'forest', learn: 0, tutor: 0, skill: 'leap', stick: 'locked', lefty: false, sound: true, music: true, gentle: false });
 export let save = fresh();
 const folkGoals = () => Object.fromEntries(save.folk.map(k => [k, 1]));
 // The next traveller, whoever that is, and whether they can come in today (one a day).
@@ -30,14 +30,15 @@ let tell = () => {}, settle = () => [];
 export const hook = (a, b) => { tell = a; settle = b; };
 export function bank(sim, isDaily) {
   roll(); const out = [], had = relicPool(); const pay = (label, n) => { save.embers += n; out.push([label, n]); }, score = sim.score();
-  pay('Score', Math.floor(score / 30)); if (sim.over === 'win') pay('Reached dawn', 50);
-  save.runs++; if (sim.t > 60 && save.learn < 2) save.learn++; const record = score > save.best; save.best = Math.max(save.best, score);
+  // Every village after the first is part of the same journey, so it is not a new run and has its own record: how far you got.
+  const on = sim.stage > 1, won = sim.over === 'win'; pay('Score', Math.floor(score / 30)); if (won) on ? pay(`Village ${sim.stage} saved`, 30 + 5 * Math.min(14, sim.stage)) : pay('Reached dawn', 50);
+  const far = save.stats.far || 0, record = on ? won && sim.stage > far : score > save.best; if (!on) { save.runs++; if (sim.t > 60 && save.learn < 2) save.learn++; save.best = Math.max(save.best, score); }
   const T = save.stats; T.kills += sim.kills; T.built += sim.built; T.events += sim.eventsDone;
   if (isDaily) { for (const [name, need, n] of MEDALS) if (score >= need && !(save.daily.medals ||= []).includes(name)) { save.daily.medals.push(name); if (name === 'Gold') T.gold = (T.gold || 0) + 1; pay(name + ' medal', n); } save.daily.best = Math.max(save.daily.best, score); if (save.streak.last !== today()) { save.streak.n++; save.streak.last = today(); T.streak = Math.max(T.streak, save.streak.n); pay(`Night ${save.streak.n} kept`, Math.min(70, 10 * save.streak.n)); } }
-  let came = ''; if (sim.guest && sim.t >= GUEST_T && !save.folk.includes(sim.guest)) { came = sim.guest; save.folk.push(came); save.came = today(); }
-  tell(sim); let unlocked = 0; if (sim.over === 'win' && !isDaily && sim.night === save.night) unlocked = ++save.night;
-  const got = { kills: sim.kills, towers: sim.built, fuse: sim.fusions, boss: sim.bossKills, time: Math.floor(sim.t), level: sim.level, upgrade: sim.upgraded, events: sim.eventsDone, power: sim.powerUses };
+  let came = ''; if (!on && sim.guest && sim.t >= GUEST_T && !save.folk.includes(sim.guest)) { came = sim.guest; save.folk.push(came); save.came = today(); }
+  tell(sim); let unlocked = 0; if (won && !on && !isDaily && sim.night === save.night) unlocked = ++save.night;
+  const got = { kills: sim.kills, towers: sim.built, fuse: sim.fusions, boss: sim.bossKills, time: Math.floor(sim.clock), level: sim.level, upgrade: sim.upgraded, events: sim.eventsDone, power: sim.powerUses };
   for (const id of daily().tasks) { const Q = TASKS[id], p = save.tasks.prog; p[id] = Q.best ? Math.max(p[id] || 0, got[id]) : (p[id] || 0) + got[id]; if (p[id] >= Q.goal && !save.tasks.paid.includes(id)) { save.tasks.paid.push(id); pay('Task: ' + Q.text, TASK_REWARD); } }
   const deeds = settle(); if (deeds.length) out.push([deeds.length === 1 ? 'Achievement' : 'Achievements', deeds.reduce((a, d) => a + d[2], 0)]);
-  store(); return { deeds, lines: out, total: out.reduce((a, l) => a + l[1], 0), record, unlocked, came, score, relics: relicPool().filter(k => !had.includes(k)) };
+  store(); return { deeds, lines: out, total: out.reduce((a, l) => a + l[1], 0), record, far: save.stats.far || 0, unlocked, came, score, relics: relicPool().filter(k => !had.includes(k)) };
 }
