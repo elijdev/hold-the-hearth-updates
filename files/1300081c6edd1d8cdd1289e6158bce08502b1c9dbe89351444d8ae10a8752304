@@ -60,6 +60,8 @@ export const still = (o = {}) => patch(new T.MeshLambertMaterial({ vertexColors:
 // Trees, stones and the ground.
 export const scenery = (o = {}) => patch(new T.MeshLambertMaterial({ vertexColors: true, ...o }), false, 0, true);
 export const alive = (o = {}, rim = 1) => patch(new T.MeshLambertMaterial({ vertexColors: true, ...o }), true, rim);
+// The otter cat, which has bones of its own. Whatever would still dip under the ground is pressed flat on it instead.
+export const furry = (o = {}) => { const m = patch(new T.MeshLambertMaterial({ vertexColors: true, ...o }), false, 1), was = m.onBeforeCompile; m.onBeforeCompile = s => { was(s); s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nif (transformed.y < .04) transformed.y = .04 * exp((transformed.y - .04) / .04);'); }; m.customProgramCacheKey = () => 'furry'; return m; };
 export const shade = () => patch(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), true, 0);
 // One figure frozen in a pose, for pictures.
 export function posed(g, clip, t) {
