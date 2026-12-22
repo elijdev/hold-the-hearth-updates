@@ -6,13 +6,14 @@ import { RUN, HEROES, TOWERS, FOLK, GUESTS, CAMP, LOOK, STONES, FINDS, WOODS, RA
 import { rng } from './rng.js';
 import { Fx, S as FX, R as rand, LOOKS } from './fx.js';
 const V = new T.Vector3(), O = new T.Object3D(), K = new T.Color(), WHITE = new T.Color(1, 1, 1);
-const DARK = new T.Color(0x20282a);
+const DARK = new T.Color(0x20282a), SEEN = new T.Frustum(), PM = new T.Matrix4(), BALL = new T.Sphere(new T.Vector3(), 9);
 const lerp = (a, b, k) => a + (b - a) * k;
 
 class Batch { // one instanced mesh, refilled every frame
   constructor(scene, geo, mat, max, tint) { const m = this.m = new T.InstancedMesh(geo, mat, max); m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); if (tint) for (let i = 0; i < max; i++) m.setColorAt(i, WHITE); this.max = max; this.n = 0; scene.add(m); }
   add(x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0, color) { if (this.n >= this.max) return; O.position.set(x, y, z); O.rotation.set(rx, ry, rz, 'YXZ'); O.scale.set(sx, sy, sz); O.updateMatrix(); this.m.setMatrixAt(this.n, O.matrix); if (color) this.m.setColorAt(this.n, color); if (this.an) this.an.setXYZW(this.n, this.a, this.b, this.k, this.up); this.n++; }
-  end() { this.m.count = this.n; this.m.visible = this.n > 0; this.m.instanceMatrix.needsUpdate = true; if (this.an) this.an.needsUpdate = true; if (this.m.instanceColor) this.m.instanceColor.needsUpdate = true; this.n = 0; }
+  // Only the part that is in use goes to the graphics chip. A batch has room for hundreds, and most of it is empty most of the time.
+  end() { const m = this.m, n = this.n; m.count = n; m.visible = n > 0; if (n) for (const a of [m.instanceMatrix, this.an, m.instanceColor]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } this.n = 0; }
   wear(geo) { if (this.an) geo.setAttribute('iAnim', this.an); this.m.geometry.dispose(); this.m.geometry = geo; }
   drop(scene) { scene.remove(this.m); this.m.geometry.dispose(); this.m.dispose(); }
 }
@@ -37,6 +38,11 @@ const DAWN = { fog: 0xffca86, hs: 0xfff5dc, hg: 0xb08d72, hi: 2, sun: 0xffd890, 
 // A licking tongue of fire: a teardrop that curls over at the tip.
 const flame = (r, h) => { const g = new T.LatheGeometry([[0, 0], [.72, .02], [1, .16], [.92, .32], [.62, .52], [.4, .7], [.16, .88], [0, 1]].map(([x, y]) => new T.Vector2(x * r, y * h)), 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = p.getY(i) / h; p.setX(i, p.getX(i) + Math.sin(k * 4.4) * r * .3 * k); p.setZ(i, p.getZ(i) + Math.cos(k * 5) * r * .16 * k); } return g; };
 
+// The same points with fewer triangles: points that share a small cube become one.
+const lighter = (g, cube) => {
+  const p = g.attributes.position, b = g.attributes.skinIndex, seen = new Map(), to = new Uint16Array(p.count), I = g.index, idx = []; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v / cube)).join() + ',' + b.getX(i); if (!seen.has(k)) seen.set(k, i); to[i] = seen.get(k); }
+  for (let i = 0; i < I.count; i += 3) { const a = to[I.getX(i)], c = to[I.getX(i + 1)], d = to[I.getX(i + 2)]; if (a !== c && c !== d && a !== d) idx.push(a, c, d); } const o = new T.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(idx); return o;
+};
 export class View {
   constructor(canvas, overlay) {
     this.canvas = canvas; this.ov = overlay; this.c = overlay.getContext('2d');
@@ -87,13 +93,15 @@ export class View {
   }
   resize() {
     const w = this.w = innerWidth || 1, h = this.h = innerHeight || 1, dpr = Math.min(devicePixelRatio || 1, [.75, 1, 1.35, 2][this.q]);
-    this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.od = Math.min(devicePixelRatio || 1, 2); this.ov.width = w * this.od; this.ov.height = h * this.od;
+    this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.od = Math.min(devicePixelRatio || 1, [1, 1.35, 1.6, 2][this.q]); this.ov.width = w * this.od; this.ov.height = h * this.od;
     this.dist = Math.max(w >= 700 && h >= 600 ? 24 : 21, Math.min(33, 14 / (.768 * this.cam.aspect)));
   }
   // Slow phones get fewer pixels, then no shadows, then fewer pixels still. The level found is remembered.
   quality(ms) { if (this.fixed) return;
     this.ft = lerp(this.ft, ms, .04); this.slow = this.ft > 25 ? this.slow + 1 : 0; if (this.slow > 90 && this.q > 0) { this.slow = 0; this.ft = 16; this.level(this.q - 1); this.keepQ?.(this.q); }
   }
+  // Everything a fight can show is prepared while the game loads, so the first dash or the first big monster does not make it stutter.
+  prepare() { this.r.compile(this.scene, this.cam); }
   level(q) { this.q = q; const on = q > 1; if (this.r.shadowMap.enabled !== on) { this.r.shadowMap.enabled = this.sun.castShadow = on; this.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } this.resize(); }
   start(q, keep) { this.keepQ = keep; if (q >= 0 && q < 3) this.level(q); }
   // A new season: everything that carries its colours is made again.
@@ -106,6 +114,8 @@ export class View {
     if (opt.title) { const tall = this.cam.aspect < 1, base = Math.PI / 2 - S.trails[0], b = base + (tall ? .06 : .4), r = tall ? 5.5 : 5.1, q = T0 % 46; x = Math.sin(b) * r; z = Math.cos(b) * r; a = b + (tall ? .35 : -.5); pose = this.petT > 0 ? (this.petT > .9 ? 'roll' : 'up') : q < 8 ? 'stand' : q < 18 ? 'up' : q < 20 ? 'stand' : q < 32 ? 'float' : 'sleep'; if (pose === 'sleep') a -= 1.9; /* its face and paws to the camera */ }
     else if (play) pose = play.pose; else if (S.over === 'win' || (this.glee > 0 && pose === 'stand')) pose = 'cheer'; else if (S.over) pose = 'crouch'; else if (pose === 'stand' && (c.still > 1.6 || opt.mute)) pose = 'up';
     if (!play && !opt.title && pose !== 'run' && pose !== 'slide' && pose !== 'crouch') { const q = Math.atan2(S.hero.x - x, S.hero.z - z), f = c.still > .4 ? q : a; c.a += Math.atan2(Math.sin(f - c.a), Math.cos(f - c.a)) * Math.min(1, dt * 5); a = c.a; }
+    // In a run it is small, so a lighter copy of its mesh does.
+    if (!o.full) { o.full = o.m.geometry; o.lite = lighter(o.full, .062); } o.m.geometry = opt.title || play ? o.full : o.lite;
     const G = o.g; if (opt.title || Math.hypot(G.position.x - x, G.position.z - z) > 8) { G.position.set(x, 0, z); G.rotation.y = a; } G.position.set(x, 0, z); G.scale.setScalar(opt.title ? 1.15 : 1.02); G.rotation.y += Math.atan2(Math.sin(a - G.rotation.y), Math.cos(a - G.rotation.y)) * (dt ? Math.min(1, dt * 16) : 1); o.step(Math.min(dt, .05), pose, k); this.blob.add(x, .03, z, 0, .5); G.visible = play ? play.shown : true; o.empty = !!play?.empty; this.ripple.visible = !opt.title && !S.over && !play; this.ripple.position.set(x, .06, z); this.ripple.scale.setScalar(.92 + Math.sin(this.time * 2.4) * .04);
     if (pose === 'slide' && dt > 0) { if (Math.random() < dt * 40) this.fx.puffs(x, .1, z, 1, LOOK.dust, .6, .7, .5, 0, .6); }
   }
@@ -185,6 +195,12 @@ export class View {
     const i = sim.trailsOn[0] ?? 0, t = sim.trails[i], h = sim.hero; locals.forEach((id, n) => { const a = t + 2.2 + n * .9; this.stand(id, Math.cos(a) * 3.4, Math.sin(a) * 3.4, Math.atan2(h.x - Math.cos(a) * 3.4, h.z - Math.sin(a) * 3.4)); this.folk[id].clip = 'cheer'; });
     mine.forEach((id, n) => { const q = sim.trailAt(i, 13.5 + n * 1.7), s = n % 2 ? .8 : -.8, x = q.x + Math.cos(t + 1.57) * s, z = q.z + Math.sin(t + 1.57) * s; this.stand(id, x, z, 0); const o = t + (n - (mine.length - 1) / 2) * .5; this.walkers.push({ id, x, z, tx: Math.cos(o) * 3.5, tz: Math.sin(o) * 3.5, stop: .2 }); });
   }
+  // Trees, stones and grass that the camera can't see are left out during a run. The margin covers their size, their shadow and the way walked until the next look.
+  thin(all) {
+    const F = this.focus, was = this.woodsAt; if (all ? was === 'all' : was && was !== 'all' && was.w === this.w && was.h === this.h && Math.hypot(was.x - F.x, was.z - F.z) < 1.5) return; this.woodsAt = all ? 'all' : { x: F.x, z: F.z, w: this.w, h: this.h };
+    if (!all) { this.cam.updateMatrixWorld(); SEEN.setFromProjectionMatrix(PM.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)); }
+    for (const m of this.woods) { const { at, dye, list } = m.userData.all, M = m.instanceMatrix.array, D = m.instanceColor.array; let n = 0; for (let i = 0; i < list.length; i++) { if (!all) { BALL.center.set(list[i][0], 1.5, list[i][1]); if (!SEEN.intersectsSphere(BALL)) continue; } for (let k = 0; k < 16; k++) M[n * 16 + k] = at[i * 16 + k]; for (let k = 0; k < 3; k++) D[n * 3 + k] = dye[i * 3 + k]; n++; } m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
+  }
   showPosts() { this.posts.forEach(([x, z, s, a], i) => { O.position.set(x, 0, z); O.rotation.set(0, a, 0); for (const [m, dark] of [[this.postM, false], [this.postD, true]]) { O.scale.setScalar(this.lamps[i].off || !!this.lamps[i].dark !== dark ? .0001 : s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.instanceMatrix.needsUpdate = true; } }); }
   unstage() { this.stage?.close(); this.stage = null; }
   setRun(sim, seed, home) {
@@ -209,11 +225,11 @@ export class View {
     for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = (home ? 15 : 13) + r() * 19, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!onPath(x, z, 3) && free(x, z, 2.4)) rocks.push([x, z, .6 + r() * .6, r() * 6]); }
     for (let i = 0; i < 260; i++) { const a = r() * 6.283, d = 5.5 + Math.sqrt(r()) * 33, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!onPath(x, z, 2) && free(x, z, .6)) tufts.push([x, z, .8 + r() * .8, r() * 6]); }
     const things = Y.decor.map(() => []); for (let i = 0; i < 26; i++) { const a = r() * 6.283, d = 9 + r() * 23, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!onPath(x, z, 2.6) && free(x, z, 1.6)) things[i % things.length].push([x, z, .8 + r() * .5, r() * 6]); }
-    const inst = (geo, list, shadow) => { if (!list.length) return geo.dispose(); const m = new T.InstancedMesh(geo, this.land, list.length); list.forEach(([px, pz, s, ry], i) => { O.position.set(px, 0, pz); O.rotation.set(0, ry, 0); O.scale.set(s, s, s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, K.set(tint[i % 4])); }); m.castShadow = shadow; w.add(m); return m; };
+    this.woods = []; this.woodsAt = null; const inst = (geo, list, shadow, cut = true) => { if (!list.length) return geo.dispose(); const m = new T.InstancedMesh(geo, this.land, list.length); list.forEach(([px, pz, s, ry], i) => { O.position.set(px, 0, pz); O.rotation.set(0, ry, 0); O.scale.set(s, s, s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, K.set(tint[i % 4])); }); m.castShadow = shadow; m.frustumCulled = false; if (cut) { m.userData.all = { at: m.instanceMatrix.array.slice(), dye: m.instanceColor.array.slice(), list }; this.woods.push(m); } w.add(m); return m; };
     if (!Y.snowy && sim.ice.length) { const lily = [], reed = []; for (const q of sim.ice) for (let i = 0; i < 9; i++) { const a = r() * 6.283; if (i < 4) lily.push([q.x + Math.cos(a) * q.r * .6, q.z + Math.sin(a) * q.r * .6, .8 + r() * .6, a]); else reed.push([q.x + Math.cos(a) * q.r, q.z + Math.sin(a) * q.r, .8 + r() * .5, a]); } inst(marshGeo('lily', 5), lily, false); inst(marshGeo('reed', 4), reed, false); }
     Y.trees.forEach((t, i) => inst(treeGeo(t), kinds[i], true)); inst(rockGeo(), rocks, true); inst(tuftGeo(), tufts, false); decorGeo().forEach((g, i) => inst(g, things[i], true)); inst(boulderGeo(), sim.boulders.map(b => [b.x, b.z, b.r * 1.15, r() * 6]), true); inst(graveGeo(), sim.graves.map(g => [g.x, g.z, 1.1, .3 + r() * .5]), true);
     const c0 = this.snow.geometry.attributes.color; for (let i = 0; i < c0.count; i++) { K.set(Y.fall.colors[i % Y.fall.colors.length]); c0.setXYZ(i, K.r, K.g, K.b); } c0.needsUpdate = true; this.snow.geometry.setDrawRange(0, Y.fall.n);
-    this.lamps = []; const posts = []; sim.trails.forEach((_, i) => { for (const d of [11, 18, 25, 32]) { const c = sim.trailAt(i, d), a = Math.atan2(c.z, c.x), o = d % 2 ? 2.2 : -2.2, px = c.x - Math.sin(a) * o, pz = c.z + Math.cos(a) * o; posts.push([px, pz, 1, r() * 6]); this.lamps.push({ i, x: px, z: pz, ry: posts.at(-1)[3] }); } }); this.postM = inst(postGeo(), posts, true); this.postD = inst(unlit(postGeo()), posts, true); this.posts = posts; this.showPosts();
+    this.lamps = []; const posts = []; sim.trails.forEach((_, i) => { for (const d of [11, 18, 25, 32]) { const c = sim.trailAt(i, d), a = Math.atan2(c.z, c.x), o = d % 2 ? 2.2 : -2.2, px = c.x - Math.sin(a) * o, pz = c.z + Math.cos(a) * o; posts.push([px, pz, 1, r() * 6]); this.lamps.push({ i, x: px, z: pz, ry: posts.at(-1)[3] }); } }); this.postM = inst(postGeo(), posts, true, false); this.postD = inst(unlit(postGeo()), posts, true, false); this.posts = posts; this.showPosts();
     if (!this.lampB) this.lampB = new Batch(this.scene, G.box(.36, .4, .36), new T.MeshBasicMaterial(), 16, true);
     this.scene.add(w);
   }
@@ -245,6 +261,9 @@ export class View {
       // Tongues of fire that run out along the breath.
       case 'breath': for (let i = 0; i < fx.many(7); i++) { const a = e.a + rand(1, -1) * e.half * .8, v = e.r * rand(3.1, 2.3), T = .34; i % 3 === 0 ? fx.sparks(e.x + Math.cos(a), .9, e.z + Math.sin(a), 1, [0xffe08a], e.r * 2.6, .11, a, .1) : fx.add(FX.puff, e.x + Math.cos(a) * .7, .8 + rand(.3), e.z + Math.sin(a) * .7, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: .5, drag: 1.2, T, a: .16, b: e.r * rand(.2, .13), col: 0xffd05a, to: i % 2 ? 0xff6a1f : 0xe0431c, turn: .4, rot: rand(6), spin: rand(4, -4), glow: .35 }); } break;
       case 'snap': fx.flash(e.x, .5, e.z, 1.3, 0xfff0d0); fx.add(FX.claw, e.x, .8, e.z, { T: .28, a: .7, b: 1.2, col: 0xf0f4f2, glow: .2 }); fx.shards(e.x, .3, e.z, 5, [0x9aa0a0, 0x5c6164], 5, .13); fx.wave(e.x, e.z, 1.7, 0xe8dcc0, .3); break;
+      case 'sweep': { // the light runs along the arc from one side to the other, like the swing itself
+        const n = e.all ? 14 : 9; for (let i = 0; i < n; i++) { const q = i / (n - 1), a = e.a - e.half + q * e.half * 2, c = Math.cos(a), s = Math.sin(a); fx.add(FX.puff, e.x + c * e.r * .5, .55, e.z + s * e.r * .5, { wait: q * .16, vx: c * e.r * 1.7, vz: s * e.r * 1.7, drag: 2.6, T: .42, a: .5, b: e.r * .26, col: 0xffc266, to: 0xf0853a, alpha: e.all ? .32 : .45, rot: rand(6), glow: .08 }); if (i % 2) fx.sparks(e.x + c * e.r * .6, .7, e.z + s * e.r * .6, 1, [0xffe6a8], e.r * 1.6, .1, a, .15); }
+        if (!e.all) fx.add(FX.slash, e.x + Math.cos(e.a) * e.r * .45, .7, e.z + Math.sin(e.a) * e.r * .45, { vx: Math.cos(e.a) * e.r, vz: Math.sin(e.a) * e.r, drag: 3, T: .34, a: e.r * .5, b: e.r * .8, mode: 1, rot: -e.a, col: 0xffd080, alpha: .45 }); if (e.all) { fx.wave(e.x, e.z, e.r * 1.1, 0xffc878, .6, .5); } break; }
       case 'candle': fx.wave(e.x, e.z, 1.2, 0xffd98a, .3); break;
       case 'douse': this.dying.push({ ...e, t: 0, dur: .4, leap: true }); this.flare = 1; fx.puffs(e.x, .8, e.z, 7, [0xbfe4ee, 0xe8f6fa, 0x7f9aa0], 1.6, 3, .7, 0, .75); fx.wave(0, 0, 4, 0xff4a4a, .45); this.jar(.3, e); break;
       case 'thud': fx.shards(e.x, 1, e.z, 3, [0xa0b4b5, 0x9a5c38], 4, .12); break;
@@ -310,7 +329,6 @@ export class View {
       else if (k === 'log') { if (live && Math.random() < dt * 20) fx.puffs(s.x, .15, s.z, 1, LOOK.dust, .9, .7, .45, 0, .7); }
       else if (k === 'snow') streak(s, 1, 1, .16, 0xe8f6ff, .5); }
     for (const s of S.eshots) { const v = Math.hypot(s.vx, s.vz) || 1; fx.line(FX.streak, s.x - s.vx / v * 1.2, .9, s.z - s.vz / v * 1.2, s.x, .9, s.z, .3, s.snow ? 0x7fc4e0 : 0xff3a5a, .6, { add: .3 }); }
-    if (S.weapons.lantern) for (const l of S.lanterns) { const a = Math.atan2(l.z - h.z, l.x - h.x), r = Math.hypot(l.x - h.x, l.z - h.z); fx.put(FX.glow, l.x, 1, l.z, 1, 0xffb84a, .55, { add: .8 }); for (let i = 1; i < 5; i++) { const b = a - i * .13; fx.put(FX.glow, h.x + Math.cos(b) * r, .95, h.z + Math.sin(b) * r, .42 - i * .06, 0xffa53a, .5 - i * .09, { add: .7 }); } }
     if (S.weapons.beam && !S.over) for (let k = 0; k < (S.beamN || 1); k++) { const a = S.beamA + k * Math.PI, L = S.beamL || 5, c = Math.cos(a), w = Math.sin(a); for (let i = 3; i >= 0; i--) { const b = a - i * .09; fx.line(FX.beam, h.x + Math.cos(b) * .6, .5, h.z + Math.sin(b) * .6, h.x + Math.cos(b) * L, .5, h.z + Math.sin(b) * L, i ? .5 : .42, i ? 0xffc86a : 0xfff0c0, i ? .2 - i * .04 : .75, { add: .6 }); } fx.put(FX.star, h.x + c * L, .6, h.z + w * L, .6, 0xfff0c0, .8, { rot: tm * 3, add: .5 }); }
     for (const w of S.whirls) { const q = Math.min(1, w.t * 2); for (let i = 0; i < 5; i++) fx.put(FX.twirl, w.x + Math.sin(tm * 5 + i) * .12 * i, .15 + i * .55, w.z + Math.cos(tm * 5 + i) * .12 * i, w.r * (.42 + i * .13) * q, i % 2 ? 0xd6f8ff : 0x8fd8e8, .5, { mode: 1, rot: tm * (9 - i), add: .25 }); if (live && Math.random() < dt * 18) { const a = rand(6.283); fx.add(FX.shard, w.x + Math.cos(a) * w.r * .7, .3, w.z + Math.sin(a) * w.r * .7, { vx: -Math.sin(a) * 8, vz: Math.cos(a) * 8, vy: 4, T: .5, a: .12, b: .08, col: LOOK.dust[0], spin: 12, glow: 0 }); } }
     for (const c of S.candles) { const f = 1 + Math.sin(tm * 11 + c.x) * .08, q = Math.min(1, c.t); fx.put(FX.flame, c.x, 1.42 * q, c.z, .42 * f, 0xffb43a, 1, { wide: .8 }); fx.put(FX.glow, c.x, .08, c.z, 2.2, 0xffb84a, .3 * q, { mode: 1, add: .8 }); }
@@ -391,14 +409,13 @@ export class View {
     const E = S.event; this.sled.visible = E?.type === 'sled'; if (this.sled.visible) { this.sled.position.set(E.x, 0, E.z); this.sled.rotation.y = 1; this.good.add(E.x, .05, E.z, 0, 3); this.good.add(E.x, .08, E.z, 0, 3 * E.prog + .01); }
     const cold = this.cold = lerp(this.cold || 0, E?.type === 'storm' ? 1 : 0, Math.min(1, dt * 2)); if (E?.type === 'storm') { this.good.add(0, .05, 0, 0, 7.7); for (const t of S.towers) if (!t.broken) this.good.add(t.x, .05, t.z, 0, 5); }
     // Towers
-    for (const t of S.towers) { let m = this.towers.get(t.id); if (!m || m.lv !== t.lv || m.t !== t) { if (m) this.scene.remove(m.g); const c = this.towerCache[t.type + t.lv + t.path] ||= towerGeo(t.type, t.lv, t.path), gr = new T.Group(), ba = new T.Mesh(c.base, this.lit), he = new T.Mesh(c.head, this.lit); ba.castShadow = he.castShadow = true; gr.add(ba, he); gr.position.set(t.x, 0, t.z); this.scene.add(gr); this.towers.set(t.id, m = { g: gr, head: he, t, lv: t.lv, pop: 0, ice: new T.Mesh(G.rock(1.5), new T.MeshLambertMaterial({ color: LOOK.hold, transparent: true, opacity: .6 })) }); m.ice.position.y = 1.3; gr.add(m.ice); }
+    for (const t of S.towers) { let m = this.towers.get(t.id); if (!m || m.lv !== t.lv || m.t !== t) { if (m) this.scene.remove(m.g); const c = this.towerCache[t.type + t.lv + t.path] ||= towerGeo(t.type, t.lv, t.path), gr = new T.Group(), ba = new T.Mesh(c.base, this.lit), he = new T.Mesh(c.head, this.lit); ba.castShadow = he.castShadow = true; gr.add(ba, he); gr.position.set(t.x, 0, t.z); this.scene.add(gr); this.towers.set(t.id, m = { g: gr, head: he, t, lv: t.lv, pop: 0, ice: new T.Mesh(this.iceG ||= G.rock(1.5), this.iceM ||= new T.MeshLambertMaterial({ transparent: true, opacity: .6 })) }); m.ice.position.y = 1.3; this.iceM.color.set(LOOK.hold); gr.add(m.ice); }
       m.pop += dt; const p = Math.min(1, m.pop * 3), sq = 1 + Math.sin(p * Math.PI) * .2 * (1 - p * .4); m.g.scale.set(sq, p < 1 ? .25 + p * .75 * sq : 1, sq); { const q = Math.min(1, Math.max(0, m.pop - .12) * 2.2); m.drop = q < 1 ? (1 - q * q) * 3 : Math.abs(Math.sin(Math.min(1, (m.pop - .575) * 4) * Math.PI)) * .3; } m.head.position.y = m.drop; m.ice.visible = t.ice > 0; m.fall = t.broken ? Math.min(1, (m.fall || 0) + dt * 2.2) : Math.max(0, (m.fall || 0) - dt * 3); { const f = m.fall, d = f < .7 ? (f / .7) ** 2 : 1 - Math.sin((f - .7) / .3 * Math.PI) * .13; m.g.rotation.z = .5 * d + (t.hurt > 0 ? Math.sin(tm * 60) * .06 : 0); m.g.rotation.x = .16 * d; m.g.position.y = -.75 * d; } if (t.broken && Math.random() < dt * 5) this.fx.add(FX.puff, t.x + rand(.6, -.6), 1, t.z, { vx: .3, vy: 1.6, T: 1.1, a: .2, b: .6, col: 0x5a5650, alpha: .5, rot: rand(6), glow: 0 });
       const rec = Math.max(0, 1 - (S.t - (t.shot || -9)) * 6); if (t.type === 'bell') m.head.position.set(0, m.drop, 0), m.head.rotation.z = Math.sin(tm * 9) * .22 * Math.max(0, t.cd > 1 ? t.cd - 1 : 0), m.head.position.x = 0; else if (t.type === 'coil') m.head.rotation.y = t.broken ? 0 : tm * 2, m.head.scale.setScalar(1 + rec * .14), m.head.position.y = m.drop + Math.sin(tm * 3) * .07; else { const idle = S.t - (t.shot || -9) > 1.4 && !t.broken ? Math.sin(tm * .9 + t.id) * .6 : 0; if (t.type === 'mortar') m.head.scale.set(1 + rec * .16, 1 - rec * .28, 1 + rec * .16); let d = t.a + idle - m.head.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); m.head.rotation.y += d * Math.min(1, dt * (idle ? 3 : 16)); m.head.position.set(-Math.sin(t.a) * rec * .28, m.drop, -Math.cos(t.a) * rec * .28); } }
     // Shots
     const L = this.sh; for (const s of S.shots) { if (s.kind === 'axe') L.axe.add(s.x, .95, s.z, Math.atan2(s.vx, s.vz), s.r * 1.75, s.r * 1.75, s.r * 1.75, tm * 22); else if (s.kind === 'shell') { L.shell.add(s.x, s.y, s.z, 0, s.blast > 2.4 ? 1.2 : .85); B.add(s.x, .04, s.z, 0, .4); } else if (s.kind === 'log') { L.log.add(s.x, .75, s.z, Math.atan2(s.vx, s.vz), s.r * 1.1, s.r * 1.1, s.r * 1.1, tm * 13); B.add(s.x, .04, s.z, 0, 1); } else if (s.kind !== 'moth' && s.kind !== 'star') L[s.kind].add(s.x, s.kind === 'arrow' ? 1.2 : 1, s.z, Math.atan2(s.vx, s.vz), s.big ? 2.2 : 1); }
     if (!opt.title) { for (const t of S.traps) L.trap.add(t.x, 0, t.z, t.x, Math.min(1, (14 - t.t) * 5)); for (const c of S.candles) { L.candle.add(c.x, 0, c.z, 0, Math.min(1, c.t, (12 - c.t) * 5)); } }
     for (const s of S.eshots) { if (s.bolt) { L.arrow.add(s.x, .9, s.z, Math.atan2(s.vx, s.vz), 1.5); B.add(s.x, .03, s.z, 0, .3); continue; } (s.snow ? L.snow : L.spit).add(s.x, .9, s.z, tm * 6, 1.1 + Math.sin(tm * 20) * .1); B.add(s.x, .03, s.z, 0, .32); }
-    if (S.weapons.lantern && !opt.title) for (const l of S.lanterns) { L.lantern.add(l.x, .95 + Math.sin(tm * 4 + l.x) * .08, l.z, tm * 2, 1.1); B.add(l.x, .03, l.z, 0, .35); }
     for (const p of S.gems) { const y = .4 + Math.sin(tm * 4 + p.x) * .08; if (p.kind === 'xp') { const s = p.v > 20 ? 2 : p.v > 4 ? 1.55 : p.v > 1 ? 1.2 : 1; L.xp.add(p.x, y + .05, p.z, tm * 2.5, s); B.add(p.x, .03, p.z, 0, .2 * s); } else L[p.kind].add(p.x, p.kind === 'chest' || p.kind === 'find' ? .05 + Math.abs(Math.sin(tm * 4)) * .25 : .1, p.z, p.kind === 'chest' ? Math.sin(tm * 3) * .15 : tm, 1.15); }
     for (const t of S.teles) { const k = t.t / t.dur; if (t.type === 'ring') { this.warn.add(t.x, .08, t.z, 0, t.r); this.warn.add(t.x, .1, t.z, 0, t.r * k); } else { this.lineW.add(t.x, .08, t.z, t.a, t.r * 2, 1, t.len); this.lineW.add(t.x, .1, t.z, t.a, t.r * 2, 1, t.len * k); } }
     let turned = false; this.lamps.forEach((l, j) => { if (this.stage || l.dark) { const dark = !!this.stage && this.stage.lampLit(l.i, j % 4) < .4; if (dark !== !!l.dark) { l.dark = dark; turned = true; } } if (l.off) return; const on = S.trailsOn.includes(l.i) && !opt.title && !this.stage, lit = this.stage ? this.stage.lampLit(l.i, j % 4) : 1; K.set(on ? 0xff2f4a : 0xffc26a); if (on) K.multiplyScalar(.75 + Math.sin(tm * 6) * .25); if (lit < 1) K.lerp(DARK, 1 - lit); const lx = l.x + Math.sin(l.ry) * 1.02, lz = l.z + Math.cos(l.ry) * 1.02; this.lampB.add(lx, 1.82, lz, l.ry, 1, 1, 1, 0, 0, K); if (this.stage && lit > .05) { this.fx.put(FX.glow, lx, 1.8, lz, 3 * lit, 0xffb45a, .5 * lit); this.fx.put(FX.glow, lx, .08, lz, 2.6 * lit, 0xffa04a, .35 * lit, { mode: 1 }); } }); if (turned) this.showPosts();
@@ -420,7 +437,7 @@ export class View {
     this.sun.position.set(F.x - 14, 26, F.z - 10); this.sun.target.position.copy(F);
     const p = this.snow.geometry.attributes.position, q = this.snowSeed, W = 46; for (let i = 0; i < p.count; i++) { const wx = q[i * 3] * W + (this.wind = (this.wind || 0) + dt / p.count * (.9 + (this.cold || 0) * 16)) + Math.sin(tm + i) * .4, wz = q[i * 3 + 2] * W + tm * .5; p.setXYZ(i, ((wx - F.x) % W + W) % W - W / 2 + F.x, 22 - ((q[i * 3 + 1] * 22 + tm * LOOK.fall.speed * (2 + i % 3 * .6)) % 22), ((wz - F.z) % W + W) % W - W / 2 + F.z); } p.needsUpdate = true;
     this.flies.visible = !!LOOK.flies; if (LOOK.flies) { const q = this.flies.geometry.attributes.position; for (let i = 0; i < q.count; i++) { const a = i * 2.4 + Math.sin(tm * .3 + i) * .6, d = 5 + i * 1.1 % 22; q.setXYZ(i, F.x + Math.cos(a) * d, 1 + Math.sin(tm * .9 + i * 1.7) * .7 + (Math.sin(tm * 2.1 + i * 3) > .1 ? 0 : -9), F.z + Math.sin(a) * d); } q.needsUpdate = true; this.flies.material.opacity = .35 + (this.night || 0) * .6; }
-    this.r.render(this.scene, this.cam); this.overlay(S, dt, opt);
+    this.thin(!!(opt.title || stage)); this.r.render(this.scene, this.cam); this.overlay(S, dt, opt);
   }
   // A boss does not just drop: light breaks out of it, then it bursts, and the fire it stole flies back to the hearth. main.js slows time around this.
   bossFall(S, dt, B) {
@@ -441,7 +458,7 @@ export class View {
   orbit(S, tm) { return Math.PI / 2 - S.trails[0] + (this.cam.aspect < 1 ? .06 + Math.sin(tm * .12) * .1 : Math.sin(tm * .12) * .3); }
   proj(x, y, z) { V.set(x, y, z).project(this.cam); return [(V.x + 1) / 2 * this.w, (1 - V.y) / 2 * this.h, V.z]; }
   overlay(S, dt, opt) {
-    const c = this.c, w = this.w, h = this.h; c.setTransform(this.od, 0, 0, this.od, 0, 0); c.clearRect(0, 0, w, h); if (opt.title) return; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    const c = this.c, w = this.w, h = this.h; const quiet = opt.title || (opt.mute && !this.nums.length); this.ov.style.visibility = quiet ? 'hidden' : ''; if (quiet) return; c.setTransform(this.od, 0, 0, this.od, 0, 0); c.clearRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (const n of this.nums) { n.t += dt; const k = n.t / .7; if (k > 1) continue; const [x, y] = this.proj(n.x, n.y + k * 1.1, n.z); c.globalAlpha = k > .6 ? (1 - k) / .4 : 1; c.font = `800 ${n.size * (k < .15 ? .7 + k * 3 : 1.1)}px "Alegreya Sans",sans-serif`; c.lineWidth = 3.5; c.strokeStyle = 'rgba(28,58,60,.85)'; c.strokeText(n.text, x, y); c.fillStyle = n.color; c.fillText(n.text, x, y); } c.globalAlpha = 1; this.nums = this.nums.filter(n => n.t < .7);
     for (const t of S.towers) if (t.hp < t.max) { const [x, y] = this.proj(t.x, 3.2, t.z); c.fillStyle = '#1c3a3c'; c.fillRect(x - 23, y - 4, 46, 8); c.fillStyle = t.broken ? '#ff4a6a' : '#5ff0d8'; c.fillRect(x - 21, y - 2, 42 * (t.broken ? 1 : t.hp / t.max), 4); }
     // Health bars on wounded brutes
