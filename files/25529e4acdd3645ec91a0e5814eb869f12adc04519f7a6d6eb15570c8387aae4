@@ -7,8 +7,11 @@ export const OTTER = { reach: 6.5, time: .62, wind: .38, crowd: 7, down: 1, cd: 
 
 // The journey: after a won night the hero and the villagers walk on to the next village, and the next, until a fire goes out.
 // Each village starts in the middle of the night (t0) and ends with a boss. k counts the villages after the first.
-export const TRIP = { t0: 170, bosses: [235, 360], need: 650, slots: 1, step: .25, tower: .22, // step: what one mastery adds to a weapon
-  hp: k => 1.18 * 1.46 ** (k - 1), dmg: k => 1 + .1 * k, count: k => Math.min(1.3, 1 + .03 * k), keep: .4, wood: 110 };
+// Healing: slow mending has a ceiling (part of the full health for each second) and stops for a while after a blow, so damage counts.
+// Dread: while the hero and the hearth are both safe the night grows bolder, on the journey without a limit. When either is in trouble it eases off.
+export const HEAL = { hero: .007, fire: .002, first: 3, wait: 4, stew: 24, cook: 15 }, DREAD = { up: 1 / 80, rush: 2.5, down: 1 / 25, safe: .75, low: .5, first: 1, bored: 70, keep: .85, hp: 1.6, count: .12, dmg: .22 };
+export const TRIP = { t0: 225, bosses: [300, 420], need: 650, slots: 1, step: .25, tower: .22, // step: what one mastery adds to a weapon
+  hp: k => 1.5 * 1.5 ** (k - 1), dmg: k => 1.02 + .2 * k, count: k => Math.min(1.45, 1.1 + .05 * k), keep: .4, wood: 110 };
 export const VILLAGES = ['Fernwick', 'Millbrook', 'Oakhollow', 'Stonebridge', 'Reedham', 'Crowfield', 'Thornby', 'Eldermoor', 'Willowford', 'Barrowdale', 'Foxhill', 'Ravensgate', 'Birchmere', 'Kettlewick', 'Dunmarrow', 'Applegarth', 'Wolfsden', 'Hazelby', 'Greywater', 'Larkstead', 'Coldspring', 'Mossgate', 'Hollin End', 'Ambleby'];
 // What the people of a village give you when you come to help.
 export const GIFTS = {
@@ -132,7 +135,7 @@ export const RELICS = {
   urn:     { name: 'Ash Urn',         desc: 'One in five enemies explodes when it falls' },
   winter:  { name: "Owl's Eye",    desc: 'Enemies near the hearth walk 25% slower' },
   horn:    { name: "Hunter's Horn",   desc: 'Your power charges twice as fast' },
-  tooth:   { name: 'Wolf Tooth',      desc: 'Each kill heals you a little' },
+  tooth:   { name: 'Wolf Tooth',      desc: 'Kills heal you a little, but not right after a hit' },
   coin:    { name: 'Cracked Coin',    desc: 'Choose from four cards, not three' },
   flint:   { name: 'Storm Flint',     desc: 'Every 12th kill calls chain lightning', goal: ['kills', 3000, 'Defeat 3,000 enemies'] },
   sapling: { name: 'Old Sapling',     desc: 'Timber you spend also mends the hearth', goal: ['built', 25, 'Build 25 towers'] },
@@ -169,11 +172,50 @@ export const OMENS = {
   dying: { name: 'Dying Fire',      bad: 'The hearth loses 30% of its size', good: '+35% weapon damage', shrink: .7, might: 1.35 },
   horde: { name: 'Endless Horde',   bad: '40% more rattlers and wisps', good: '+45% XP', chase: 1.4, xp: 1.45 },
   crows: { name: 'Crow Bait',       bad: 'Many more sappers', good: 'Towers cost 35% less', sapper: 3, towerCost: .65 },
-  snow:  { name: 'Long Rain',     bad: 'Many more snuffers', good: 'The hearth slowly mends itself', snuffer: 3, mend: 1.6 },
+  snow:  { name: 'Long Rain',     bad: 'Many more snuffers', good: 'The hearth mends slowly between hits', snuffer: 3, mend: 1.6 },
   blood: { name: 'Blood Price',     bad: 'You lose 25 health', good: 'Power charges 70% faster', cut: 25, charge: 1.7 },
   moon:  { name: "Hunter's Moon",   bad: 'Enemies have 20% more health', good: '80 timber now, and double from kills', eHp: 1.2, timber: 80, wood: 2 },
   march: { name: 'Forced March',    bad: 'Husks on every trail', good: 'One more relic', allTrails: 1, relic: 1 },
 };
+// ---- finds and stones ----
+// Finds stack without limit. They are picked up without a choice and work for the hero and for the towers alike, unless they say otherwise.
+// rare: 0 common, 1 rare, 2 epic, 3 legendary. desc: what one more of them does.
+export const RARE = ['Common', 'Rare', 'Epic', 'Legendary'];
+export const RAREC = [0xd9dcc8, 0x6fc3e8, 0xff9a5c, 0xffd23f];
+export const FINDS = {
+  whet:    { name: 'Whetstone',        rare: 0, desc: '+10% damage for you and your towers' },
+  acorn:   { name: 'Lucky Acorn',      rare: 0, desc: '+7% chance to hit twice as hard. Past 100% it can be three times' },
+  string:  { name: 'Bowstring',        rare: 0, desc: 'You and your towers attack 7% faster' },
+  crust:   { name: 'Crust of Bread',   rare: 0, desc: '+15 health' },
+  cog:     { name: 'Loose Cog',        rare: 0, desc: 'Towers fire 12% faster' },
+  socks:   { name: 'Warm Socks',       rare: 0, desc: 'Walk 5% faster' },
+  jar:     { name: 'Ember Jar',        rare: 1, desc: '5% more hits explode' },
+  glass:   { name: 'Storm Glass',      rare: 1, desc: '5% more hits throw lightning' },
+  pebble:  { name: 'Cold Pebble',      rare: 1, desc: '7% more hits chill. Chilled monsters are slow and take more damage' },
+  nail:    { name: "Carpenter's Nail", rare: 1, desc: '+3% damage for each standing tower' },
+  clover:  { name: 'Four-leaf Clover', rare: 1, desc: 'Better cards and better finds' },
+  bramble: { name: 'Bramble',          rare: 1, desc: 'Thorns burst out when something hits you' },
+  bellows: { name: 'Big Bellows',      rare: 1, desc: 'Fires and blasts are 10% bigger' },
+  shell:   { name: 'Echo Shell',       rare: 2, desc: '10% chance to attack twice, also for towers' },
+  bone:    { name: 'Hollow Bone',      rare: 2, desc: 'Every 60 kills add 1% damage for good' },
+  hammer:  { name: "Mason's Mark",     rare: 2, desc: 'Each tower you build or upgrade makes all towers 4% stronger' },
+  moths:   { name: 'Moth Jar',         rare: 2, desc: '8% of kills set a hunting moth free' },
+  coal:    { name: 'Everburning Coal', rare: 3, desc: 'The hearth sends out waves of fire. A bigger hearth hits harder' },
+  silver:  { name: 'Silver Bell',      rare: 3, desc: 'The otter cat slides twice as often, and now it hurts' },
+  wick2:   { name: 'Twin Wick',        rare: 3, desc: 'Everything that happens by chance happens 30% more often' },
+  crown:   { name: 'Small Crown',      rare: 3, desc: 'One find in four comes twice' },
+};
+// odds: how often each rarity comes up without any luck. card: how many half levels a charm of that rarity gives.
+export const LUCK = { odds: [62, 28, 8.5, 1.5], card: [2, 3, 4, 6], clover: .22, risk: .25, xp: .12 };
+// Stones wait in the woods. Stand by one until its ring is full. t: seconds to stand there.
+export const STONES = {
+  wish: { name: 'Wishing stone', t: 3.5, text: 'Stand here for a find', color: 0x5fd8d0 },
+  box:  { name: 'Strongbox',     t: 1.6, text: 'Opens for timber', color: 0xffc24a },
+  dare: { name: 'Dare stone',    t: 2.5, text: 'Champions come. Beat them for two rare finds', color: 0xff8a4a },
+  crow: { name: 'Crow stone',    t: 3.5, text: 'More danger, but more XP and better luck', color: 0xff5a6a },
+  pond: { name: 'Mirror stone',  t: 4,   text: 'Doubles one of your finds', color: 0x9db8ff },
+};
+export const WOODS = { r: 2.1, few: 3, max: 5, back: 34, box: 45, grow: 1.32, drop: .02 }; // how close to stand, how many stones there are at first and at most, seconds until a new one, a strongbox's price and how it grows, how often a big monster drops a find
 export const EVENTS = {
   sled:  { name: 'Lost cart',     text: 'Stand by the cart to unload it', time: 30 },
   totem: { name: 'Cursed totem',  text: 'Break the totem, it speeds up the husks', time: 50 },
@@ -226,7 +268,7 @@ export const PASSIVES = {
   boots:       { name: 'Good Boots',   desc: '+16% walking speed' },
   magnet:      { name: 'Lodestone',    desc: '+70% pickup range' },
   vitality:    { name: 'Thick Coat',   desc: '+40 health, and heal 60' },
-  hearthstone: { name: 'Hearthstone',  desc: '+120 hearth health, and it mends itself' },
+  hearthstone: { name: 'Hearthstone',  desc: '+120 hearth health. It mends slowly while nothing hits it' },
   mason:       { name: 'Mason',        desc: '+32% tower damage' },
   timber:      { name: 'Lumberjack',   desc: '+40% timber from kills' },
   reach:       { name: 'Watchtower',   desc: '+14% tower range and speed' },
@@ -303,6 +345,7 @@ export const LESSONS = [
   null,
   { title: 'You have a power now', items: [['ember', 'Hero power', 'A round button lights up when it is ready. Tap it.'], ['spyglass', 'Events and relics', 'Follow the green arrow for rewards that change your run.']] },
 { title: 'The road splits', items: [['boots', 'Choose your road', 'After a boss you pick the way on: a quiet road, one with champions, or a cursed one.'], ['skull', 'Who waits there', 'Each road shows the boss at its end. Relics you hold can also work together.']] },
+  { title: 'Stones in the woods', items: [['clover', 'Finds', 'Stand by a glowing stone to get one. They stack without limit, and most of them work for your towers too.'], ['skull', 'Danger', 'The safer you are, the bolder the night gets. The skull by your timber shows how bold.']] },
 ];
 export const CHEST = { free: 25, ad: 40 }; // embers from today's two chests
 export const BOOST_WOOD = 60;

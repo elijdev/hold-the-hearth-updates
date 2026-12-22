@@ -34,6 +34,7 @@ export const audio = {
       case 'pulse': e.r > 3 ? this.hit('bell', .8, r) : this.hit('pulse', .8, r); break;
       case 'dash': this.hit('dash_' + this.hero, 1, r); break; case 'power': this.hit('power_' + this.hero); this.hit('quakeboom', .8, this.hero === 'odile' ? 1.3 : 1, this.hero === 'ash' ? .28 : .04); this.duck(.35, .7, 1); break;
       case 'slam': this.hit('slam', 1, r, 0, e); this.hit('debris', .5, r, .14, e); break; case 'snap': this.hit('snap', 1, r); break; case 'champ': this.hit('champ', 1, 1); break; case 'breath': case 'candle': case 'gem2': break;
+      case 'find': this.hit('card2', .8, 1); this.hit('gem', .9, 1, .05); this.hit('gem', .7, 1.5, .13); break; case 'stone': if (e.kind === 'dare' || e.kind === 'crow') this.hit('champ', .8, .9); else this.hit('chest', .7, 1); break; case 'dared': this.hit('chest', 1, 1); break;
       case 'skill': this.hit(e.s, 1, r); break;
       case 'slide': this.hit('slide', 1, r, 0, e); this.any('chirp', 2, .8, r, e); break; case 'topple': if (e.n < 5) this.hit('thud', .5, r * (1.2 + e.n * .06), 0, e); break;
       case 'pet': this.any('chirp', 2, 1, r); this.hit('purr', 1, r, .35); break;
@@ -44,7 +45,7 @@ export const audio = {
       case 'barrel': case 'stomp': case 'broken': this.hit(k, 1, r, 0, e); this.hit('quakeboom', k === 'barrel' ? .9 : .6, r, 0, e); this.hit('debris', .8, r, .22, e); this.duck(.5, .35, .7); break;
       case 'drum': this.hit(k, .55, .96 + Math.random() * .08); break;
       case 'rise': case 'splat': case 'twang': case 'fade': case 'crack': case 'thud': case 'douse': case 'hearth': case 'hurt': case 'grave': case 'spit': this.hit(k, 1, r, 0, k === 'hearth' || k === 'hurt' ? null : e); break;
-      case 'level': case 'boss': case 'win': case 'lose': case 'zap': case 'wood': case 'eventEnd': case 'fetch': case 'strike': case 'home': break; // told elsewhere, or by the music
+      case 'level': case 'boss': case 'win': case 'lose': case 'zap': case 'wood': case 'eventEnd': case 'fetch': case 'bold': case 'strike': case 'home': break; // told elsewhere, or by the music
       default: this.hit(k);
     }
   },
