@@ -1,0 +1,18 @@
+// How a drummer plays. One set of movements for the scenes and for the fights: each stick swings from the elbow and the wrist, up in front of the shoulder and down on the skin,
+// and it lands exactly when its stroke is heard. Bars are twelve eighths long.
+const { min, max, sin, PI } = Math, ease = k => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
+// hits: [eighth, hand (0 right, 1 left), how loud]. high: how far the sticks are lifted. sway, nod: how the body goes along.
+export const MARCH = { high: 1, sway: .05, nod: .05, hits: [[0, 0, .8], [2, 1, .4], [3, 0, .7], [6, 0, .8], [7, 1, .35], [8, 0, .4], [9, 1, .8]] };
+export const LULLABY = { high: .62, sway: .1, nod: .03, hits: [[0, 0, .55], [4, 1, .3], [6, 0, .42], [10, 1, .3]] };
+// In a fight: three quick strokes, then the sticks go up again. One round takes BEAT seconds, as in sim.js, and the strokes fall where the sound `drum` has them.
+export const BEAT = 1.9, BURST = { high: 1.1, sway: .06, nod: .07, hits: [0, .17, .34].map((t, i) => [t / BEAT * 12, i % 2, i === 1 ? .7 : 1]) };
+// u: where in the bar. Fills way with the hands and sticks and bends chest and head.
+export function drumming(D, u, way, chest, head) {
+  let sum = 0; way.firm = true; way.grip = {};
+  for (const [h, n, i] of [[0, 'R', -1], [1, 'L', 1]]) {
+    const l = D.hits.filter(q => q[1] === h), next = l.find(q => q[0] >= u) || [l[0][0] + 12, h, l[0][2]], last = l.filter(q => q[0] < u).at(-1) || [l.at(-1)[0] - 12, h, l.at(-1)[2]], gap = next[0] - last[0], after = u - last[0], left = next[0] - u;
+    const high = min(1, .3 + gap * .16) * (.45 + next[2] * .7) * D.high, up = ease(after / min(2.2, gap * .6)) * (left < 1.1 ? 1 - (1 - left / 1.1) ** 2 : 1) * high; sum += up;
+    way[n] = [i * (.4 - up * .04), -.375 + up * .32, .3 - up * .06]; way.grip[n] = { dir: [-i * (.36 - up * .34), -.33 + up * 1.23, .86 - up * .3], side: [1, 0, 0], w: 1 };
+  }
+  chest[0] = .12 - sum * .05; chest[2] = sin(u / 6 * 2 * PI) * D.sway; head[0] += .24 + sin(u / 3 * 2 * PI) * D.nod; head[2] += sin(u / 6 * 2 * PI) * D.sway * 1.6;
+}

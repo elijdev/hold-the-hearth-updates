@@ -1,0 +1,98 @@
+// How monsters move in a fight. The recorded clips move the bones; this gives the whole body its weight: it rolls over the foot that stands, dips when a heavy foot lands,
+// leans into speed and into turns, gathers itself before a blow, follows through after it, and gives way to a hit from the side the hit came from.
+import { record, frame, length, tapeOf, CLIPS, SKELETON } from './kit.js';
+import { enemyGeo, SIZE } from './models.js';
+import { SPOOKS } from './spook.js';
+import { Puppet, shapeOf } from './puppet.js';
+import { BURST, BEAT, drumming } from './drums.js';
+const { sin, cos, min, max, abs, atan2, exp, PI, sign } = Math, clamp = (v, a, b) => max(a, min(b, v)), ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, turn = (a, b) => atan2(sin(b - a), cos(b - a));
+// How each monster walks (clip, and how fast it plays so that the feet hardly slide) and what its attack looks like.
+export const MOVES = { imp: ['run', 0.3, 'chop'], husk: ['shamble', 0.49, 'chant'], spitter: ['walk', 0.4, 'cast'], snuffer: ['walk', 0.53, 'throw'], sapper: ['run', 0.25, 'heavy'], brute: ['walk', 0.39, 'heavy'], warden: ['walk', 0.49, 'chant'], thief: ['run', 0.185, 'hit'], antler: ['walk', 0.25, 'taunt'], matron: ['walk', 0.234, 'raise'], king: ['walk', 0.19, 'heavy'], wisp: ['idle', 0, 'idle'], brood: ['idle', 0, 'raise'], twin: ['walk', 0.29, 'heavy'], twin2: ['walk', 0.29, 'throw'], grudge: ['walk', 0.234, 'heavy'], queen: ['walk', 0.19, 'raise'], totem: ['idle', 0, 'idle'],
+  bonebag: ['shamble', 0.58, 'chant'], drummer: ['walk', 0.52, 'chop'], powder: ['run', 0.29, 'cheer'], poacher: ['walk', 0.46, 'cast'], lurker: ['dash', 0.29, 'chop'], slinger: ['walk', 0.49, 'throw'], ram: ['run', 0.227, 'taunt'], rockback: ['shamble', 0.59, 'heavy'], shade: ['idle', 0, 'raise'], digger: ['walk', 0.516, 'heavy'] };
+const RUSH = { powder: 1, antler: 1, ram: 1, brood: 1 }; // what follows their wind-up is no blow
+// Weight. lean: forwards when it walks; roll: from foot to foot; hop: how high a step lifts it; dip: how far a landing presses it together; twist: shoulders against hips;
+// turn: how fast it can turn, in radians a second; give: how far a hit bends it; swing: goes on hitting as long as somebody stands close (blows a second).
+const any = { lean: .06, roll: .05, hop: .03, dip: .03, twist: .05, turn: 9, give: 1 }, WEIGHT = {
+  imp: { lean: .14, roll: .09, hop: .11, twist: .12, turn: 13, give: 1.3, swing: 1.7 }, husk: { lean: .13, roll: .15, hop: .02, dip: .05, twist: .1, turn: 6, limp: .5, swing: 1.1 }, spitter: { lean: .05, roll: .06, hop: .05 }, snuffer: { lean: .02, roll: .12, hop: .04, dip: .05, twist: .08 },
+  sapper: { lean: .12, roll: .08, hop: .08, turn: 11 }, brute: { lean: .07, roll: .09, hop: .04, dip: .09, twist: .07, turn: 5, give: .45 }, warden: { lean: .03, roll: .08, hop: .03, dip: .04, turn: 6, give: .7 }, thief: { lean: .16, roll: .05, hop: .1, turn: 12 }, bonebag: { lean: .04, roll: .17, hop: .05, dip: .1, turn: 6, give: .7, swing: 1.1 },
+  drummer: { lean: -.05, roll: .07, hop: .1, dip: .05, twist: .1 }, powder: { lean: .08, roll: .21, hop: .1, dip: .06, twist: .14, turn: 10 }, poacher: { lean: .1, roll: .04, hop: .02, turn: 9 }, lurker: { lean: .2, roll: .06, hop: .04, twist: .1, turn: 13, swing: 1.6 }, slinger: { lean: .04, roll: .09, hop: .04, dip: .04 },
+  ram: { lean: .12, roll: .07, hop: .08, dip: .07, turn: 8, give: .7 }, rockback: { lean: .06, roll: .13, hop: .02, dip: .08, turn: 4.5, give: .35, swing: .8 }, digger: { lean: .1, roll: .08, hop: .03, dip: .05, turn: 6, give: .6 }, antler: { lean: .08, roll: .07, hop: .05, dip: .07, turn: 5, give: .25 }, matron: { lean: .05, roll: .08, hop: .03, dip: .04, turn: 5, give: .25 },
+  king: { lean: .06, roll: .08, hop: .03, dip: .08, twist: .05, turn: 4.5, give: .2 }, queen: { lean: .03, roll: .04, hop: .02, dip: .02, turn: 5, give: .25 }, twin: { lean: .05, roll: .07, hop: .04, dip: .05, turn: 6, give: .3 }, grudge: { lean: .1, roll: .12, hop: .04, dip: .1, turn: 5, give: .2 }, wisp: { turn: 7, give: 1.6 }, brood: { turn: 4, give: .3 }, shade: { turn: 6, lean: .1 }, totem: { give: .3, turn: 99 } };
+export const weight = type => WEIGHT[type] || any, of = (w, k) => w[k] ?? any[k];
+// When in a clip which foot is up and when the hips are highest, read from the recorded bones, so that the body rolls and rises together with the steps.
+const beats = {}; const beat = clip => beats[clip] ||= (() => {
+  const [a, n] = CLIPS[clip], N = (n - 1) * 2, y = (row, j) => { const t = tapeOf(row), o = j * 12 + 4, r = SKELETON.rest[j]; return t[o] * r[12] + t[o + 1] * r[13] + t[o + 2] * r[14] + t[o + 3]; }; let c1 = 0, s1 = 0, c2 = 0, s2 = 0;
+  for (let i = 0; i < N; i++) { const w = i / N * 2 * PI, d = y(a * 2 + i, 17) - y(a * 2 + i, 21), h = y(a * 2 + i, 1); c1 += d * cos(w); s1 += d * sin(w); c2 += h * cos(2 * w); s2 += h * sin(2 * w); } return { side: atan2(s1, c1), up: atan2(s2, c2) }; })();
+// The body's part of a step. cyc: how far the clip is, in turns; w: how much it walks. Fills o with roll (rz), twist (ry), lift (y) and press (1 = none).
+export function step(type, clip, cyc, w, o) {
+  const g = weight(type), b = beat(clip), c = cyc * 2 * PI, side = cos(c - b.side), up = .5 + .5 * cos(2 * c - b.up), limp = g.limp ? 1 + g.limp * side : 1;
+  o.rz = side * of(g, 'roll') * w * limp; o.ry = sin(c - b.side) * of(g, 'twist') * w; o.y = up * of(g, 'hop') * w; o.press = 1 - (1 - up) ** 3 * of(g, 'dip') * w * limp; o.rx = of(g, 'lean') * w * (1 + .25 * (1 - up)); return o;
+}
+export const crowd = { big: false }; // set by view.js: with very many monsters the small ones skip the check
+// Long weapons never go into the ground. tips: the outermost points of what a monster holds; low: how high the lowest of them is in the pose o, for a body of size s.
+const LONG = { sapper: 1, brute: 1, antler: 1, matron: 1, king: 1, twin: 1, grudge: 1, queen: 1, digger: 1 }, tips = {};
+const tipsOf = type => tips[type] ||= (() => { const g = enemyGeo(type), P = g.attributes.position, J = g.attributes.aJo, best = new Map(); for (let i = 0; i < P.count; i++) { const j = J.getX(i); if (j !== 8 && j !== 13) continue; for (let d = 0; d < 18; d++) { const a = d * 2.4, y = 1 - (d + .5) / 9, r = Math.sqrt(1 - y * y), q = P.getX(i) * cos(a) * r + P.getY(i) * y + P.getZ(i) * sin(a) * r, k = j * 100 + d, b = best.get(k); if (!b || q > b[0]) best.set(k, [q, j, P.getX(i), P.getY(i), P.getZ(i)]); } } g.dispose(); return [...new Map([...best.values()].map(b => [b.slice(1).join(), b.slice(1)])).values()]; })();
+let tipX = 0, tipZ = 0; function low(type, o, s) {
+  let lo = 9; const k = clamp(o.k, 0, 1), A = tapeOf(o.a), B = tapeOf(o.b), cx = cos(o.rx), sx = sin(o.rx), cz = cos(o.rz), sz = sin(o.rz);
+  for (const [j, X, Y, Z] of tipsOf(type)) { const i = j * 12, at = d => (A[i + d] * X + A[i + d + 1] * Y + A[i + d + 2] * Z + A[i + d + 3]) * (1 - k) + (B[i + d] * X + B[i + d + 1] * Y + B[i + d + 2] * Z + B[i + d + 3]) * k, x = at(0) * o.wide, y = at(4) * o.press, z = at(8) * o.wide, h = (x * sz + y * cz) * cx - z * sx; if (h < lo) { lo = h; tipX = x; tipZ = z; } }
+  return lo * s + o.y;
+}
+// Straightens the body until the weapon is free of the ground. A blow that reaches the ground stops there.
+function clear(e, o, last) {
+  const s = SIZE[e.type] * (e.champ ? 1.55 : 1); let lo = low(e.look || e.type, o, s), n = 0; while (lo < .02 && last !== undefined && o.b > last && n++ < 60) { o.b--; lo = low(e.look || e.type, o, s); }
+  for (n = 0; n < 4 && lo < .02; n++) { const d = (.03 - lo) / s; if (abs(tipZ) > abs(tipX)) o.rx -= clamp(d / tipZ, -.2, .2); else o.rz += clamp(d / tipX, -.2, .2); lo = low(e.look || e.type, o, s); }
+}
+// The drummer's arms in a fight, worked out once with the same arms as in the scenes.
+export function rehearse() {
+  const p = new Puppet(31, shapeOf('drummer fight', enemyGeo('drummer'))), at = k => { const way = { chest: [0, 0, 0], head: [0, 0, 0], spine: [0, 0, 0] }; drumming(BURST, k * 12 % 12, way, way.chest, way.head); p.step(1 / 60, way); return p.row; }; p.loop = false; p.speed = 0; for (let i = 0; i < 40; i++) at(.6 + i / 100); record('drum', BEAT, at);
+}
+const o = {}, S = { rz: 0, ry: 0, y: 0, press: 1, rx: 0 };
+// Everything about one monster in this moment. wind: how far it has gathered itself for a blow (0 to 1; below 0: the blow has just fallen).
+// Fills o: a, b, k, up for the crowd (kit.js), and where and how the body stands: x, y, z, ry, rx, rz, press (height), wide.
+export function move(e, h, tm, dt, wind, near) {
+  const g = weight(e.type), [walk, pace, blow] = MOVES[e.look || e.type], L = length(blow), stun = e.stun > 0, charge = e.dash > 0, spook = SPOOKS.includes(e.type);
+  // Speed, and turning no faster than the body allows.
+  if (dt > 0) {
+    const v = Math.hypot(e.x - (e.lx ?? e.x), e.z - (e.lz ?? e.z)) / dt, sm = min(1, dt * 12); e.lx = e.x; e.lz = e.z; e.walk = (e.walk || 0) + (min(1, v / (e.sp * .6 || 1)) - (e.walk || 0)) * sm;
+    e.va ??= e.a; const d = turn(e.va, e.a), top = of(g, 'turn') * (e.wind > 0 || charge ? 2 : 1), r = clamp(d * min(1, dt * 11), -top * dt, top * dt); e.va += r; e.bank = (e.bank || 0) + (clamp(r / dt, -5, 5) - (e.bank || 0)) * min(1, dt * 7);
+    // A blow: the wind-up follows the fight, the blow itself then runs on by its own time until the arm has swung out.
+    const to = stun ? 0 : wind; if (!g.swing && (to < 0 && !(e.was < 0) || e.was > .6 && to < .3 && !stun && !charge && !RUSH[e.type])) e.blow = 0; e.was = to; if (e.blow !== undefined && (e.blow += dt) > L * .62 + .12) e.blow = undefined; e.av = (e.av || 0) + (max(0, to) - (e.av || 0)) * min(1, dt * 13); if (abs(e.av) < .015) e.av = 0;
+    if (g.swing) { const c = stun ? 0 : near; e.near = (e.near || 0) + (c - (e.near || 0)) * min(1, dt * 9); if (e.near < .02) e.sw = 0; else e.sw = (e.sw || 0) + dt * g.swing; }
+    // A hit pushes the body away from the hero, and it swings back.
+    if (e.flash > 0 && !(e.hurt < .16)) { const x = e.x - h.x, z = e.z - h.z, l = Math.hypot(x, z) || 1; e.hurt = 0; e.hx = x / l; e.hz = z / l; } if (e.hurt !== undefined && (e.hurt += dt) > .6) e.hurt = undefined;
+  }
+  const w = e.walk || 0, A = e.va ?? e.a, cyc = e.ph * pace / length(walk), idle = frame('idle', tm + e.ph); o.x = o.z = 0; o.wide = 1; o.press = 1; o.y = o.rz = o.rx = 0; o.ry = A; o.up = 0; o.w = w; o.beat = 0;
+  if (spook) return fly(e, tm, wind, near, w);
+  // Which bones move.
+  const swung = e.blow !== undefined, at = e.av || 0, beating = g.swing && e.near > .02; let q = 0, hit = 0;
+  if (stun) { o.a = frame('hit', .3, false); o.b = o.a; o.k = 0; }
+  else if (charge) { o.a = frame('dash', tm * 1.6); o.b = o.a; o.k = 0; }
+  else if (swung) { const u = e.blow / (L * .62 + .12); q = 1 - ease((u - .62) / .38); o.a = w < .5 ? idle : frame(walk, e.ph * pace); o.b = frame(blow, L * (.42 + .58 * (1 - (1 - u) ** 1.7)), false); o.k = q; o.up = w > .3 ? 1 : 0; }
+  else if (beating && at < .05) { o.a = w < .5 ? idle : frame(walk, e.ph * pace); o.b = frame(blow, (e.sw % 1) * L); o.k = min(1, e.near * 1.4); o.up = w > .3 ? 1 : 0; }
+  else if (at > 0) { o.a = w < .5 ? idle : frame(walk, e.ph * pace); o.b = frame(blow, at * L * .42, false); o.k = min(1, at * 3); o.up = w > .3 ? 1 : 0; }
+  else { o.a = idle; o.b = frame(walk, e.ph * pace); o.k = w < .04 ? 0 : w > .96 ? 1 : w; if (e.hurt < .3 && !e.boss && (o.k === 0 || o.k === 1)) { if (o.k) o.a = o.b; o.b = frame('hit', e.hurt * 1.6, false); o.k = .75 * exp(-e.hurt * 6); o.up = 1; } }
+  if (e.type === 'drummer' && CLIPS.drum && !stun && !charge) { o.a = w < .5 ? idle : frame(walk, e.ph * pace); o.b = frame('drum', ((3 - max(0, e.act) / BEAT) % 1) * length('drum')); o.k = 1; o.up = 1; } // it never stops playing
+  // What the weight does.
+  if (!charge && !stun) { o.beat = cyc * 2 - beat(walk).up / (2 * PI) + .5; step(e.type, walk, cyc, pace ? w : 0, S); o.rz += S.rz; o.ry += S.ry; o.y += S.y; o.press *= S.press; o.rx += S.rx; } else if (charge) { o.rx += .16; o.y += abs(sin(tm * 14)) * .06; }
+  o.rz -= clamp(e.bank || 0, -4, 4) * .035 * w; if (w < .5) o.press *= 1 + sin(tm * 2.2 + e.ph) * .014 * (1 - w); // breathing
+  if (at > 0 && !swung) { const b = ease(at); o.rx -= .13 * b; o.press *= 1 - .05 * b; o.z -= .1 * b * e.r; } // draws back
+  if (swung) { const u = e.blow, f = u < .1 ? ease(u / .1) : exp(-(u - .1) * 5.5); o.rx += .24 * f; o.z += .3 * f * (e.r + .3); o.press *= 1 - .05 * f; } // and throws itself in
+  if (beating) { const u = e.sw % 1, f = u < .42 ? -ease(u / .42) * .45 : (1 - (u - .42) / .58) ** 2; o.rx += .16 * f * e.near; o.z += .16 * f * e.near; }
+  if (e.type === 'antler') o.rx += charge ? .1 : e.wind > 0 ? .2 : 0; give(e, g, A); if (LONG[e.type] && !stun && (e.r > .6 || !crowd.big)) clear(e, o, swung ? frame(blow, L * .42, false) : undefined); if (stun) { o.rz += sin(tm * 6 + e.ph) * .17; o.rx += cos(tm * 6 + e.ph) * .1; } return o;
+}
+function give(e, g, A) { if (e.hurt === undefined) return; const f = exp(-e.hurt * 8) * cos(e.hurt * 13) * min(1, e.hurt * 40) * of(g, 'give') * .3, c = cos(A), s = sin(A); o.rx += (e.hx * s + e.hz * c) * f; o.rz -= (e.hx * c - e.hz * s) * f; o.press *= 1 - .3 * abs(f); o.wide *= 1 + .2 * abs(f); }
+// Skulls that fly: they swoop, tip forwards with speed, lie into their turns, and their fire swings out behind. The jaw chatters, wide open close to somebody.
+function fly(e, tm, wind, near, w) {
+  const big = e.type === 'brood', t = tm + e.ph, bank = clamp(e.bank || 0, -4, 4), g = weight(e.type), A = o.ry, slow = big ? .5 : 1; o.a = tm + (e.id || 0) * 1.7 % 40; o.b = clamp(bank * .16, -.7, .7) + sin(t * 1.7 * slow) * .1;
+  const wave = sin(t * 2.6 * slow); o.y = (big ? .62 : .42) + wave * (big ? .16 : .2); o.rx = .05 + w * (big ? .12 : .24) - cos(t * 2.6 * slow) * .1 * w; o.rz = -bank * .1 + sin(t * 1.3 * slow) * .06; o.x = sin(t * 1.9 * slow) * (big ? .08 : .2); // it weaves from side to side
+  const bite = near * (.5 + .5 * sin(t * 13)); o.k = clamp((big ? .1 : .14) + .08 * sin(t * 3.1) + bite * .8 + max(0, wind) * .6, 0, 1); if (near > 0) { o.z += bite * .22; o.rx += .12 * near; } o.up = clamp(w, 0, 1);
+  if (e.spin > 0) { o.ry += (2 - e.spin) * 2 * PI; o.up = .25; o.b = .7; o.y += .25 * sin(min(1, e.spin, (2 - e.spin) * 2) * PI / 2); } // she whirls once around while the lights fly off
+  if (e.stun > 0) { o.rz += sin(tm * 6 + e.ph) * .3; o.k = .5; } give(e, g, A); return o;
+}
+// A monster that has been beaten. k: 0 to 1, how far; fills o in the same way. It is thrown back, comes down, bounces once and sinks.
+export function fall(e, tm) {
+  const k = min(1, e.t / e.dur), spook = SPOOKS.includes(e.type), sink = max(0, k * 3 - 2), air = min(1, k * 2.1), n = k < .476 ? sin(air * PI) : k < .7 ? sin((k - .476) / .224 * PI) * .22 : 0; o.x = o.z = 0; o.wide = o.press = 1; o.rx = o.ry = o.rz = 0; o.sink = sink; o.y = n * (e.lift || .4) * min(1, e.r + .3) - sink * .6; o.ry = e.a;
+  if (k > .43 && k < .56) { const q = sin((k - .43) / .13 * PI); o.press = 1 - .16 * q; o.wide = 1 + .1 * q; } // lands
+  if (spook) { const r = ease(k * 1.7); o.a = tm + e.x; o.b = 0; o.k = -min(.999, k * 1.9) || -.001; o.up = 0; o.rx = -1.15 * r; o.rz = (e.spin || .6) * .9 * r; o.y = max(.42 * (1 - (k * 2.1) ** 2), 0) * (k < .476 ? 1 : 0) + n * (e.lift || .4) * .8 - .34 * r - sink * .5; return o; } // the fire goes out and the skull drops
+  o.a = o.b = frame('die', e.t * (e.r > 1 ? 1 : 1.6), false); o.k = 0; o.up = 0; if (e.lift > .8) o.rz = e.spin * .45 * sin(min(1, k * 1.8) * PI / 2); return o;
+}
