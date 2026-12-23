@@ -21,7 +21,8 @@ export class Arms {
       const mat = still(this.a.hue ? { color: new T.Color(...this.a.hue) } : {}), m = new T.Mesh(q, mat); m.castShadow = true; m.matrixAutoUpdate = false; m.visible = false; this.a.st.view.scene.add(m); const pts = []; for (let i = 0; i < pos.length; i += 3) pts.push(new T.Vector3(pos[i], pos[i + 1], pos[i + 2])); this.things.push({ s, j, m, pts, mid: pts.reduce((c, p) => c.add(p), new T.Vector3()).divideScalar(pts.length), at: new T.Matrix4(), rest: new T.Matrix4(), up: 0 });
     }
     // How to hold it when it is laid down: level, and on its flat side.
-    for (const t of this.things) { t.flat = [0, 1, 0]; let best = 9; for (let n = 0; n < 24; n++) { const a = n / 24 * 2 * PI; let lo = 0; for (const v of t.pts) lo = max(lo, -(v.x * cos(a) + v.z * sin(a))); if (lo < best - .01) { best = lo; t.flat = [cos(a), sin(a)]; } } }
+    for (const t of this.things) { t.flat = [0, 1, 0]; let best = 9; for (let n = 0; n < 24; n++) { const a = n / 24 * 2 * PI; let lo = 0; for (const v of t.pts) lo = max(lo, -(v.x * cos(a) + v.z * sin(a))); if (lo < best - .01) { best = lo; t.flat = [cos(a), sin(a)]; } } // of two sides that lie equally well, the one for which the wrist need not turn all the way round
+      const far = f => t.pts.reduce((lo, v) => max(lo, -(v.x * f[0] + v.z * f[1])), 0), other = [-t.flat[0], -t.flat[1]]; t.even = far(other) < best + .2; if (t.flat[0] > 0 && far(other) < best + .1) t.flat = other; }
   }
   get left() { this.split(); return this.things.some(t => t.s === 'L'); }
   get long() { this.split(); return max(.6, ...this.things.filter(t => t.s === 'R').flatMap(t => t.pts.map(p => p.y))) + .4; }
@@ -41,6 +42,8 @@ export class Arms {
   hold(way, c) {
     const u = ease(this.low), a = this.a, col = a.p.collar(new T.Vector3()), put = (x, y, z) => [x - col.x, y - col.y, z - col.z]; way.firm = true; const has = !this.empty;
     const lift = s => this.things?.find(t => t.s === s)?.up || 0; this.flat = this.things?.find(t => t.s === 'R')?.flat; const R = [...(this.reach || [-.5, .1, .42])]; R[1] += lift('R'); const from = has ? c.at : [-.42, .72, .16]; way.R = put(from[0] + (R[0] - from[0]) * u, from[1] + (R[1] - from[1]) * u, from[2] + (R[2] - from[2]) * u); way.grip = { R: { dir: [c.dir[0] + (-.14 - c.dir[0]) * u, c.dir[1] + (.02 - c.dir[1]) * u, c.dir[2] + (1 - c.dir[2]) * u], side: [(1 - u) * 0 + u * (this.flat?.[1] ?? 0) * -1, u * (this.flat?.[0] ?? 1), 1 - u], w: 1 } };
+    // The left hand turns its shield or second weapon evenly from how it was carried to flat above the ground.
+    const l = this.things?.find(t => t.s === 'L'); if (!l || u <= 0) this.was = null; if (l && u > 0) { this.was ||= new T.Quaternion().setFromRotationMatrix(a.p.world[8]); const f = l.flat || [1, 0]; V.set(.14, .02, 1).normalize(); S.set(-f[1], f[0], 0); if (S.dot(P2.set(1, 0, 0).applyQuaternion(this.was)) < 0 && l.even) S.negate(); S.addScaledVector(V, -S.dot(V)).normalize(); Q.setFromRotationMatrix(M.makeBasis(S, V, P2.crossVectors(S, V))); way.grip.L = { turn: Q2.copy(this.was).slerp(Q, u), w: 1 }; }
     if (this.things?.some(t => t.s === 'L')) way.L = put(.5, .85 - .7 * u + lift('L'), .36);
   }
   // While it is lowered or lifted it follows the hand, but stops at the ground, and the hand with it.
@@ -57,6 +60,18 @@ export class Arms {
     if (!this.laid) return; const a = this.a; let t = 0; this.empty = true; a.p.shape = this.shape; /* the hand opens around the shaft before it is there */ { const q = this.things.find(q => q.s === 'R'); if (q) { P.setFromMatrixPosition(q.rest); const c = cos(a.a), s = sin(a.a), dx = P.x - a.x, dz = P.z - a.z; this.reach = [(dx * c - dz * s) / a.s, P.y / a.s + .02, (dx * s + dz * c) / a.s]; } }
     const back = () => { this.join = 0; this.bare(true, false); this.laid = false; }, whole = () => { for (const q of this.things) q.m.visible = false; this.bare(false); };
     return { start: this.kneel(.52), tick: dt => { t += dt; if (t < DOWN + .1) { this.low = min(1, t / DOWN); if (a.p.t > KNEE) { a.p.t = KNEE; a.p.speed = 0; } return false; } if (this.laid) { this.join = min(1, (t - DOWN - .1) / .3); if (this.join < 1) return false; back(); return false; } return this.rise(a, t - DOWN - .42); }, end: () => { if (this.laid) back(); whole(); this.low = undefined; this.reach = null; this.empty = false; a.idle(); } };
+  }
+  // Leaned against the back of a chair, or fetched from there. The hand goes with it (stage.js, GEST.prop).
+  lean(seat) {
+    const a = this.a, st = a.st; this.bare(true, false); for (const q of this.things) q.up = 0; const f = seat.a, big = seat.kind === 'bigchair', out = (x, y, z, v) => v.set(seat.x + x * cos(f) + z * sin(f), y, seat.z - x * sin(f) + z * cos(f)), foot = new T.Vector3(), top = new T.Vector3(), w = big ? 1.02 : .66;
+    const goal = q => { if (q.s === 'L') { this.lie(q); const e = q.rest.elements, v = out(w + .35, 0, .5, V); e[12] = v.x; e[14] = v.z; return; } out(-w - .1, 0, .3, foot); out(-w + (big ? .02 : .06), big ? 1.9 : 1.3, big ? -.72 : -.46, top); const y = top.clone().sub(foot).normalize(), z = new T.Vector3(sin(f), 0, cos(f)), x = new T.Vector3().crossVectors(y, z).normalize(); z.crossVectors(x, y); const B = M2.makeBasis(x, y, z); Q.setFromRotationMatrix(B); let lo = 9; const e = B.elements; for (const v of q.pts) lo = min(lo, (e[1] * v.x + e[5] * v.y + e[9] * v.z) * a.s); q.rest.compose(P.copy(foot).addScaledVector(y, (LOW - lo) / y.y), Q, S.setScalar(a.s)); };
+    let t = 0, off = false; const free = () => { if (off) return; off = true; for (const q of this.things) { this.held(q, q.at); goal(q); } this.from = { x: a.x, z: a.z, a: a.a }; this.bare(true); this.laid = this.leaned = true; const R = this.things.find(q => q.s === 'R'); if (R) a.hands = { kind: 'prop', t: 0, dur: 0, stay: true, at: () => V.setFromMatrixPosition(R.m.matrix) }; for (const q of this.things) this.place(q, 0); };
+    return { tick: dt => { free(); t += dt; const u = ease(t / .85); for (const q of this.things) this.place(q, u); if (t > .85 && !this.thud) { this.thud = true; st.sound?.('build', .2); } return t > 1; }, end: () => { free(); for (const q of this.things) this.place(q, 1); a.hands = null; this.thud = false; } };
+  }
+  unlean() {
+    const a = this.a, R = this.things.find(q => q.s === 'R'); let t = 0; if (R) a.hands = { kind: 'prop', t: 0, dur: 0, stay: true, at: () => V.setFromMatrixPosition(R.m.matrix) };
+    const whole = () => { for (const q of this.things) q.m.visible = false; this.bare(false); this.laid = this.leaned = false; a.hands = null; };
+    return { tick: dt => { t += dt; const u = ease((t - .35) / .8); for (const q of this.things) { this.held(q, q.at); this.place(q, 1 - u); } return t > 1.2; }, end: whole };
   }
   drop() { if (this.things) for (const t of this.things) { this.a.st.view.scene.remove(t.m); t.m.geometry.dispose(); t.m.material.dispose(); } }
 }

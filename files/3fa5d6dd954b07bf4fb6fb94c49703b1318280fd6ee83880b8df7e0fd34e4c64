@@ -1,6 +1,6 @@
 // The things in the world. Figures, buildings and nature are KayKit models (see kit.js); small effects are built from simple shapes here.
 import * as T from '../vendor/three.module.min.js';
-import { geo, join, SKELETON } from './kit.js';
+import { geo, join, SKELETON, HANG } from './kit.js';
 import { SPOOKS, spookGeo } from './spook.js';
 import { LOOK, HEROES, FOLK, GUESTS } from './data.js';
 const C = (h, k = 1) => { const c = new T.Color(h); return [c.r * k, c.g * k, c.b * k]; };
@@ -18,6 +18,15 @@ export function merge(parts) {
   const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); b.setAttribute('color', new T.Float32BufferAttribute(col, 3)); b.setAttribute('aGlow', new T.Float32BufferAttribute(glo, 1)); return b;
 }
 const STONE = 0x8b8f8c, WOOD = 0xa4553a, DARK = 0x6e3a2a, GOLD = 0xffb93a, IRON = 0x5c6164;
+// A lantern, seen from the ring it hangs on: everything is below that point. glass: only the panes, only the frame, or (left out) both. The panes are brightest where the flame is.
+const PANE = [[G.cyl(.233, .177, .25, 4), 0xffffff, [0, -.455, 0], [0, Math.PI / 4, 0], 1, 1]], IRONWORK = 0x3b4043;
+const FRAME = [[G.ring(.055, .016, 10), IRON, [0, -.055, 0]], [G.cyl(.03, .055, .06, 6), IRONWORK, [0, -.13, 0]], [G.cone(.31, .17, 4), IRONWORK, [0, -.235, 0], [0, Math.PI / 4, 0]], [G.box(.45, .035, .45), IRONWORK, [0, -.325, 0]], ...[-1, 1].flatMap(x => [-1, 1].map(z => [G.box(.034, .26, .034), IRONWORK, [x * .147, -.455, z * .147], [z * .158, 0, x * -.158]])), [G.box(.33, .055, .33), IRONWORK, [0, -.605, 0]], [G.box(.25, .03, .25), IRONWORK, [0, -.645, 0]]];
+export function lampGeo(s = 1, at = [0, 0, 0], glass, light = [0xff9a3c, 0xffe27a]) {
+  const g = merge([...(glass === false ? [] : PANE), ...(glass === true ? [] : FRAME)]), K = g.attributes.color, P = g.attributes.position, W = g.attributes.aGlow, a = new T.Color(light[0]), b = new T.Color(light[1]), c = new T.Color();
+  for (let i = 0; i < P.count; i++) if (W.getX(i) > .5) { c.copy(b).lerp(a, Math.max(0, Math.min(1, (P.getY(i) + .58) / .25))); K.setXYZ(i, c.r, c.g, c.b); } return g.scale(s, s, s).translate(...at);
+}
+// A wooden bucket with water in it, standing on the ground. The one that the snuffer carries is the one that Kit finds.
+export const bucketGeo = () => merge([[G.cyl(.26, .2, .36, 11), 0xc98a55, [0, .18, 0]], [G.cyl(.23, .23, .02, 11), 0x7fc4d8, [0, .355, 0]], [G.cyl(.27, .262, .05, 11), IRON, [0, .3, 0]], [G.cyl(.222, .215, .05, 11), IRON, [0, .07, 0]], [G.box(.2, .13, .02), 0xf0e4c4, [0, .18, .235], [-.16, 0, 0]], [new T.TorusGeometry(.25, .018, 5, 12, Math.PI), IRON, [0, .34, 0]]]);
 // How big each figure stands in the world.
 export const SIZE = { imp: .6, wisp: .62, husk: .68, spitter: .72, snuffer: .7, sapper: .72, warden: .88, brute: 1.12, totem: .95, thief: .74, bonebag: .8, drummer: .72, powder: .62, poacher: .72, lurker: .74, slinger: .72, ram: .8, rockback: .92, shade: .74, digger: .84, antler: 1.75, matron: 1.85, king: 2.3, brood: 2, twin: 1.5, twin2: 1.5, grudge: 1.85, queen: 2.25 };
 // These bosses wear the body of another monster, in another colour (view.js, TINTS) or in other clothes (crowned). The skulls that fly are in spook.js.
@@ -50,7 +59,7 @@ function pieces(g) {
 // The queen has the same bones as the Matron, but nobody would mix them up: a crown over white braids, a pale gown with a fur collar, and a staff with the lantern she went out with into the snow.
 function crowned(g) {
   const A = g.attributes, n = A.position.count, piece = pieces(g), off = new Uint8Array(n), K = A.color, c = new T.Color(), cloth = new T.Color(0x9cc3d6), trim = new T.Color(0x6f7fb8);
-  for (let i = 0; i < n; i++) { const j = A.aJo.getX(i), p = piece[i]; if (j === 14 && (p.top > 2.4 || A.aGlow.getX(i) < .5 && K.getY(i) > K.getX(i) * 1.3) || j === 8 || j === 13 && p.back > -.5) off[i] = 1; else if (j > 0 && j <= 4 || j === 9 || j === 15 || j === 19) { const l = Math.min(1.1, .55 + (K.getX(i) + K.getY(i) + K.getZ(i)) * .9); c.copy(j === 4 || j === 9 || j === 15 || j === 19 ? trim : cloth).multiplyScalar(l); K.setXYZ(i, c.r, c.g, c.b); } }
+  for (let i = 0; i < n; i++) { const j = A.aJo.getX(i), p = piece[i]; if (j === 14 && (p.top > 2.4 || A.aGlow.getX(i) < .5 && K.getY(i) > K.getX(i) * 1.3) || j === 8 || j === HANG.L || j === 13 && p.back > -.5) off[i] = 1; else if (j > 0 && j <= 4 || j === 9 || j === 15 || j === 19) { const l = Math.min(1.1, .55 + (K.getX(i) + K.getY(i) + K.getZ(i)) * .9); c.copy(j === 4 || j === 9 || j === 15 || j === 19 ? trim : cloth).multiplyScalar(l); K.setXYZ(i, c.r, c.g, c.b); } }
   const HAIR = 0xe9edf0, GOLDEN = 0xf2c14e, GEM = 0x7fd8f0, FUR = 0xf6f3ea, back = [], round = (k, r, y, f) => Array.from({ length: k }, (_, i) => f(Math.sin(i / k * 6.2832) * r, y, Math.cos(i / k * 6.2832) * r, i / k * 6.2832, i));
   // Hair: a smooth cap that leaves the face free, a knot at the back, and a braid over each shoulder.
   const cap = new T.SphereGeometry(.47, 14, 9, 0, 6.2832, 0, 1.62); back.push([cap, HAIR, [0, 1.76, -.06], [-.55, 0, 0], [1, .98, 1.08]], [G.ball(.2, 1), HAIR, [0, 1.62, -.5], , [1, .9, .8]]); for (const s of [-1, 1]) back.push([G.ball(.13, 1), HAIR, [s * .4, 1.55, .02], , [.8, 1.3, 1]]);
@@ -72,7 +81,9 @@ function draped(g) {
   for (let k = 0; k < 5; k++) for (let j = 0; j < N; j++) { const a = at(k, j), b = at(k, (j + 1) % N), c = at(k + 1, j), d = at(k + 1, (j + 1) % N); v.push(...a, ...c, ...b, ...b, ...c, ...d); if (k > 2) v.push(...a, ...b, ...c, ...b, ...d, ...c); }
   const h = new T.BufferGeometry(); h.setAttribute('position', new T.Float32BufferAttribute(v, 3)); return graft(g, off, [[merge([[h, 0x1d4a40]]), 1]]);
 }
-const armed = (k, g) => k === 'sapper' ? hammered(g) : k === 'queen' ? crowned(g) : k === 'shade' ? draped(g) : k === 'twin2' ? slung(g) : g;
+// What hangs from a hand: the model's own thing goes, and a new one comes that hangs by its weight (kit.js, HANG). side: which hand, from: the bone that carried the old one.
+function dangling(g, side, from, h) { const J = g.attributes.aJo, off = new Uint8Array(J.count), r = SKELETON.rest[from]; for (let i = 0; i < J.count; i++) if (J.getX(i) === from) off[i] = 1; return graft(g, off, [[h.translate(r[12], r[13], r[14]), HANG[side]]]); }
+const armed = (k, g) => k === 'snuffer' ? dangling(g, 'R', 13, bucketGeo().translate(0, -.59, 0).scale(.9, .9, .9)) : k === 'sapper' ? hammered(g) : k === 'queen' ? crowned(g) : k === 'shade' ? dangling(draped(g), 'L', 8, join([[lampGeo(.86, [0, -.1, 0], undefined, [0x3fbf9a, 0xa8ffdc])], [merge([[new T.TorusGeometry(.17, .017, 5, 12, Math.PI), IRON, [0, -.185, 0], [0, 0, 0], [1, 1.09, 1]]])]])) : k === 'twin2' ? slung(g) : g;
 export const enemyGeo = (k, plain, loose) => SPOOKS.includes(k) ? spookGeo(k, plain) : gripped(armed(k, geo(plain ? k + '_s' : BODY[k] || k, { dye: k === 'king' ? [LOOK.king.robe, LOOK.king.horn] : k === 'antler' ? [LOOK.king.body] : [] })), loose ? '' : k);
 export const heroGeo = id => id === 'odile' ? hung(geo(id, { dye: [HEROES[id].coat] })) : geo(id, { dye: [HEROES[id].coat] });
 // Odile's staff gets a hook, and the lantern moves to a bone of its own (0), so that it can hang and swing. HOOK: where it hangs, seen from the hand.
@@ -81,12 +92,13 @@ function hung(g) {
   const J = g.attributes.aJo, W = g.attributes.aWe, P = g.attributes.position, N = g.attributes.normal, n = P.count, I = g.index.array, slot = new T.Matrix4().fromArray(SKELETON.rest[13]), back = slot.clone().invert(), v = new T.Vector3(), up = Array.from({ length: n }, (_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
   const same = new Map(); for (let i = 0; i < n; i++) if (J.getX(i) === 13) { const k = [P.getX(i), P.getY(i), P.getZ(i)].map(x => Math.round(x * 400)).join(); same.has(k) ? up[root(i)] = root(same.get(k)) : same.set(k, i); } for (let i = 0; i < I.length; i += 3) if (J.getX(I[i]) === 13) { up[root(I[i])] = root(I[i + 1]); up[root(I[i + 1])] = root(I[i + 2]); }
   const far = new Map(); for (let i = 0; i < n; i++) if (J.getX(i) === 13) { v.fromBufferAttribute(P, i).applyMatrix4(back); const r = root(i); far.set(r, Math.max(far.get(r) || 0, v.x)); }
-  for (let i = 0; i < n; i++) if (J.getX(i) === 13 && far.get(root(i)) > .1) { v.fromBufferAttribute(P, i).applyMatrix4(back); P.setXYZ(i, (v.y - 1.12) * .92, -(v.x - .05) * .92, v.z * .92); v.fromBufferAttribute(N, i).transformDirection(back); N.setXYZ(i, v.y, -v.x, v.z); J.setXYZ(i, 0, 0, 0); W.setXYZ(i, 1, 0, 0); }
+  const off = new Uint8Array(n); for (let i = 0; i < n; i++) if (J.getX(i) === 13 && far.get(root(i)) > .1) off[i] = 1; // the lantern of the model, with its chain that ends in the air
   // The hook: a bent iron bar from the top of the staff out to where the ring hangs.
   const bits = [[[0, 1.16, 0], [.05, 1.4, 0]], [[.05, 1.38, 0], [.2, 1.47, 0]], [[.18, 1.47, 0], [.32, 1.42, 0]], [[.32, 1.43, 0], [.34, 1.28, 0]]].map(([a, b]) => { const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A), c = new T.CylinderGeometry(.034, .038, d.length(), 6); c.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize())); c.translate(...A.add(B).multiplyScalar(.5).toArray()); return c.toNonIndexed(); }), m = bits.reduce((q, b) => q + b.attributes.position.count, 0), k = n + m, wide = (a, s, C) => { const o = new C(k * s); o.set(a.array); return o; };
   const p2 = wide(P, 3, Float32Array), n2 = wide(N, 3, Float32Array), c2 = wide(g.attributes.color, 3, Float32Array), g2 = wide(g.attributes.aGlow, 1, Float32Array), j2 = wide(J, 3, Uint8Array), w2 = wide(W, 3, Uint8Array), idx = [...I]; let o = n; const col = new T.Color(0x4a4f52);
   for (const b of bits) for (let i = 0; i < b.attributes.position.count; i++, o++) { v.fromBufferAttribute(b.attributes.position, i).applyMatrix4(slot); p2.set([v.x, v.y, v.z], o * 3); v.fromBufferAttribute(b.attributes.normal, i).transformDirection(slot); n2.set([v.x, v.y, v.z], o * 3); c2.set([col.r, col.g, col.b], o * 3); j2.set([13, 0, 0], o * 3); w2.set([255, 0, 0], o * 3); idx.push(o); }
-  const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(p2, 3)); q.setAttribute('normal', new T.BufferAttribute(n2, 3)); q.setAttribute('color', new T.BufferAttribute(c2, 3)); q.setAttribute('aGlow', new T.BufferAttribute(g2, 1)); q.setAttribute('aJo', new T.BufferAttribute(j2, 3)); q.setAttribute('aWe', new T.BufferAttribute(w2, 3, true)); q.setIndex(new T.BufferAttribute(new Uint16Array(idx), 1)); return q;
+  const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(p2, 3)); q.setAttribute('normal', new T.BufferAttribute(n2, 3)); q.setAttribute('color', new T.BufferAttribute(c2, 3)); q.setAttribute('aGlow', new T.BufferAttribute(g2, 1)); q.setAttribute('aJo', new T.BufferAttribute(j2, 3)); q.setAttribute('aWe', new T.BufferAttribute(w2, 3, true)); q.setIndex(new T.BufferAttribute(new Uint16Array(idx), 1));
+  return graft(q, new Uint8Array(k).map((_, i) => off[i] || 0), [[join([[merge([[G.ring(.042, .013, 9), IRON, [0, -.03, 0], [0, Math.PI / 2, 0], [1, 1.25, 1]], [G.ring(.042, .013, 9), IRON, [0, -.1, 0], , [1, 1.25, 1]]])], [lampGeo(.95, [0, -.14, 0])]]).toNonIndexed(), 0]]);
 }
 export const folkGeo = (id, F = FOLK[id] || GUESTS[id]) => geo('f_' + F.body, { dye: [F.coat] });
 // The empty chair of the story: home-made, a little crooked, with a blanket over its back for whoever is late. Its front looks along +z.
@@ -127,7 +139,11 @@ export const cartGeo = () => join([['cart', [0, 0, 0], [0, 0, 0], 6.5], ['sack',
 export const boulderGeo = () => join([['boulder', [0, 0, 0], [0, 0, 0], 1.12, { cap: LOOK.cap, wood: 0x8a7a64 }]]);
 export const rockGeo = () => join([['rock1', [0, 0, 0], [0, 0, 0], 4.4, { cap: LOOK.cap, capAt: .72 }]]);
 export const graveGeo = () => join([['grave', [0, 0, 0], [0, 0, 0], .92, { cap: LOOK.cap, capAt: .8 }], [merge([[G.box(1, .16, 1.5), 0x6b5540, [0, .06, .95]]])]]);
-export const postGeo = () => join([['post', [0, 0, 0], [0, 0, 0], .92]]);
+// A lamp post at the road: a square post on a stone foot, an arm with a brace, and a lantern that hangs from a ring under the arm. HANGS: where, seen from the foot of the post.
+// The panes are a shape of their own (postGlass), because their light changes: warm, red where monsters come from, or out.
+const HANGS = [0, 2.285, 1.02], POST = 0x8a6248, BEAM = 0x9a7052;
+export const postGeo = () => join([[merge([[G.cyl(.23, .29, .2, 7), STONE, [0, .1, 0]], [G.cyl(.14, .165, 2.6, 4), POST, [0, 1.3, 0], [0, Math.PI / 4, 0]], [G.box(.255, .07, .255), IRON, [0, .52, 0]], [G.cone(.2, .13, 4), BEAM, [0, 2.66, 0], [0, Math.PI / 4, 0]], [G.box(.14, .14, 1.5), BEAM, [0, 2.42, .53]], [G.box(.09, .72, .09), POST, [0, 2.12, .35], [.85, 0, 0]], [G.box(.17, .17, .08), IRON, [0, 2.42, HANGS[2]]], [G.ring(.05, .015, 10), IRON, [0, 2.31, HANGS[2]], [0, Math.PI / 2, 0]]])], [lampGeo(1.2, HANGS, false)]]);
+export const postGlass = () => lampGeo(1.2, HANGS, true);
 export const treeGeo = ([name, scale, leaf, cap]) => join([[name, [0, 0, 0], [0, 0, 0], scale, { leaf, ...(cap ? { cap: LOOK.cap, capAt: .3 } : {}) }]]);
 export const tuftGeo = () => { const t = LOOK.tuft, n = 7; return merge(Array.from({ length: n }, (_, i) => { const a = i * 2.4, r = .1 + i * .035; return [G.cone(.07, .34 + (i % 3) * .1, 3), i === n - 1 ? LOOK.bloom : t[i % t.length], [Math.sin(a) * r, .16, Math.cos(a) * r], [Math.cos(a) * .5, 0, -Math.sin(a) * .5]]; })); };
 // A low bush: three soft leaf clumps, cut from the same facets as the trees.
@@ -149,7 +165,7 @@ export const shotGeo = {
   comet: () => merge([[G.ball(.36, 1), 0xffe08a], [G.cone(.34, 1.5, 7), 0xff5a24, [0, 0, -.75], [-1.57, 0, 0]]]),
   axe: () => join([['axe', [.12, 0, -.3], [1.57, 0, 0], 1.05]]), shell: () => join([['ball', [0, 0, 0], [0, 0, 0], 2.7]]), arrow: () => join([['arrow', [0, 0, 0], [-1.57, 0, 0], 1.5]]),
   spit: () => merge([[G.ball(.3, 1), 0xff2f6a], [G.ball(.18, 0), 0xffd0de, [0, .16, 0]]]), snow: () => merge([[G.ball(.34, 1), LOOK.ball[1]], [G.ball(.22, 0), LOOK.ball[0], [0, 0, -.3]]]),
-  lantern: () => join([['lantern', [0, .55, 0], [0, 0, 0], .82]]),
+  lantern: () => lampGeo(1.25, [0, .42, 0]),
   log: () => join([['lumber', [0, .1, 0], [0, 1.571, 0], 2.1]]), spear: () => merge([[G.cyl(.05, .05, 2, 6), 0xf6e2a8, [0, 0, -.2], [1.57, 0, 0]], [G.cone(.17, .7, 4), 0xbdf6ff, [0, 0, 1.1], [1.57, 0, 0]]]),
   trap: () => merge([[G.cyl(.62, .66, .12, 10), 0x4a4f52, [0, .06, 0]], [G.cyl(.18, .2, .2, 8), 0xe0a23a, [0, .12, 0]], ...around(9, .56, (x, z, a) => [G.cone(.1, .42, 4), 0xd6dcdc, [x, .26, z], [-Math.cos(a) * .35, 0, Math.sin(a) * .35]])]),
   candle: () => merge([[G.cyl(.2, .26, .9, 8), 0xf4ead0, [0, .45, 0]], [G.cyl(.34, .4, .12, 9), 0x8a5a34, [0, .06, 0]], [G.ball(.1, 0), 0xfff0b0, [0, 1, 0], , , 1]]),

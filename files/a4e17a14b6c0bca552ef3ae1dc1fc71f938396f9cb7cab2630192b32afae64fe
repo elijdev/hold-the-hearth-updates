@@ -16,7 +16,7 @@ export const STORY = [
     // One road from the top. Everything comes from one side, so the first towers are easy to place well.
     { id: 'c1m1', name: 'First Night', theme: 'dusk', seed: 11, hero: 'ash', wood: 60, towers: ['crossbow'], hp: 1.8, count: 1.1, learn: 0,
       trails: [{ a: 270, bend: .22, wave: .14, shift: 0 }],
-      sites: [[-3.6, -9], [5.6, -12], [-3.2, -17]],
+      posts: { 0: 0, 1: -1 }, sites: [[-3.6, -9], [5.6, -12], [-3.2, -17]],
       put: { barrels: [[9, 3]], boulders: [[-12, -8, 1.6], [13, -16, 1.8]] },
       waves: [
         { at: 4, over: 6, trail: 'around', n: { imp: 16 } },
@@ -48,7 +48,7 @@ export const STORY = [
     // Two roads come down like a V. A tower between them reaches both. Snuffers stop short of the fire, so the hero has to go out.
     { id: 'c1m3', name: 'Three Days Late', theme: 'dusk', seed: 37, hero: 'ash', wood: 70, towers: ['crossbow', 'bell', 'mortar'], hp: 1.6, count: 1, learn: 1, late: 0.35,
       trails: [{ a: 232, bend: .12, wave: .12, shift: 0 }, { a: 308, bend: -.12, wave: .12, shift: 0 }],
-      sites: [[0, -9], [0, -17], [-11, -5.6], [11, -5.6], [-7, 7], [7, 7]],
+      posts: { 4: -1, 5: 0 }, sites: [[0, -9], [0, -17], [-11, -5.6], [11, -5.6], [-7, 7], [7, 7]],
       put: { barrels: [[-4, -13], [4, -13]], boulders: [[-16, 6, 1.8], [16, 6, 1.8]], springs: [[0, 17, 2.4]] },
       waves: [
         { at: 4, over: 8, trail: 'all', n: { husk: 12 } },
@@ -65,7 +65,7 @@ export const STORY = [
     // One road from the top with a string of barrels beside it, and a quiet one from below that wakes up late.
     { id: 'c1m4', name: "Bo's Barrels", theme: 'dusk', seed: 41, hero: 'ash', wood: 70, towers: ['crossbow', 'bell', 'mortar'], hp: 2, count: 1.15, learn: 1, late: 0.35,
       trails: [{ a: 270, bend: .3, wave: .17, shift: 0 }, { a: 75, bend: .15, wave: .12, shift: 0 }],
-      sites: [[-4, -9], [7, -9.5], [-6, -16], [7.5, 9], [-4, 11], [12, 0]],
+      posts: { 0: 0, 1: 0, 4: 0 }, sites: [[-4, -9], [7, -9.5], [-6, -16], [7.5, 9], [-4, 11], [12, 0]],
       put: { barrels: [[1.2, -11], [3.6, -13.6], [3.2, -16.4], [2.4, -19.2], [.6, -21.8], [-1.8, -24], [5.6, 14], [1, 17], [-13, -3], [15, -9], [-10, 6]], boulders: [[-14, -14, 2], [15, -19, 1.7]] },
       waves: [
         { at: 4, over: 8, trail: 0, n: { husk: 16 } },
@@ -82,7 +82,7 @@ export const STORY = [
     // The lamp road again, now with a third road from the top. Old Antler comes down it when the others are busy.
     { id: 'c1m5', name: 'Old Antler', theme: 'dusk', seed: 59, hero: 'ash', wood: 90, towers: ['crossbow', 'bell', 'mortar'], hp: 1.45, count: 1.1, boss: 0.75, learn: 1, late: 0.15,
       trails: [{ a: 270, bend: .1, wave: .1, shift: 0 }, { a: 180, bend: .16, wave: .12, shift: 0 }, { a: 0, bend: -.16, wave: .12, shift: 0 }],
-      sites: [[-4, -8.5], [4, -8.5], [-10, 5], [10, 5], [0, 9], [-15, -7], [15, -7]],
+      posts: { 7: -1 }, sites: [[-4, -8.5], [4, -8.5], [-10, 5], [10, 5], [0, 9], [-15, -7], [15, -7]],
       put: { barrels: [[-7, -19], [7, -19], [0, 18]], boulders: [[-12, 15, 1.8], [12, 15, 1.8]] },
       waves: [
         { at: 4, over: 8, trail: 'all', n: { husk: 12 } },
@@ -99,7 +99,7 @@ export const STORY = [
   { id: 'c2', name: 'Lights in the Marsh', line: 'Somebody in the marsh is taking every light there is.', maps: [
     { id: 'c2m1', name: 'Stepping Stones', theme: 'lake', seed: 211, hero: 'odile', wood: 80, towers: ['crossbow', 'bell', 'mortar'], hp: 1.56, count: 1, soft: 0.6, learn: 1, late: 0.5,
       trails: [{ a: 250, bend: 0.25, wave: 0.15, shift: 0 }, { a: 20, bend: 0.2, wave: 0.13, shift: 0 }],
-      sites: [[1.6, -8.3], [-4.9, -12.5], [9.6, 1.1], [11.1, 10.5], [-4, 9], [-11, 1]],
+      posts: { 0: 0, 1: -1 }, sites: [[1.6, -8.3], [-4.9, -12.5], [9.6, 1.1], [11.1, 10.5], [-4, 9], [-11, 1]],
       put: { ice: [[7, 16, 4], [-14, 10, 4.5], [8, -14, 4.5]] },
       waves: [
         { at: 4, over: 9, trail: 0, n: { husk: 14 } },
@@ -115,7 +115,7 @@ export const STORY = [
 
     { id: 'c2m2', name: 'Wil Is Not Lost', theme: 'lake', seed: 223, hero: 'odile', wood: 80, towers: ['crossbow', 'bell', 'mortar'], hp: 1.81, count: 1, soft: 0.6, learn: 1, late: 0.35,
       trails: [{ a: 200, bend: 0.28, wave: 0.16, shift: 0 }, { a: 325, bend: -0.26, wave: 0.16, shift: 0 }, { a: 90, bend: 0.28, wave: 0.14, shift: 0 }],
-      sites: [[-5.6, -7], [3.7, -8.2], [-4.6, 7.5], [-13, -4.4], [11.7, -7.5], [0, -13], [-0.3, 14.3]],
+      posts: { 1: -1, 8: 0, 9: 0 }, sites: [[-5.6, -7], [3.7, -8.2], [-4.6, 7.5], [-13, -4.4], [11.7, -7.5], [0, -13], [-0.3, 14.3]],
       put: { ice: [[-8, 15, 4.2], [3, -20, 5]], springs: [[16, 10, 2.4]] },
       waves: [
         { at: 4, over: 9, trail: 0, n: { husk: 15 } },
@@ -132,7 +132,7 @@ export const STORY = [
 
     { id: 'c2m3', name: 'The Drowned Mill', theme: 'lake', seed: 227, hero: 'odile', wood: 90, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.73, count: 1, soft: 0.6, learn: 1, late: 0.4,
       trails: [{ a: 305, bend: 0.3, wave: 0.17, shift: 0 }, { a: 125, bend: 0.3, wave: 0.17, shift: 0 }],
-      sites: [[8.3, -3.5], [4.7, -9], [14, -11.7], [-8.3, 3.5], [-4.7, 9], [-14, 11.7]],
+      posts: { 0: 0, 1: -1, 4: 0 }, sites: [[8.3, -3.5], [4.7, -9], [14, -11.7], [-8.3, 3.5], [-4.7, 9], [-14, 11.7]],
       put: { ice: [[-13, -9, 6], [14, 7, 6], [-6, -21, 4]], barrels: [[-14, 1], [14, -3]] },
       waves: [
         { at: 4, over: 9, trail: 0, n: { husk: 16 } },
@@ -149,7 +149,7 @@ export const STORY = [
 
     { id: 'c2m4', name: 'Fernwick', theme: 'lake', seed: 229, hero: 'odile', wood: 110, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.32, count: 1, soft: 0.6, learn: 1, late: 0.12,
       trails: [{ a: 0, bend: 0.12, wave: 0.12, shift: 0 }, { a: 90, bend: 0.12, wave: 0.12, shift: 0 }, { a: 180, bend: 0.12, wave: 0.12, shift: 0 }, { a: 270, bend: 0.12, wave: 0.12, shift: 0 }],
-      sites: [[7, 7], [-7, 7], [-7, -7], [7, -7], [15.8, 5.1], [-5.1, 15.8], [-15.8, -5.1], [5.1, -15.8]],
+      posts: { 0: -1, 4: 0, 5: -1, 12: 0 }, sites: [[7, 7], [-7, 7], [-7, -7], [7, -7], [15.8, 5.1], [-5.1, 15.8], [-15.8, -5.1], [5.1, -15.8]],
       put: { ice: [[16, 16, 4.5], [-16, 16, 4.5]] },
       waves: [
         { at: 4, over: 8, trail: 3, n: { husk: 14 } },
@@ -166,7 +166,7 @@ export const STORY = [
 
     { id: 'c2m5', name: 'Mother of Wisps', theme: 'lake', seed: 233, hero: 'odile', wood: 120, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.6, count: 1, soft: 0.6, learn: 1, late: 0.4, boss: 1,
       trails: [{ a: 230, bend: 0.2, wave: 0.14, shift: 0 }, { a: 310, bend: -0.2, wave: 0.14, shift: 0 }, { a: 90, bend: 0.15, wave: 0.12, shift: 0 }],
-      sites: [[0, -9], [-7.9, -6.3], [7.9, -6.3], [-3.9, 7.8], [1.2, 14.2], [-11.1, -11.8], [11.1, -11.8]],
+      posts: { 0: 0, 1: -1, 8: 0, 9: 0, 10: -1 }, sites: [[0, -9], [-7.9, -6.3], [7.9, -6.3], [-3.9, 7.8], [1.2, 14.2], [-11.1, -11.8], [11.1, -11.8]],
       put: { ice: [[0, -20, 5.5], [-14, 9, 4], [14, 9, 4]] },
       waves: [
         { at: 4, over: 9, trail: 'all', n: { husk: 15 } },
@@ -184,7 +184,7 @@ export const STORY = [
   { id: 'c3', name: 'Until I Come Back', line: 'Two sisters guard a gate. Nobody told them they could stop.', maps: [
     { id: 'c3m1', name: 'Goat Path', theme: 'amber', seed: 311, hero: 'wren', wood: 80, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.38, count: 1, soft: 0.6, learn: 1, late: 0.7,
       trails: [{ a: 280, bend: 0.28, wave: 0.17, shift: 0 }, { a: 170, bend: 0.2, wave: 0.13, shift: 0 }],
-      sites: [[6, -6.7], [0.3, -10.1], [0.7, -16], [-8.6, -2.8], [-14.5, 3.1], [7, 7]],
+      posts: { 0: 0, 1: -1 }, sites: [[6, -6.7], [0.3, -10.1], [0.7, -16], [-8.6, -2.8], [-14.5, 3.1], [7, 7]],
       put: { boulders: [[12, -4, 2], [15, 5, 1.8], [-3, 13, 1.9], [-12, 12, 2], [-10, -15, 2.1]] },
       waves: [
         { at: 4, over: 8, trail: 0, n: { husk: 17 } },
@@ -201,7 +201,7 @@ export const STORY = [
 
     { id: 'c3m2', name: 'Drum Hill', theme: 'amber', seed: 313, hero: 'wren', wood: 90, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.48, count: 1, soft: 0.6, learn: 1, late: 0.7,
       trails: [{ a: 245, bend: 0.15, wave: 0.12, shift: 0 }, { a: 295, bend: -0.15, wave: 0.12, shift: 0 }, { a: 80, bend: 0.2, wave: 0.13, shift: 0 }],
-      sites: [[-6.3, -7.8], [6.3, -7.8], [0, -15.5], [-7.5, -13.6], [7.5, -13.6], [-2.8, 8.6], [3, 13.7]],
+      posts: { 0: 0, 1: -1, 4: -1, 8: 0 }, sites: [[-6.3, -7.8], [6.3, -7.8], [0, -15.5], [-7.5, -13.6], [7.5, -13.6], [-2.8, 8.6], [3, 13.7]],
       put: { boulders: [[-14, 6, 2], [14, 6, 2]], barrels: [[0, -20], [-3, -23], [3, -23]] },
       waves: [
         { at: 4, over: 8, trail: 0, n: { husk: 19 } },
@@ -217,9 +217,9 @@ export const STORY = [
       goals: [{ k: 'win' }, { k: 'hearth', n: 0.4 }, { k: 'streak', n: 110 }] },
 
     { id: 'c3m3', name: 'Old Grudge', theme: 'amber', seed: 317, hero: 'wren', wood: 130, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.68, count: 1, soft: 0.6, learn: 1, late: 0.3, boss: 0.4,
-      trails: [{ a: 270, bend: 0.12, wave: 0.12, shift: 0 }, { a: 30, bend: 0.15, wave: 0.12, shift: 0 }, { a: 150, bend: -0.15, wave: 0.12, shift: 0 }],
-      sites: [[3.9, -8.4], [-2.6, -9.6], [9.6, 2.7], [-9.6, 2.7], [0, 9.5], [5.1, -15.3], [10.4, 12.4], [-10.4, 12.4]],
-      put: { boulders: [[-14, -14, 2.3], [-18, -10, 2], [14, -14, 2.3], [18, -10, 2]] },
+      trails: [{ a: 270, bend: 0.12, wave: 0.12, shift: 0, turn: -56 }, { a: 30, bend: 0.15, wave: 0.12, shift: 0 }, { a: 150, bend: -0.15, wave: 0.12, shift: 0 }],
+      posts: { 0: 0, 2: 0, 4: -1, 8: 0 }, sites: [[3.9, -8.4], [-2.6, -9.6], [9.6, 2.7], [-9.6, 2.7], [0, 9.5], [5.1, -15.3], [10.4, 12.4], [-10.4, 12.4]],
+      put: { boulders: [[-11.5, -8.4, 2.1], [-18.5, -8.6, 2], [14, -14, 2.3], [18, -10, 2]] },
       waves: [
         { at: 4, over: 8, trail: 'all', n: { husk: 28 } },
         { at: 15, over: 8, trail: 'around', n: { imp: 38, wisp: 8 } },
@@ -234,7 +234,7 @@ export const STORY = [
 
     { id: 'c3m4', name: 'The Narrow Path', theme: 'amber', seed: 331, hero: 'wren', wood: 110, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.7, count: 1, soft: 0.6, learn: 1, late: 0.35,
       trails: [{ a: 270, bend: 0.3, wave: 0.13, shift: 0 }],
-      sites: [[4.1, -6.3], [-2.1, -8.6], [7.4, -13.6], [0.6, -14], [6.3, -20.5], [-8, 6]],
+      posts: { 0: 0 }, sites: [[4.1, -6.3], [-2.1, -8.6], [7.4, -13.6], [0.6, -14], [6.3, -20.5], [-8, 6]],
       put: { boulders: [[-9, -4, 2.2], [-14, -9, 2.3], [15, -3, 2.2], [17, -10, 2.3], [-9, 10, 1.8], [10, 10, 1.8]], springs: [[0, 16, 2.4]] },
       waves: [
         { at: 4, over: 8, trail: 0, n: { husk: 33 } },
@@ -250,9 +250,9 @@ export const STORY = [
       goals: [{ k: 'win' }, { k: 'hearth', n: 0.7 }, { k: 'towers', n: 3 }] },
 
     { id: 'c3m5', name: 'The Shield Sisters', theme: 'amber', seed: 337, hero: 'wren', wood: 130, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.62, count: 1, soft: 0.6, learn: 1, late: 0.3, boss: 0.5,
-      trails: [{ a: 270, bend: 0.1, wave: 0.1, shift: 0 }, { a: 200, bend: 0.15, wave: 0.12, shift: 0 }, { a: 340, bend: -0.15, wave: 0.12, shift: 0 }],
-      sites: [[3.7, -8.1], [-2.9, -8.9], [-10, -1], [10, -1], [-6, 8], [6, 8], [4.8, -15.1], [-1.7, -15.7]],
-      put: { boulders: [[-9, -21, 2.4], [-14, -18, 2.4], [9, -21, 2.4], [14, -18, 2.4], [0, 16, 1.8]] },
+      trails: [{ a: 270, bend: 0.1, wave: 0.1, shift: 0, turn: -46 }, { a: 200, bend: 0.15, wave: 0.12, shift: 0 }, { a: 340, bend: -0.15, wave: 0.12, shift: 0 }],
+      lanes: [{ a: 270 }], posts: { 0: 0, 1: -1, 2: 0, 4: 0, 5: 0, 6: 0, 7: -1, 9: -1 }, sites: [[3.7, -8.1], [-2.9, -8.9], [-10, -1], [10, -1], [-6, 8], [6, 8], [5.6, -14.6], [0.8, -16]],
+      put: { boulders: [[-14.5, -12.4, 2.1], [-20.5, -14.4, 2], [10.4, -17.8, 2.2], [14, -18, 2.4], [0, 16, 1.8]] },
       waves: [
         { at: 4, over: 8, trail: 'all', n: { husk: 26 } },
         { at: 15, over: 8, trail: 'around', n: { imp: 34, wisp: 7 } },
@@ -269,8 +269,8 @@ export const STORY = [
   { id: 'c4', name: 'The Quiet Village', line: 'Behind the gate lies a village without a single light.', maps: [
     { id: 'c4m1', name: 'Eleven Bowls', theme: 'graves', seed: 409, hero: 'bram', wood: 90, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.52, count: 1, learn: 1, late: 0.4,
       trails: [{ a: 215, bend: 0.2, wave: 0.13, shift: 0 }, { a: 325, bend: -0.2, wave: 0.13, shift: 0 }, { a: 90, bend: 0.2, wave: 0.13, shift: 0 }],
-      sites: [[-9.3, -4], [9.3, -4], [0, -9], [-4.2, 8], [2.1, 9.9], [-9, -13.7], [9, -13.7]],
-      put: { graves: [[-4, -16], [0, -18], [4, -16]], boulders: [[-15, 8, 1.8], [15, 8, 1.8]] },
+      lanes: [{ a: 270 }], posts: { 1: -1, 6: 0, 7: 0, 8: 0, 9: 0 }, sites: [[-9.3, -4], [9.3, -4], [3.9, -8.2], [-4.2, 8], [2.1, 9.9], [-9, -13.7], [9, -13.7]],
+      put: { graves: [[-4, -16], [6.4, -18.4], [4, -15.4]], boulders: [[-15, 8, 1.8], [15, 8, 1.8]] },
       waves: [
         { at: 4, over: 8, trail: 0, n: { husk: 20 } },
         { at: 14, over: 8, trail: 'around', n: { imp: 41 } },
@@ -286,7 +286,7 @@ export const STORY = [
 
     { id: 'c4m2', name: 'The Matron', theme: 'graves', seed: 419, hero: 'bram', wood: 130, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.85, count: 1, learn: 1, late: 1.1, boss: 0.6,
       trails: [{ a: 270, bend: 0.2, wave: 0.14, shift: 0 }, { a: 90, bend: 0.2, wave: 0.14, shift: 0 }],
-      sites: [[4.1, -7.5], [-2.2, -9.4], [-4.1, 7.5], [2.2, 9.4], [-10, 0], [10, 0], [5.9, -15]],
+      posts: { 0: 0, 1: -1, 4: 0 }, sites: [[4.1, -7.5], [-2.2, -9.4], [-4.1, 7.5], [2.2, 9.4], [-10, 0], [10, 0], [5.9, -15]],
       put: { graves: [[-13, -9], [-15, -4], [13, 9], [15, 4]], barrels: [[11, -15], [-11, 15]] },
       waves: [
         { at: 4, over: 8, trail: 'all', n: { husk: 22 } },
@@ -302,7 +302,7 @@ export const STORY = [
 
     { id: 'c4m3', name: 'Somebody in the Window', theme: 'graves', seed: 421, hero: 'bram', wood: 110, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.63, count: 1, learn: 1, late: 0.08,
       trails: [{ a: 45, bend: 0.15, wave: 0.12, shift: 0 }, { a: 135, bend: 0.15, wave: 0.12, shift: 0 }, { a: 225, bend: 0.15, wave: 0.12, shift: 0 }, { a: 315, bend: 0.15, wave: 0.12, shift: 0 }],
-      sites: [[8, 0], [-8, 0], [0, 8], [0, -8], [6.1, 13.8], [-13.8, 6.1], [-6.1, -13.8], [13.8, -6.1]],
+      posts: { 0: 0, 4: 0 }, sites: [[8, 0], [-8, 0], [0, 8], [0, -8], [6.1, 13.8], [-13.8, 6.1], [-6.1, -13.8], [13.8, -6.1]],
       put: { graves: [[17, -3], [-17, 3], [3, 18], [-3, -18]] },
       waves: [
         { at: 4, over: 8, trail: 2, n: { husk: 20 } },
@@ -318,8 +318,8 @@ export const STORY = [
       goals: [{ k: 'win' }, { k: 'hearth', n: 0.3 }, { k: 'streak', n: 180 }] },
 
     { id: 'c4m4', name: 'Shut the Gate', theme: 'graves', seed: 431, hero: 'bram', wood: 130, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.42, count: 1, learn: 1, late: 0.05,
-      trails: [{ a: 270, bend: 0.12, wave: 0.12, shift: 0 }, { a: 342, bend: 0.12, wave: 0.12, shift: 0 }, { a: 54, bend: 0.12, wave: 0.12, shift: 0 }, { a: 126, bend: 0.12, wave: 0.12, shift: 0 }, { a: 198, bend: 0.12, wave: 0.12, shift: 0 }],
-      sites: [[4, -9.3], [10.1, 1], [2.2, 9.9], [-8.7, 5.2], [-7.6, -6.7], [-1.5, -16.9], [11.1, 12.8], [-8.7, 14.5]],
+      trails: [{ a: 270, bend: 0.12, wave: 0.12, shift: 1.82, straight: 14 }, { a: 342, bend: 0.12, wave: 0.12, shift: 0 }, { a: 54, bend: 0.12, wave: 0.12, shift: 0 }, { a: 126, bend: 0.12, wave: 0.12, shift: 0 }, { a: 198, bend: 0.12, wave: 0.12, shift: 0 }],
+      posts: { 0: 0, 7: 0, 8: 0, 12: 0, 16: -1 }, sites: [[4, -9.3], [10.1, 1], [2.2, 9.9], [-8.7, 5.2], [-7.6, -6.7], [3.2, -16.9], [11.1, 12.8], [-8.7, 14.5]],
       put: { graves: [[-11, -17], [18, -11], [0, 20]] },
       waves: [
         { at: 4, over: 8, trail: 0, n: { husk: 16 } },
@@ -336,8 +336,8 @@ export const STORY = [
       goals: [{ k: 'win' }, { k: 'hearth', n: 0.25 }, { k: 'build', n: 5 }] },
 
     { id: 'c4m5', name: 'The Pale Queen', theme: 'graves', seed: 433, hero: 'bram', wood: 160, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.42, count: 1, learn: 1, late: 0.05, boss: 0.17,
-      trails: [{ a: 270, bend: 0.08, wave: 0.1, shift: 0 }, { a: 20, bend: 0.15, wave: 0.12, shift: 0 }, { a: 160, bend: -0.15, wave: 0.12, shift: 0 }],
-      sites: [[3.6, -8.1], [-3, -8.8], [10, 1], [-10, 1], [0, 9], [4.5, -15.2], [-2.1, -15.7], [12.9, 10.6], [-12.9, 10.6]],
+      trails: [{ a: 270, bend: 0.08, wave: 0.1, shift: 0, straight: 14 }, { a: 20, bend: 0.15, wave: 0.12, shift: 0 }, { a: 160, bend: -0.15, wave: 0.12, shift: 0 }],
+      posts: { 0: 0, 1: 0, 4: 0, 8: 0, 9: 0, 10: 0, 11: -1 }, sites: [[3.6, -8.1], [-3, -8.8], [10, 1], [-10, 1], [0, 9], [4.5, -15.2], [-3.2, -15.7], [12.9, 10.6], [-12.9, 10.6]],
       put: { graves: [[-13, -18], [13, -18]], springs: [[0, 17, 2.4]] },
       waves: [
         { at: 4, over: 8, trail: 'all', n: { husk: 22 } },
@@ -373,7 +373,7 @@ export const STORY = [
 
     { id: 'c5m2', name: "Everybody's Fire", theme: 'dusk', seed: 509, hero: '', wood: 120, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.47, count: 1, learn: 1, late: 0.2,
       trails: [{ a: 0, bend: 0.18, wave: 0.13, shift: 0 }, { a: 180, bend: 0.18, wave: 0.13, shift: 0 }, { a: 90, bend: 0.18, wave: 0.13, shift: 0 }],
-      sites: [[8.1, 4.1], [-9.8, 2.2], [-4.1, 8.1], [2.2, 9.8], [0, -9], [-6.5, -8], [6.5, -8], [15.7, -0.8], [-15.9, -5.8]],
+      posts: { 0: 0, 4: 0, 8: 0, 9: 0, 10: 0 }, sites: [[8.1, 4.1], [-9.8, 2.2], [-4.1, 8.1], [2.2, 9.8], [0, -9], [-6.5, -8], [6.5, -8], [15.7, -0.8], [-15.9, -5.8]],
       put: { barrels: [[-4, -17], [4, -17]], springs: [[0, -15.5, 2]] },
       waves: [
         { at: 4, over: 8, trail: 0, n: { husk: 18 } },
@@ -407,7 +407,7 @@ export const STORY = [
 
     { id: 'c5m4', name: 'The Longest Night', theme: 'dusk', seed: 523, hero: '', wood: 140, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.45, count: 1, learn: 1, late: 0.06,
       trails: [{ a: 270, bend: 0.16, wave: 0.13, shift: 0 }, { a: 0, bend: 0.16, wave: 0.13, shift: 0 }, { a: 90, bend: 0.16, wave: 0.13, shift: 0 }, { a: 180, bend: 0.16, wave: 0.13, shift: 0 }],
-      sites: [[7, 7], [-7, 7], [-7, -7], [7, -7], [5.5, -15.4], [15.4, 5.5], [-5.5, 15.4], [-15.4, -5.5]],
+      posts: { 0: 0, 1: 0, 8: 0, 9: 0, 10: -1 }, sites: [[7, 7], [-7, 7], [-7, -7], [7, -7], [5.5, -15.4], [15.4, 5.5], [-5.5, 15.4], [-15.4, -5.5]],
       put: { barrels: [[18, 13], [-18, -13]], springs: [[-15, 15, 2.4]] },
       waves: [
         { at: 4, over: 8, trail: 0, n: { husk: 17 } },
@@ -426,7 +426,7 @@ export const STORY = [
 
     { id: 'c5m5', name: 'The Late Guest', theme: 'dusk', seed: 11, hero: '', wood: 180, towers: ['crossbow', 'bell', 'mortar', 'coil'], hp: 1.05, count: 1, learn: 1, late: 0.05, boss: 0.14,
       trails: [{ a: 270, bend: 0.22, wave: 0.14, shift: 0 }, { a: 20, bend: 0.15, wave: 0.12, shift: 0 }, { a: 160, bend: -0.15, wave: 0.12, shift: 0 }],
-      sites: [[-3.6, -9], [5.6, -12], [-3.2, -17], [10, 1], [-10, 1], [0, 9], [12.9, 10.6], [-12.9, 10.6]],
+      posts: { 0: 0, 1: -1, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: -1 }, sites: [[-3.6, -9], [5.6, -12], [-3.2, -17], [10, 1], [-10, 1], [0, 9], [12.9, 10.6], [-12.9, 10.6]],
       put: { barrels: [[9, -3]], boulders: [[-12, -8, 1.6], [13, -16, 1.8]] },
       waves: [
         { at: 4, over: 8, trail: 0, n: { husk: 15 } },

@@ -1,10 +1,10 @@
 // Draws the state of a Sim with three.js, plus a 2D overlay for damage numbers and arrows.
 import { Otter } from './otter.js';
-import { T, chairGeo, enemyGeo, heroGeo, folkGeo, houseGeo, towerGeo, hearthGeo, treeGeo, rockGeo, postGeo, siteGeo, graveGeo, barrelGeo, boulderGeo, cartGeo, tuftGeo, decorGeo, marshGeo, shotGeo, stoneGeo, FIGURES, PLAIN, SIZE, G } from './models.js';
+import { T, chairGeo, enemyGeo, heroGeo, folkGeo, houseGeo, towerGeo, hearthGeo, treeGeo, rockGeo, postGeo, postGlass, siteGeo, graveGeo, barrelGeo, boulderGeo, cartGeo, tuftGeo, decorGeo, marshGeo, shotGeo, stoneGeo, FIGURES, PLAIN, SIZE, G } from './models.js';
 import { Hero } from './hero.js';
 import { still, scenery, alive, robed, clock, shade, hush, frame, length } from './kit.js';
 import { RUN, HEROES, TOWERS, FOLK, GUESTS, CAMP, LOOK, STONES, FINDS, WOODS, RAREC } from './data.js';
-import { move, fall, crowd } from './gait.js';
+import { move, fall, crowd, rehearse } from './gait.js';
 import { SPOOKS, spookSkin, spookShade } from './spook.js';
 import { rng } from './rng.js';
 import { Fx, S as FX, R as rand, LOOKS } from './fx.js';
@@ -26,8 +26,6 @@ export class Crowd extends Batch {
 }
 // Colours for the bosses that share a body with a smaller monster, and for champions by trait.
 export const TINTS = { twin: [1.5, 1.25, .7], twin2: [.85, 1.2, 1.5], grudge: [1.7, .75, .6] }, CHAMP = { brood: [2.1, 1.15, .6], swift: [.9, 1.5, 1.6], stout: [1.5, 1.3, .8], drain: [.8, 1.1, 1.9] }, TRAIT = { swift: 0x7fe8ff, stout: 0xffc24a, brood: 0xff7a5a, drain: 0x6fa8ff };
-// A lamp post with dark glass, for lamps that are switched off in a scene.
-const unlit = g => { const c = g.attributes.color, w = g.attributes.aGlow; for (let i = 0; i < w.count; i++) if (w.getX(i) > .5) { c.setXYZ(i, .035, .05, .055); w.setX(i, 0); } return g; };
 // A wedge of light: once flat on the ground and once slanting down to it from the lamp.
 function wedge(scene) {
   const p = [], n = 10, v = (r, a, up) => p.push(r, a, up); for (const up of [0, 1]) for (let i = 0; i < n; i++) { const a = i / n * 2 - 1, b = (i + 1) / n * 2 - 1; v(0, a, up); v(1, a, up); v(1, b, up); v(0, a, up); v(1, b, up); v(0, b, up); }
@@ -51,6 +49,7 @@ const lighter = (g, cube) => {
 };
 export class View {
   constructor(canvas, overlay) {
+    rehearse();
     this.canvas = canvas; this.ov = overlay; this.c = overlay.getContext('2d');
     this.r = new T.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap;
@@ -183,7 +182,7 @@ export class View {
     if (!all) { this.cam.updateMatrixWorld(); SEEN.setFromProjectionMatrix(PM.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)); }
     for (const m of this.woods) { const { at, dye, list } = m.userData.all, M = m.instanceMatrix.array, D = m.instanceColor.array; let n = 0; for (let i = 0; i < list.length; i++) { if (!all) { BALL.center.set(list[i][0], 1.5, list[i][1]); if (!SEEN.intersectsSphere(BALL)) continue; } for (let k = 0; k < 16; k++) M[n * 16 + k] = at[i * 16 + k]; for (let k = 0; k < 3; k++) D[n * 3 + k] = dye[i * 3 + k]; n++; } m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
   }
-  showPosts() { this.posts.forEach(([x, z, s, a], i) => { O.position.set(x, 0, z); O.rotation.set(0, a, 0); for (const [m, dark] of [[this.postM, false], [this.postD, true]]) { O.scale.setScalar(this.lamps[i].off || !!this.lamps[i].dark !== dark ? .0001 : s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.instanceMatrix.needsUpdate = true; } }); }
+  showPosts() { const m = this.postM; this.posts.forEach(([x, z, s, a], i) => { O.position.set(x, 0, z); O.rotation.set(0, a, 0); O.scale.setScalar(this.lamps[i].gone ? .0001 : s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); }); m.instanceMatrix.needsUpdate = true; }
   unstage() { this.stage?.close(); this.camp?.close(); this.stage = this.camp = this.glide = null; }
   // From a scene into the fight without a cut: everybody stays where they stood, and the camera moves over to the hero.
   settle(sim, glide) {
@@ -207,14 +206,14 @@ export class View {
     this.chairM = null; if (sim.story) { const m = new T.Mesh(chairGeo(), this.lit); m.castShadow = m.receiveShadow = true; this.chairM = m; m.position.set(2.75, 0, 2.55); m.rotation.y = Math.atan2(-2.75, -2.55) + .25; w.add(m); }
     for (const q of sim.ice) { x.fillStyle = Y.mud[0]; x.beginPath(); x.arc(P(q.x), P(q.z), (q.r + .5) / SZ * N, 0, 7); x.fill(); x.fillStyle = Y.mud[1]; x.beginPath(); x.arc(P(q.x), P(q.z), q.r / SZ * N, 0, 7); x.fill(); x.strokeStyle = Y.mud[2]; x.lineWidth = 1.5; if (!Y.snowy) { x.fillStyle = Y.mud[2]; for (let i = 0; i < 4; i++) { const a = r() * 6.28, d = r() * q.r * .55; x.globalAlpha = .3; x.beginPath(); x.ellipse(P(q.x + Math.cos(a) * d), P(q.z + Math.sin(a) * d), q.r * .3 / SZ * N, q.r * .1 / SZ * N, 0, 0, 7); x.fill(); } x.globalAlpha = 1; continue; } for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = r() * q.r * .6, b = a + 1.5; x.beginPath(); x.moveTo(P(q.x + Math.cos(a) * d), P(q.z + Math.sin(a) * d)); x.lineTo(P(q.x + Math.cos(b) * q.r * .9), P(q.z + Math.sin(b) * q.r * .9)); x.stroke(); } }
     for (const q of sim.springs) for (const [k, c] of [[1.25, 'rgba(144,174,176,.8)'], [1, '#5fd8d0'], [.6, '#a8fff0']]) { x.fillStyle = c; x.beginPath(); x.arc(P(q.x), P(q.z), q.r * k / SZ * N, 0, 7); x.fill(); }
-    x.lineCap = 'round'; for (const a of sim.trails.keys()) for (const [lw, col] of [[4.6, Y.path[0]], [3.2, Y.path[1]]]) { x.strokeStyle = col; x.lineWidth = lw / SZ * N; x.beginPath(); for (let d = 0; d <= 48; d += 2) { const q = sim.trailAt(a, d), px = P(q.x), pz = P(q.z); d ? x.lineTo(px, pz) : x.moveTo(px, pz); } x.stroke(); }
-    for (const a of sim.trails.keys()) for (let i = 0; i < 90; i++) { const d = 4 + r() * 32, o = (r() - .5) * 2.6, q = sim.trailAt(a, d); x.fillStyle = Y.pebble[i % 2]; x.beginPath(); x.ellipse(P(q.x + o), P(q.z + (r() - .5) * 2.6), 2 + r() * 4, 2 + r() * 2.5, a, 0, 7); x.fill(); }
+    x.lineCap = 'round'; const roads = [...sim.trails.keys()].map(a => [48, d => sim.trailAt(a, d)]).concat(sim.lanes.map(l => [l.to, d => ({ x: Math.cos(l.a) * d, z: Math.sin(l.a) * d })])); /* a lane is only drawn: a way to a gate nobody comes through */ for (const [far, at] of roads) for (const [lw, col] of [[4.6, Y.path[0]], [3.2, Y.path[1]]]) { x.strokeStyle = col; x.lineWidth = lw / SZ * N; x.beginPath(); for (let d = 0; d <= far; d += 2) { const q = at(d), px = P(q.x), pz = P(q.z); d ? x.lineTo(px, pz) : x.moveTo(px, pz); } x.stroke(); }
+    for (const [far, at] of roads) for (let i = 0; i < 90; i++) { const d = 4 + r() * Math.min(32, far - 4), o = (r() - .5) * 2.6, q = at(d); x.fillStyle = Y.pebble[i % 2]; x.beginPath(); x.ellipse(P(q.x + o), P(q.z + (r() - .5) * 2.6), 2 + r() * 4, 2 + r() * 2.5, i, 0, 7); x.fill(); }
     const g = x.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, P(11) - N / 2); g.addColorStop(0, 'rgba(140,100,70,.95)'); g.addColorStop(.4, 'rgba(150,118,78,.7)'); g.addColorStop(.75, 'rgba(160,130,84,.2)'); g.addColorStop(1, 'rgba(160,130,84,0)'); x.fillStyle = g; x.fillRect(0, 0, N, N);
     for (let k = 0; k < 2; k++) for (let i = 0; i < 26 + k * 10; i++) { const a = i / (26 + k * 10) * 6.283, d = 3.2 + k * .85; x.save(); x.translate(P(Math.cos(a) * d), P(Math.sin(a) * d)); x.rotate(a); x.fillStyle = Y.pave[i % 3]; x.fillRect(-3.6, -3.4, 7.2, 6.8); x.restore(); }
     this.gtex = new T.CanvasTexture(c); this.gtex.colorSpace = T.SRGBColorSpace; this.gtex.anisotropy = 4;
     const gm = new T.Mesh(new T.PlaneGeometry(SZ, SZ, 24, 24).rotateX(-Math.PI / 2), scenery({ vertexColors: false, map: this.gtex })); gm.receiveShadow = true; w.add(gm);
     const far = new T.Mesh(new T.RingGeometry(46, 150, 40, 5).rotateX(-Math.PI / 2), scenery({ vertexColors: false, color: ground })); far.position.y = -.05; w.add(far);
-    const onPath = (x, z, m) => sim.trails.some((_, i) => sim.offTrail({ x, z }, i) < m), tint = [0xffffff, 0xe9efe4, 0xfff6e2, 0xd9e6da], kinds = Y.trees.map(() => []), rocks = [], tufts = [], busy = [...sim.sites, ...sim.ice, ...sim.barrels, ...sim.graves, ...sim.springs, ...sim.boulders], free = (x, z, m) => !busy.some(q => Math.hypot(q.x - x, q.z - z) < m + (q.r || 0));
+    const onPath = (x, z, m) => sim.trails.some((_, i) => sim.offTrail({ x, z }, i) < m) || sim.lanes.some(l => { const along = x * Math.cos(l.a) + z * Math.sin(l.a); return along > 0 && along < l.to + m && Math.abs(x * Math.sin(l.a) - z * Math.cos(l.a)) < m; }), tint = [0xffffff, 0xe9efe4, 0xfff6e2, 0xd9e6da], kinds = Y.trees.map(() => []), rocks = [], tufts = [], busy = [...sim.sites, ...sim.ice, ...sim.barrels, ...sim.graves, ...sim.springs, ...sim.boulders], free = (x, z, m) => !busy.some(q => Math.hypot(q.x - x, q.z - z) < m + (q.r || 0));
     for (let i = 0; i < 230; i++) { const a = r() * 6.283, d = RUN.R + 1.6 + r() ** 1.4 * 20, k = Math.floor(r() * 7), v = [.85 + r() * .6, r() * 6]; if (d < RUN.R + 9 && onPath(Math.cos(a) * d, Math.sin(a) * d, 3)) continue; kinds[[0, 0, 0, 1, 1, 2, 3][k] % kinds.length].push([Math.cos(a) * d, Math.sin(a) * d, ...v]); }
     for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = (home ? 15 : 13) + r() * 19, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!onPath(x, z, 3) && free(x, z, 2.4)) rocks.push([x, z, .6 + r() * .6, r() * 6]); }
     for (let i = 0; i < 260; i++) { const a = r() * 6.283, d = 5.5 + Math.sqrt(r()) * 33, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!onPath(x, z, 2) && free(x, z, .6)) tufts.push([x, z, .8 + r() * .8, r() * 6]); }
@@ -223,8 +222,9 @@ export class View {
     if (!Y.snowy && sim.ice.length) { const lily = [], reed = []; for (const q of sim.ice) for (let i = 0; i < 9; i++) { const a = r() * 6.283; if (i < 4) lily.push([q.x + Math.cos(a) * q.r * .6, q.z + Math.sin(a) * q.r * .6, .8 + r() * .6, a]); else reed.push([q.x + Math.cos(a) * q.r, q.z + Math.sin(a) * q.r, .8 + r() * .5, a]); } inst(marshGeo('lily', 5), lily, false); inst(marshGeo('reed', 4), reed, false); }
     Y.trees.forEach((t, i) => inst(treeGeo(t), kinds[i], true)); inst(rockGeo(), rocks, true); inst(tuftGeo(), tufts, false); decorGeo().forEach((g, i) => inst(g, things[i], true)); inst(boulderGeo(), sim.boulders.map(b => [b.x, b.z, b.r * 1.15, r() * 6]), true); inst(graveGeo(), sim.graves.map(g => [g.x, g.z, 1.1, .3 + r() * .5]), true);
     const c0 = this.snow.geometry.attributes.color; for (let i = 0; i < c0.count; i++) { K.set(Y.fall.colors[i % Y.fall.colors.length]); c0.setXYZ(i, K.r, K.g, K.b); } c0.needsUpdate = true; this.snow.geometry.setDrawRange(0, Y.fall.n);
-    this.lamps = []; const posts = []; sim.trails.forEach((_, i) => { for (const d of [11, 18, 25, 32]) { const c = sim.trailAt(i, d), a = Math.atan2(c.z, c.x), o = d % 2 ? 2.2 : -2.2, px = c.x - Math.sin(a) * o, pz = c.z + Math.cos(a) * o; posts.push([px, pz, 1, r() * 6]); this.lamps.push({ i, x: px, z: pz, ry: posts.at(-1)[3] }); } }); this.postM = inst(postGeo(), posts, true, false); this.postD = inst(unlit(postGeo()), posts, true, false); this.posts = posts; this.showPosts();
-    if (!this.lampB) this.lampB = new Batch(this.scene, G.box(.36, .4, .36), new T.MeshBasicMaterial(), 16, true);
+    /* on a story map a post that would stand between the camera and a scene has a place across the road (-1) or none (0): `posts` in story.js */
+    this.lamps = []; const posts = []; sim.trails.forEach((_, i) => { for (const d of [11, 18, 25, 32]) { const n = this.lamps.length, how = sim.story?.posts?.[n] ?? 1, c = sim.trailAt(i, d), a = Math.atan2(c.z, c.x), o = (d % 2 ? 2.2 : -2.2) * (how || 1), px = c.x - Math.sin(a) * o, pz = c.z + Math.cos(a) * o; posts.push([px, pz, 1, r() * 6]); this.lamps.push({ i, x: px, z: pz, ry: posts.at(-1)[3], gone: !how }); } }); this.postM = inst(postGeo(), posts, true, false); this.posts = posts; this.showPosts();
+    if (!this.lampB) this.lampB = new Batch(this.scene, postGlass(), new T.MeshBasicMaterial({ vertexColors: true }), 16, true);
     this.scene.add(w);
   }
   burst(x, y, z, n, colors, sp = 5, size = 1) { this.fx.shards(x, y, z, Math.ceil(n * .7), colors, sp * .8, .13 * size); }
@@ -388,7 +388,7 @@ export class View {
       if (e.type === 'rockback') { if (!(e.shell > 0) && !(e.flash > 0) && !(e.slow > 0)) K.setRGB(1.35, 1.05, .85); else if (e.shell > 0 && e.flash > 0) K.setRGB(1.7, 1.7, 1.6); }
       if (e.type === 'shade') { y += .5 + Math.sin(tm * 2.2 + e.ph) * .14; rx += o.w * .22 + Math.cos(tm * 2.2 + e.ph) * .05; rz += Math.sin(tm * 1.5 + e.ph) * .07; if (dt > 0 && !this.crowded && Math.random() < dt * 5 * o.w) this.fx.add(FX.puff, e.x - Math.sin(e.a) * .3, .35, e.z - Math.cos(e.a) * .3, { vy: .3, T: .7, a: .3, b: .12, col: 0x1f4a40, alpha: .5, rot: rand(6), glow: 0 }); }
       if (e.type === 'wisp' && dt > 0 && !this.crowded && Math.random() < dt * 2.4) this.fx.add(FX.flame, e.x - Math.sin(o.ry) * .55, .95 + y, e.z - Math.cos(o.ry) * .55, { vy: .7, T: .5, a: .16, b: .05, col: 0x5fc4ff, glow: .4, wide: .8 });
-      const c = Math.cos(o.ry), s = Math.sin(o.ry), X = e.x + o.x * c + o.z * s, Z = e.z - o.x * s + o.z * c; if (S.walls.length) y += S.climb(X, Z); b.add(X, y, Z, o.ry, size * wide, size * press, size * wide * long, rx, rz, K); B.add(X, .03, Z, 0, e.r * 1.05 * rise);
+      const c = Math.cos(o.ry), s = Math.sin(o.ry), X = e.x + o.x * c + o.z * s, Z = e.z - o.x * s + o.z * c; b.add(X, y, Z, o.ry, size * wide, size * press, size * wide * long, rx, rz, K); B.add(X, .03, Z, 0, e.r * 1.05 * rise);
       if (e.type === 'brood') this.brood(e, X, y, Z, tm, rise);
     }
     // Falling monsters are knocked back, drop, and sink into the ground. A husk that reaches the hearth leaps into it.
@@ -423,7 +423,7 @@ export class View {
     for (const s of S.eshots) { if (s.bolt) { L.arrow.add(s.x, .9, s.z, Math.atan2(s.vx, s.vz), 1.5); B.add(s.x, .03, s.z, 0, .3); continue; } (s.snow ? L.snow : L.spit).add(s.x, .9, s.z, tm * 6, 1.1 + Math.sin(tm * 20) * .1); B.add(s.x, .03, s.z, 0, .32); }
     for (const p of S.gems) { const y = .4 + Math.sin(tm * 4 + p.x) * .08; if (p.kind === 'xp') { const s = p.v > 20 ? 2 : p.v > 4 ? 1.55 : p.v > 1 ? 1.2 : 1; L.xp.add(p.x, y + .05, p.z, tm * 2.5, s); B.add(p.x, .03, p.z, 0, .2 * s); } else L[p.kind].add(p.x, p.kind === 'chest' || p.kind === 'find' ? .05 + Math.abs(Math.sin(tm * 4)) * .25 : .1, p.z, p.kind === 'chest' ? Math.sin(tm * 3) * .15 : tm, 1.15); }
     for (const t of S.teles) { const k = t.t / t.dur; if (t.type === 'ring') { this.warn.add(t.x, .08, t.z, 0, t.r); this.warn.add(t.x, .1, t.z, 0, t.r * k); } else { this.lineW.add(t.x, .08, t.z, t.a, t.r * 2, 1, t.len); this.lineW.add(t.x, .1, t.z, t.a, t.r * 2, 1, t.len * k); } }
-    let turned = false; this.lamps.forEach((l, j) => { if (this.stage || l.dark) { const dark = !!this.stage && this.stage.lampLit(l.i, j % 4) < .4; if (dark !== !!l.dark) { l.dark = dark; turned = true; } } if (l.off) return; const on = S.trailsOn.includes(l.i) && !opt.title && !this.stage, lit = this.stage ? this.stage.lampLit(l.i, j % 4) : 1; K.set(on ? 0xff2f4a : 0xffc26a); if (on) K.multiplyScalar(.75 + Math.sin(tm * 6) * .25); if (lit < 1) K.lerp(DARK, 1 - lit); const lx = l.x + Math.sin(l.ry) * 1.02, lz = l.z + Math.cos(l.ry) * 1.02; this.lampB.add(lx, 1.82, lz, l.ry, 1, 1, 1, 0, 0, K); if (this.stage && lit > .05) { this.fx.put(FX.glow, lx, 1.8, lz, 3 * lit, 0xffb45a, .5 * lit); this.fx.put(FX.glow, lx, .08, lz, 2.6 * lit, 0xffa04a, .35 * lit, { mode: 1 }); } }); if (turned) this.showPosts();
+    this.lamps.forEach((l, j) => { if (l.gone) return; const on = S.trailsOn.includes(l.i) && !opt.title && !this.stage, lit = this.stage ? this.stage.lampLit(l.i, j % 4) : 1; K.set(on ? 0xff2f4a : 0xffe6bd); if (on) K.multiplyScalar(.75 + Math.sin(tm * 6) * .25); if (lit < 1) K.lerp(DARK, 1 - lit); const lx = l.x + Math.sin(l.ry) * 1.02, lz = l.z + Math.cos(l.ry) * 1.02; this.lampB.add(l.x, 0, l.z, l.ry, 1, 1, 1, 0, 0, K); if (this.stage && lit > .05) { this.fx.put(FX.glow, lx, 1.8, lz, 3 * lit, 0xffb45a, .5 * lit); this.fx.put(FX.glow, lx, .08, lz, 2.6 * lit, 0xffa04a, .35 * lit, { mode: 1 }); } });
     // Effects
     for (const m of this.rings) if (m.visible) { const u = m.userData; u.t += dt; const k = u.t / u.dur; if (k >= 1) m.visible = false; else { m.scale.setScalar(Math.max(.01, u.r * (1 - (1 - k) ** 2.5))); m.material.opacity = (1 - k) * (u.soft || .7); } }
     if (this.up) { for (let i = 0; i < this.up; i++) for (let k = 0; k < this.fx.many(14); k++) { const a = k / 14 * 6.283 + i; this.fx.add(FX.star, h.x, 1.2, h.z, { vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, vy: rand(6, 2), fall: 9, T: .7, a: .35, b: .1, col: k % 2 ? 0xffc24a : 0xff8a3a, spin: 6, glow: .4 }); } this.ring(h.x, h.z, 3.4 * this.up, 0xffc24a, .6); this.up = 0; }

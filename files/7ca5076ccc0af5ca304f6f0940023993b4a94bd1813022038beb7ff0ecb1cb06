@@ -1,9 +1,10 @@
 // A figure in a scene of the story. The recorded movements lead, and on top of them this turns the head and the back and puts the hands exactly where they have to be:
 // on a bucket, over the fire, or out towards whatever is being talked about.
 import { T } from './models.js';
-import { tapeOf, SKELETON, live, CLIPS, length } from './kit.js';
+import { tapeOf, SKELETON, live, CLIPS, length, HANG, DROP, swingFree } from './kit.js';
 const { min, max, abs, sqrt, exp, sin, cos, hypot, atan2 } = Math, N = SKELETON.up.length, UP = SKELETON.up, RATE = 30;
-const REST = SKELETON.rest.map(a => new T.Matrix4().fromArray(a)), BACK = REST.map(m => m.clone().invert()), ONE = new T.Vector3(1, 1, 1);
+const REST = SKELETON.rest.map(a => new T.Matrix4().fromArray(a)), BACK = REST.map(m => m.clone().invert()), MORE = N + 2, ONE = new T.Vector3(1, 1, 1);
+for (const s of ['R', 'L']) { const e = SKELETON.rest[s === 'R' ? 13 : 8]; BACK[HANG[s]] = new T.Matrix4().makeTranslation(-e[12], -e[13], -e[14]); }
 const HIPS = 1, SPINE = 2, CHEST = 3, HEAD = 14, ARM = { L: [4, 5, 6, 7], R: [9, 10, 11, 12] }, TOES = 18;
 // Every recorded moment once more, as turns of each bone against the one it hangs on. Worked out when first needed.
 const known = new Map();
@@ -47,7 +48,7 @@ const IN = [new T.Matrix4(), new T.Matrix4(), new T.Matrix4(), new T.Matrix4()],
 export class Puppet {
   constructor(slot, shape) {
     this.shape = shape;
-    this.row = live.rowOf(slot); this.now = Array.from({ length: N }, () => [new T.Quaternion(), new T.Vector3()]); this.old = Array.from({ length: N }, () => [new T.Quaternion(), new T.Vector3()]); this.world = Array.from({ length: N }, () => new T.Matrix4());
+    this.row = live.rowOf(slot); this.now = Array.from({ length: N }, () => [new T.Quaternion(), new T.Vector3()]); this.old = Array.from({ length: N }, () => [new T.Quaternion(), new T.Vector3()]); this.world = Array.from({ length: MORE }, () => new T.Matrix4());
     this.clip = 'idle'; this.t = 0; this.speed = 1; this.loop = true; this.mix = 1; this.bend = { spine: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0] }; this.hand = { L: { at: new T.Vector3(.3, -.4, .2), w: 0, turn: 0 }, R: { at: new T.Vector3(-.3, -.4, .2), w: 0, turn: 0 } }; this.first = true;
   }
   // Changes to another movement. The old pose melts into the new one within `melt` seconds.
@@ -77,8 +78,8 @@ export class Puppet {
     // Nothing above the belt moves faster than muscles can: whatever would jump gets there within a few pictures instead.
     if (way.smooth) { const L = this.was, top = dt * (way.calm || 12); if (L && !this.first) for (let j = SPINE; j < 14; j++) { const q = this.now[j][0], a = q.angleTo(L[j]); if (a > top) { QB.copy(q); q.copy(L[j]).slerp(QB, top / a); } this.join(j); L[j].copy(q); } else this.was = this.now.map(([q]) => q.clone()); }
     if (way.smooth && this.shape) for (const s in this.shape.ends) this.clear(s); // the ground has the last word
-    if (way.lamp) way.lamp.step(this, dt, way.place); if (way.bones > 0) this.scatter(way.bones);
-    for (let j = 0; j < N; j++) { const e = M.multiplyMatrices(W[j], BACK[j]).elements, o = j * 12; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) this.row[o + r * 4 + c] = e[c * 4 + r]; }
+    if (way.lamp) way.lamp.step(this, dt, way.place); for (const h of this.hangs || []) h.step(this, dt, way.place); if (way.bones > 0) this.scatter(way.bones);
+    for (let j = 0; j < MORE; j++) { const e = M.multiplyMatrices(W[j], BACK[j]).elements, o = j * 12; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) this.row[o + r * 4 + c] = e[c * 4 + r]; }
     this.first = false; live.film.needsUpdate = true;
   }
   join(j) {
@@ -124,8 +125,8 @@ export class Puppet {
     m.aim = best; turn(m.wrist); m.wrist.slerp(best.q, this.first ? 1 : (1 - exp(-dt * 7)) * much); turn(m.wrist);
   }
   // Points a weapon somewhere. dir: along the shaft, seen from the body. side: where its flat side or its hook looks. w: how much.
-  aim(s, { dir, side = [1, 0, 0], w = 1 }, dt) {
-    const h = ARM[s][3], m = this.hand[s]; Y.set(...dir).normalize(); X.set(...side); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); Q.setFromRotationMatrix(M.makeBasis(X, Y, Z)); if (!m.aimed || this.first) m.aimed = m.aimed ? m.aimed.copy(Q) : Q.clone(); else m.aimed.slerp(Q, 1 - exp(-dt * 16));
+  aim(s, { dir = [0, 1, 0], side = [1, 0, 0], w = 1, turn }, dt) {
+    const h = ARM[s][3], m = this.hand[s]; Y.set(...dir).normalize(); X.set(...side); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); Q.setFromRotationMatrix(M.makeBasis(X, Y, Z)); if (turn) Q.copy(turn); if (!m.aimed || this.first) m.aimed = m.aimed ? m.aimed.copy(Q) : Q.clone(); else m.aimed.slerp(Q, 1 - exp(-dt * 16));
     const slot = this.now[h + 1][0]; QA.setFromRotationMatrix(this.world[UP[h]]).invert().multiply(QB.copy(m.aimed)).multiply(QB.copy(slot).invert()); this.now[h][0].slerp(QA, w); this.join(h); this.join(h + 1);
   }
   // Lifts the end of a weapon out of the ground by turning the wrist, and what is left by lifting the arm.
@@ -171,6 +172,16 @@ export class Hanging {
     // Too low to hang free: the lantern lies down on the ground beside the tip, as far away as its chain is long.
     const low = (p.floor || 0) + .29, fall = tip.y - low; if (at.y < low && fall < L) { const flat = Math.sqrt(max(0, L * L - fall * fall)), out = hypot(tip.x, tip.z) || 1, x = tip.x / out + (at.x - tip.x) / L * .6, z = tip.z / out + (at.z - tip.z) / L * .6, r = hypot(x, z) || 1; at.set(tip.x + x / r * flat, low, tip.z + z / r * flat); }
     Y.copy(tip).sub(at); const d = Y.length() || 1; Y.divideScalar(d); X.set(1, 0, 0).addScaledVector(Y, -Y.x); if (X.lengthSq() < .01) X.set(0, 0, 1); X.normalize(); Z.crossVectors(X, Y); p.world[0].makeBasis(X, Y, Z).setPosition(tip);
+  }
+}
+// A bucket or a lantern that hangs straight from the hand (side: 'R' or 'L'). The same as the hanging bones in kit.js, but for a figure that is moved bone by bone.
+export class InHand {
+  constructor(side) { this.j = side === 'R' ? 13 : 8; this.to = HANG[side]; this.at = null; this.X = new T.Vector3(0, 0, 1); }
+  step(p, dt, place) {
+    const w = p.world[this.j].elements, tip = V1.set(w[12], w[13], w[14]), size = V2.setFromMatrixColumn(place, 1).length(), root = V3.copy(tip).applyMatrix4(place), len = DROP * size; M.copy(place).invert();
+    if (!this.at || root.distanceTo(this.at) > len * 6) { this.at = root.clone(); this.at.y -= len; this.last = this.at.clone(); }
+    const n = max(1, Math.ceil(dt * 90)), h = dt / n; for (let i = 0; i < n && dt > 0; i++) { V2.copy(this.at).sub(this.last).multiplyScalar(exp(-h * 6)); this.last.copy(this.at); this.at.add(V2); this.at.y -= 22 * h * h; this.at.applyMatrix4(M); swingFree(this.at, tip, DROP, p.floor || 0); this.at.applyMatrix4(place); /* even a quick turn swings it out by no more than about 35 degrees */ const ox = this.at.x - root.x, oz = this.at.z - root.z, out = hypot(ox, oz), most = len * .57; if (out > most || this.at.y > root.y - len * .8) { const q = out > most ? most / out : 1; this.at.set(root.x + ox * q, root.y - Math.sqrt(max(0, len * len - (out * q) ** 2)), root.z + oz * q); V2.copy(this.at).sub(this.last).multiplyScalar(.6); this.last.copy(this.at).sub(V2); } }
+    Y.copy(tip).sub(V2.copy(this.at).applyMatrix4(M)).normalize(); X.set(w[4], 0, w[6]); if (X.length() > .3) { X.normalize(); if (X.dot(this.X) < 0) X.negate(); this.X.lerp(X, 1 - exp(-dt * 9)).normalize(); } X.copy(this.X).addScaledVector(Y, -this.X.dot(Y)); if (X.lengthSq() < .02) X.set(1, 0, 0).addScaledVector(Y, -Y.x); X.normalize(); Z.crossVectors(X, Y); p.world[this.to].makeBasis(X, Y, Z).setPosition(tip);
   }
 }
 const V1 = new T.Vector3(), V2 = new T.Vector3(), V3 = new T.Vector3();
