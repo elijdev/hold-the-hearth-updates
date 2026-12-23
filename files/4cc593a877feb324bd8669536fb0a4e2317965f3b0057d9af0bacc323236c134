@@ -2,8 +2,10 @@
 import { Otter } from './otter.js';
 import { T, chairGeo, enemyGeo, heroGeo, folkGeo, houseGeo, towerGeo, hearthGeo, treeGeo, rockGeo, postGeo, siteGeo, graveGeo, barrelGeo, boulderGeo, cartGeo, tuftGeo, decorGeo, marshGeo, shotGeo, stoneGeo, FIGURES, PLAIN, SIZE, G } from './models.js';
 import { Hero } from './hero.js';
-import { still, scenery, alive, shade, hush, frame, length } from './kit.js';
+import { still, scenery, alive, robed, clock, shade, hush, frame, length } from './kit.js';
 import { RUN, HEROES, TOWERS, FOLK, GUESTS, CAMP, LOOK, STONES, FINDS, WOODS, RAREC } from './data.js';
+import { move, fall, crowd } from './gait.js';
+import { SPOOKS, spookSkin, spookShade } from './spook.js';
 import { rng } from './rng.js';
 import { Fx, S as FX, R as rand, LOOKS } from './fx.js';
 const V = new T.Vector3(), O = new T.Object3D(), K = new T.Color(), WHITE = new T.Color(1, 1, 1);
@@ -22,13 +24,18 @@ class Batch { // one instanced mesh, refilled every frame
 export class Crowd extends Batch {
   constructor(scene, geo, mat, max, shadow, depth) { super(scene, geo, mat, max, true); this.a = this.b = this.k = this.up = 0; this.an = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.an.setUsage(T.DynamicDrawUsage); geo.setAttribute('iAnim', this.an); if (shadow) { this.m.castShadow = true; this.m.customDepthMaterial = depth || (Crowd.shade ||= shade()); } }
 }
-// How each monster walks (clip, and how fast it plays so that the feet hardly slide) and what its attack looks like.
-export const MOVES = { imp: ['run', 0.3, 'chop'], husk: ['shamble', 0.49, 'chant'], spitter: ['walk', 0.4, 'cast'], snuffer: ['walk', 0.53, 'throw'], sapper: ['run', 0.25, 'heavy'], brute: ['walk', 0.39, 'heavy'], warden: ['walk', 0.49, 'chant'], thief: ['run', 0.185, 'hit'], antler: ['walk', 0.25, 'taunt'], matron: ['walk', 0.234, 'raise'], king: ['walk', 0.19, 'heavy'], wisp: ['idle', 0, 'idle'], brood: ['idle', 0, 'raise'], twin: ['walk', 0.29, 'heavy'], grudge: ['walk', 0.234, 'heavy'], queen: ['walk', 0.19, 'raise'], totem: ['idle', 0, 'idle'],
-  bonebag: ['shamble', 0.58, 'chant'], drummer: ['walk', 0.52, 'chop'], powder: ['run', 0.29, 'cheer'], poacher: ['walk', 0.46, 'cast'], lurker: ['dash', 0.29, 'chop'], slinger: ['walk', 0.49, 'throw'], ram: ['run', 0.227, 'taunt'], rockback: ['shamble', 0.59, 'heavy'], shade: ['idle', 0, 'raise'], digger: ['walk', 0.516, 'heavy'] };
 // Colours for the bosses that share a body with a smaller monster, and for champions by trait.
-export const TINTS = { brood: [2.1, 1.15, .6], twin: [1.5, 1.25, .7], grudge: [1.7, .75, .6], queen: [1.15, 1.5, 1.7], swift: [.9, 1.5, 1.6], stout: [1.5, 1.3, .8], drain: [.8, 1.1, 1.9] }, TRAIT = { swift: 0x7fe8ff, stout: 0xffc24a, brood: 0xff7a5a, drain: 0x6fa8ff };
+export const TINTS = { twin: [1.5, 1.25, .7], grudge: [1.7, .75, .6] }, CHAMP = { brood: [2.1, 1.15, .6], swift: [.9, 1.5, 1.6], stout: [1.5, 1.3, .8], drain: [.8, 1.1, 1.9] }, TRAIT = { swift: 0x7fe8ff, stout: 0xffc24a, brood: 0xff7a5a, drain: 0x6fa8ff };
 // A lamp post with dark glass, for lamps that are switched off in a scene.
 const unlit = g => { const c = g.attributes.color, w = g.attributes.aGlow; for (let i = 0; i < w.count; i++) if (w.getX(i) > .5) { c.setXYZ(i, .035, .05, .055); w.setX(i, 0); } return g; };
+// A wedge of light: once flat on the ground and once slanting down to it from the lamp.
+function wedge(scene) {
+  const p = [], n = 10, v = (r, a, up) => p.push(r, a, up); for (const up of [0, 1]) for (let i = 0; i < n; i++) { const a = i / n * 2 - 1, b = (i + 1) / n * 2 - 1; v(0, a, up); v(1, a, up); v(1, b, up); v(0, a, up); v(1, b, up); v(0, b, up); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { half: { value: .3 }, far: { value: 8 }, high: { value: 2 }, much: { value: 0 } },
+    vertexShader: `uniform float half, far, high; varying vec3 vP; void main() { vP = position; float a = position.y * half, r = position.x * far; vec3 p = vec3(cos(a) * r, position.z > .5 ? mix(high, .12, position.x) : .07, sin(a) * r); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`.replace(/\bhalf\b/g, 'wide'),
+    fragmentShader: `uniform float much; varying vec3 vP; void main() { float e = 1. - vP.y * vP.y, f = smoothstep(1., .7, vP.x) * (vP.z > .5 ? .3 * (1. - vP.x * .6) : .62 * smoothstep(0., .12, vP.x) * (1.15 - vP.x * .5)); gl_FragColor = vec4(vec3(1., .78, .42) * e * e * f * much, 1.); }` }));
+  m.material.uniforms.wide = m.material.uniforms.half; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return m;
+}
 const HUE = { ash: 0xff8a2a, bram: 0xe8bc78, wren: 0x9df6ff, odile: 0xffd98a };
 // Sky, light and fog colours from dusk to deep night, then dawn on a win. The four moments belong to the season.
 const AT = [0, .28, .6, 1], KEYS = ['fog', 'hs', 'hg', 'hi', 'sun', 'si'];
@@ -53,7 +60,7 @@ export class View {
     this.fire = new T.PointLight(0xff9a4a, 60, 22, 1.6); this.fire.position.set(0, 3.2, 0); this.scene.add(this.fire);
     this.lit = still(); this.land = scenery(); this.limbs = alive({}, 1.5); this.glow = new T.MeshBasicMaterial({ vertexColors: true });
     const S = this.scene, B = (g, mat, n, tint) => new Batch(S, g, mat, n, tint);
-    const heavy = ['antler', 'matron', 'king', 'brute', 'totem', 'warden', 'twin', 'grudge', 'queen', 'rockback', 'digger']; this.en = {}; for (const k of FIGURES) this.en[k] = new Crowd(S, enemyGeo(k), this.limbs, ['antler', 'matron', 'king', 'totem', 'thief', 'brood', 'twin', 'grudge', 'queen'].includes(k) ? 3 : 260, heavy.includes(k));
+    const heavy = ['antler', 'matron', 'king', 'brute', 'totem', 'warden', 'twin', 'grudge', 'queen', 'rockback', 'digger']; this.en = {}; for (const k of FIGURES) this.en[k] = new Crowd(S, enemyGeo(k), SPOOKS.includes(k) ? spookSkin(k) : k === 'shade' ? robed(alive({}, 1.5)) : this.limbs, ['antler', 'matron', 'king', 'totem', 'thief', 'brood', 'twin', 'grudge', 'queen'].includes(k) ? 3 : 260, heavy.includes(k));
     // In a big crowd the common monsters switch to their lighter copy, sooner on a slow phone.
     this.fine = {}; this.plain = {}; for (const k of PLAIN) { this.fine[k] = this.en[k].m.geometry; (this.plain[k] = enemyGeo(k, true)).setAttribute('iAnim', this.en[k].an); } this.crowded = false;
     this.sh = {}; for (const k in shotGeo) this.sh[k] = B(shotGeo[k](), ['axe', 'shell', 'chest', 'stew', 'find', 'arrow', 'lantern', 'log', 'spear', 'trap', 'candle'].includes(k) ? this.lit : this.glow, k === 'xp' ? 300 : 120);
@@ -129,21 +136,19 @@ export class View {
   }
   // How far a monster has raised its weapon: 0 at rest, 1 fully wound up, below 0 just after the blow. This is the warning to the player.
   windup(e, h) {
+    if (e.guard > 0) return 1; // a boss gathering itself
     const near = R => Math.max(0, 1 - Math.hypot(e.x - h.x, e.z - h.z) / R), ramp = (t, w) => t < w ? 1 - Math.max(0, t) / w : 0;
     switch (e.type) {
-      case 'imp': return near(2.6) * (1 + Math.sin(this.time * 16 + e.ph) * .4);
-      case 'husk': return Math.max(near(2.4), Math.hypot(e.x, e.z) < 6 ? .8 : 0);
+      case 'imp': return e.duck > 0 || e.jump > 0 ? 1 : 0;
       case 'sapper': return e.walk < .3 ? (e.cd > .62 ? -.35 : 1 - Math.max(0, e.cd) / .62) : .25;
       case 'brute': return e.cd > .95 ? -.4 : Math.min(1, near(4.5) * 1.8 + (e.hits ? .8 : 0));
       case 'snuffer': return e.walk < .3 ? (e.act > 2.1 ? -.45 : ramp(e.act, .9)) : 0;
       case 'spitter': return ramp(e.act, .7);
-      case 'bonebag': return Math.max(near(2.4), Math.hypot(e.x, e.z) < 6 ? .8 : 0);
       case 'drummer': { const q = 1 - Math.max(0, e.act) / 1.9; return q < .16 ? -.45 : Math.min(1, q * 1.2); }
       case 'powder': return e.wind > 0 ? 1 : 0;
       case 'poacher': return e.wind > 0 ? .9 : e.act > 3.4 ? -.4 : 0;
       case 'slinger': return e.act > 4.1 ? -.45 : ramp(e.act, .8);
       case 'ram': return e.wind > 0 ? 1 : 0;
-      case 'lurker': case 'rockback': return near(2.8);
       case 'shade': return ramp(e.act, .6);
       case 'digger': return e.act > 5.1 ? -.4 : ramp(e.act, .9);
       case 'warden': return .2 + Math.sin(this.time * 3) * .2;
@@ -155,13 +160,15 @@ export class View {
       case 'king': return e.wind > .14 ? Math.min(1, (1.2 - e.wind) * 3) : e.act > 2.1 && e.act < 2.45 && e.n % 2 ? -.35 : ramp(e.act, .5) * .5;
     } return 0;
   }
+  // How close a monster is to somebody it can hit, for those that go on hitting.
+  close(e, h) { const R = e.r + 2.1, d = Math.hypot(e.x - h.x, e.z - h.z); return Math.max(Math.min(1, Math.max(0, (R - d) / .9)), (e.type === 'husk' || e.type === 'bonebag') && e.x * e.x + e.z * e.z < 22 ? .9 : 0); }
   // Ground, trails and forest depend on the seed.
   // home: { folk, camp } shows the village around the fire. In a run only the snowball thrower stands there.
   people(sim, home) {
     if (this.home) { this.scene.remove(this.home); this.home.traverse(o => o.geometry?.dispose()); for (const id in this.folk) this.folk[id].b.drop(this.scene); } const g = this.home = new T.Group(); this.folk = {}; this.scene.add(g);
     // Heroes and monsters can stand here too, in the story. key: when two of a kind are there.
     this.gloom = this.gloomTo = 0; this.leave = id => { this.folk[id]?.b.drop(this.scene); delete this.folk[id]; };
-    this.stand = (id, x, z, a, key = id, big) => this.folk[key] = { s: FOLK[id] || GUESTS[id] ? (FOLK[id] || GUESTS[id]).s * .82 : HEROES[id] ? .85 : big ? SIZE[id] : Math.min(1.15, SIZE[id]), hue: TINTS[id], b: new Crowd(this.scene, FOLK[id] || GUESTS[id] ? folkGeo(id) : HEROES[id] ? heroGeo(id) : enemyGeo(id), this.limbs, 1, true), x, y: 0, z, a, lean: 0, clip: 'idle', t: id.charCodeAt(0) * .37 }; if (!home) { if (sim.folk.has('kit')) this.stand('kit', 2.9, 1.8, .9); return; }
+    this.stand = (id, x, z, a, key = id, big) => this.folk[key] = { s: FOLK[id] || GUESTS[id] ? (FOLK[id] || GUESTS[id]).s * .82 : HEROES[id] ? .85 : big ? SIZE[id] : Math.min(1.15, SIZE[id]), hue: TINTS[id], b: new Crowd(this.scene, FOLK[id] || GUESTS[id] ? folkGeo(id) : HEROES[id] ? heroGeo(id) : enemyGeo(id), SPOOKS.includes(id) ? spookSkin(id) : this.limbs, 1, true, SPOOKS.includes(id) ? spookShade(id) : undefined), x, y: 0, z, a, lean: 0, clip: 'idle', t: id.charCodeAt(0) * .37 }; if (!home) { if (sim.folk.has('kit')) this.stand('kit', 2.9, 1.8, .9); return; }
     const [a, b] = sim.trails, at = [a + .72, a + 1.42, a + 2.2, a + 2.95, b + .85, b + 1.72]; Object.keys(CAMP).forEach((id, i) => { const x = Math.cos(at[i]) * 9, z = Math.sin(at[i]) * 9, m = new T.Mesh(houseGeo(id, home.camp[id] || 0, CAMP[id].max), this.lit); m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); m.rotation.y = Math.atan2(-x, -z); g.add(m); });
     home.folk.forEach((id, i) => { const k = a + .5 + (i * 2.4 % (Math.PI * 2 - 1)), r = 4.2 + (i % 3) * .6, x = Math.cos(k) * r, z = Math.sin(k) * r; this.stand(id, x, z, Math.atan2(-x, -z)); if (i % 3 === 2) this.folk[id].clip = 'sit'; });
   }
@@ -247,13 +254,15 @@ export class View {
       case 'splat': fx.shards(e.x, .3, e.z, 12, [0x6a4a2e, 0x86603c, 0x4d3520], 6, .2); fx.puffs(e.x, .3, e.z, 6, [0x86603c, 0x6a4a2e], e.r * .8, 1, .6, 0, .75); fx.wave(e.x, e.z, e.r + .3, 0x86603c, .4); break;
       case 'crack': fx.shards(e.x, 1.1, e.z, 14, [0x9aa0a0, 0x7d8482, 0x5c6164], 7, .26); fx.puffs(e.x, .8, e.z, 5, [0xa8aca8, 0x7d8482], 1.6, 1.8, .6, 0, .6); fx.wave(e.x, e.z, 2.2, 0xe8dcc0, .35); break;
       case 'fade': fx.puffs(e.x, .9, e.z, 6, [0x2f5750, 0x5fae9c], 1.2, 1.8, .55, 0, .75); fx.wave(e.x, e.z, 1.4, 0x9dffe0, .35); break;
+      // A boss gathers itself: two slow rings that run out over the ground, no flash.
+      case 'rage': fx.wave(e.x, e.z, 9, 0xff9a5a, .9, .55); fx.wave(e.x, e.z, 5.5, 0xffd8a0, .7, .4); fx.puffs(e.x, .3, e.z, 10, LOOK.dust, e.r * 2.6, 2, .8, 0, .7); fx.shards(e.x, .4, e.z, 8, LOOK.dust, 6, .18); this.jar(.45, e); break;
       case 'drum': fx.wave(e.x, e.z, 5.2, 0xffb03a, .5, .6); break;
       case 'grave': fx.puffs(e.x, .4, e.z, 6, [0x4c5859, 0x9dff8a], 1.3, 2, .6, .1, .8); fx.wave(e.x, e.z, 2.4, 0x9dff8a, .6); break;
       case 'relight': fx.wave(0, 0, 14, 0xffc24a, 1); fx.boom(0, 0, 6); this.jar(.8, e); break;
       case 'boom': fx.boom(e.x, e.z, e.r); if (e.r > 2.2) fx.rubble(e.x, e.z, e.r); if (e.r > 1.6) this.jar(Math.min(.3, e.r * .07), e); break;
       case 'stomp': fx.slam(e.x, e.z, e.r, 0xa8c8d8); fx.puffs(e.x, .4, e.z, 7, [0xcfe0e4, 0x8fa8b0], e.r * .6, 1.6, .7, 0, .6); this.jar(.6, e); break;
       case 'zap': fx.jolt(e.pts.map((q, i) => ({ x: q.x, y: i ? .9 : 2.2, z: q.z }))); for (const q of e.pts.slice(1)) fx.add(FX.star, q.x, 1, q.z, { T: .2, a: .3, b: .75, col: 0x9df6ff, rot: rand(3), glow: .6, wear: 0 }); break;
-      case 'strike': fx.strike(e.x, e.z); break;
+      case 'strike': if ((this.volley = (this.volley || 0) + 1) < 4) fx.strike(e.x, e.z); else (this.later ||= []).push({ t: this.volley * .022, x: e.x, z: e.z }); break; // many bolts come down one after the other, not in one blow of light
       // Sound that travels over the ground: two thin waves, one behind the other.
       case 'pulse': fx.wave(e.x, e.z, e.r, 0xffdc8a, .6, e.r > 3 ? .42 : .8); if (e.r > 3) fx.wave(e.x, e.z, e.r * .72, 0xffdc8a, .55, .25); break;
       case 'arrive': { const S = this.sim, q = S.trailAt(S.trailsOn[0] || 0, 26); this.stand(e.id, q.x, q.z, 0); this.walkers.push({ id: e.id, x: q.x, z: q.z, stop: 3.3 }); break; }
@@ -304,7 +313,11 @@ export class View {
       else if (k === 'log') { if (live && Math.random() < dt * 20) fx.puffs(s.x, .15, s.z, 1, LOOK.dust, .9, .7, .45, 0, .7); }
       else if (k === 'snow') streak(s, 1, 1, .16, 0xe8f6ff, .5); }
     for (const s of S.eshots) { const v = Math.hypot(s.vx, s.vz) || 1; fx.line(FX.streak, s.x - s.vx / v * 1.2, .9, s.z - s.vz / v * 1.2, s.x, .9, s.z, .3, s.snow ? 0x7fc4e0 : 0xff3a5a, .6, { add: .3 }); }
-    if (S.weapons.beam && !S.over) for (let k = 0; k < (S.beamN || 1); k++) { const a = S.beamA + k * Math.PI, L = S.beamL || 5, c = Math.cos(a), w = Math.sin(a); for (let i = 3; i >= 0; i--) { const b = a - i * .09; fx.line(FX.beam, h.x + Math.cos(b) * .6, .5, h.z + Math.sin(b) * .6, h.x + Math.cos(b) * L, .5, h.z + Math.sin(b) * L, i ? .5 : .42, i ? 0xffc86a : 0xfff0c0, i ? .2 - i * .04 : .75, { add: .6 }); } fx.put(FX.star, h.x + c * L, .6, h.z + w * L, .6, 0xfff0c0, .8, { rot: tm * 3, add: .5 }); }
+    // The lighthouse: soft warm light that falls from the raised lamp over the ground. It opens and closes slowly.
+    { const R = S.over ? null : S.ray, G = this.glare ||= wedge(this.scene), k = R ? Math.min(1, R.t / .3, (R.T - R.t) / .3) : 0; G.visible = k > 0; if (k > 0) {
+      const q = k * k * (3 - 2 * k), l = this.hero?.lamp?.at, c = Math.cos(R.a), w = Math.sin(R.a), u = G.material.uniforms, x = l ? l.x : h.x, z = l ? l.z : h.z; G.position.set(x, 0, z); G.rotation.y = -R.a; u.half.value = R.half * (.6 + .4 * q); u.far.value = R.L * (.55 + .45 * q); u.high.value = l ? l.y : 2; u.much.value = q * (this.gentle ? .7 : 1);
+      fx.put(FX.glow, x, u.high.value, z, 1.5, 0xffd890, .7 * q, { add: .8 }); fx.put(FX.glow, h.x + c * R.L * .72, .08, h.z + w * R.L * .72, R.L * .3, 0xffcf80, .28 * q, { mode: 1, add: .8 });
+      if (live && Math.random() < dt * 26) { const d = R.L * (.25 + Math.random() * .7), a = R.a + rand(R.half, -R.half) * .8; this.mote(h.x + Math.cos(a) * d, .3 + rand(1), h.z + Math.sin(a) * d, 0xffe2a4, .08, .7, 1); } } }
     for (const w of S.whirls) { const q = Math.min(1, w.t * 2); for (let i = 0; i < 5; i++) fx.put(FX.twirl, w.x + Math.sin(tm * 5 + i) * .12 * i, .15 + i * .55, w.z + Math.cos(tm * 5 + i) * .12 * i, w.r * (.42 + i * .13) * q, i % 2 ? 0xd6f8ff : 0x8fd8e8, .5, { mode: 1, rot: tm * (9 - i), add: .25 }); if (live && Math.random() < dt * 18) { const a = rand(6.283); fx.add(FX.shard, w.x + Math.cos(a) * w.r * .7, .3, w.z + Math.sin(a) * w.r * .7, { vx: -Math.sin(a) * 8, vz: Math.cos(a) * 8, vy: 4, T: .5, a: .12, b: .08, col: LOOK.dust[0], spin: 12, glow: 0 }); } }
     for (const c of S.candles) { const f = 1 + Math.sin(tm * 11 + c.x) * .08, q = Math.min(1, c.t); fx.put(FX.flame, c.x, 1.42 * q, c.z, .42 * f, 0xffb43a, 1, { wide: .8 }); fx.put(FX.glow, c.x, .08, c.z, 2.2, 0xffb84a, .3 * q, { mode: 1, add: .8 }); }
     // Burning ground: a dark scorch, a warm glow and a few tongues that stay where they are.
@@ -315,7 +328,8 @@ export class View {
     for (const p of this.souls) { p.t += dt; const u = p.t / p.T, d = Math.min(1, dt * (1 + u * 9)); p.vy *= 1 - d; p.x += p.vx * dt + (0 - p.x) * d; p.y += p.vy * dt + (1.6 - p.y) * d * .5; p.z += p.vz * dt + (0 - p.z) * d; fx.put(FX.flame, p.x, p.y, p.z, .4 * (1 - u * .4), p.c, .95); fx.put(FX.glow, p.x, p.y, p.z, .9, p.c, .5, { add: .8 }); } this.souls = this.souls.filter(p => p.t < p.T);
     // A tower that has just fired lights up at the muzzle. A fused weapon leaves a soft glow on the hero.
     for (const t of S.towers) { if (t.broken || t.shot === undefined) continue; const q = S.t - t.shot; if (q < .12 && t.type !== 'coil') { const c = Math.sin(t.a), w = Math.cos(t.a); fx.put(FX.pop, t.x + c * 1.3, 2.3, t.z + w * 1.3, (t.type === 'mortar' ? .9 : .5) * (1 - q * 4), 0xffe2a0, .9, { rot: t.shot * 9, add: .3 }); } else if (t.type === 'coil') { const u = Math.min(1, q); fx.put(FX.glow, t.x, 3.1, t.z, 1.1 + (1 - u) * .6, 0x7fe8ff, .35 + .4 * (1 - u), { add: .8 }); } }
-    fx.gentle = this.gentle; if (live) { fx.step(dt); fx.drawJolts(dt); } else fx.step(0); fx.end();
+    this.volley = 0; if (live && this.later?.length) { for (const q of this.later) if ((q.t -= dt) <= 0) fx.strike(q.x, q.z); this.later = this.later.filter(q => q.t > 0); }
+    fx.gentle = this.gentle; if (live) { fx.step(dt); fx.drawJolts(dt); } else fx.step(0); fx.end(dt);
   }
   light(sim, dt) {
     const k = Math.min(1, sim.t / RUN.bossAt.at(-1)), sky = LOOK.sky; let i = 0; while (i < 2 && k > AT[i + 1]) i++; const a = sky[i], b = sky[i + 1], q = Math.min(1, (k - AT[i]) / (AT[i + 1] - AT[i]));
@@ -329,7 +343,7 @@ export class View {
   }
   render(sim, dt, opt = {}) {
     const real = opt.real ?? dt;
-    if (opt.title && this.stage) this.unstage(); this.sim = sim; const S = sim, h = S.hero, tm = this.time += dt, B = this.blob; this.light(S, dt);
+    if (opt.title && this.stage) this.unstage(); this.sim = sim; const S = sim, h = S.hero, tm = clock.value = this.time += dt, B = this.blob; this.light(S, dt);
     if (opt.title) { const a = Math.PI / 2 - S.trails[0], tall = this.cam.aspect < 1, b = a + (tall ? .5 : 2.2), r = tall ? 3.9 : 5; /* a seat on the ground, not one that follows the camera */ h.x = Math.sin(b) * r; h.z = Math.cos(b) * r; h.a = a; }
     // Hero
     if (this.wasAir && !(h.air > 0)) { this.act.land = 1; this.landed = true; this.fx.slam(h.x, h.z, 3.4, 0x5ff0d8); } this.wasAir = h.air > 0; const stage = this.stage; if (stage) { this.hero.clear(); this.mark.visible = this.fill.visible = false; stage.step(dt); } else { this.pose(S, this.act.cheer > 0 || S.over ? Math.max(dt, real) : dt, opt); B.add(h.x, .03, h.z, 0, h.air > 0 ? .4 : .62); { const c = S.craft, on = !opt.title && !S.over; this.mark.visible = on; this.mark.position.set(h.x, .055, h.z); this.fill.visible = on && c > .02; this.fill.position.set(h.x, .06, h.z); this.fill.geometry.setDrawRange(0, Math.round(c * 48) * 6); this.fill.material.color.set(HUE[S.heroId]); this.fill.scale.setScalar(c > .97 ? 1.06 + Math.sin(tm * 7) * .05 : 1); if (on && c > .75 && dt > 0 && Math.random() < dt * 14) this.mote(h.x + rand(.7, -.7), .2, h.z + rand(.7, -.7), HUE[S.heroId], .09, 2.4); } }
@@ -339,37 +353,40 @@ export class View {
     for (const id in this.folk) { if (stage) { this.folk[id].b.end(); continue; } const m = this.folk[id], k = m.s, b = m.b; let row = frame(m.clip, tm + m.t), over = row, mix = 0; if (id === 'kit' && S.kitA !== undefined && !opt.title) { m.a = Math.PI / 2 - S.kitA; const q = 1 - Math.min(1, Math.max(0, S.kitT) / 1.4); over = frame('throw', q * 1.2, false); mix = q > 0 ? 1 : 0; } b.a = row; b.b = over; b.k = mix; b.up = 1; if (m.hue) K.setRGB(...m.hue); b.add(m.x, m.y, m.z, m.a, k, k, k, 0, 0, m.hue ? K : undefined); b.end(); B.add(m.x, .03, m.z, 0, .55 * k); }
     this.otter(S, dt, opt);
     // Enemies
-    const full = [0, 45, 90][this.q], many = S.enemies.length > (this.crowded ? full - 20 : full); if (many !== this.crowded) { this.crowded = many; for (const k of PLAIN) this.en[k].m.geometry = (many ? this.plain : this.fine)[k]; }
+    const full = [0, 45, 90][this.q], many = S.enemies.length > (this.crowded ? full - 20 : full); if (many !== this.crowded) { this.crowded = crowd.big = many; for (const k of PLAIN) this.en[k].m.geometry = (many ? this.plain : this.fine)[k]; }
+    { let n = 0; for (const e of S.enemies) if (e.flash > 0) n++; this.struck = n; }
     for (const e of S.enemies) {
       if (e.under > 0) { // only ripples show where it is
         if (dt > 0 && Math.random() < dt * 9) this.fx.puffs(e.x, .1, e.z, 1, LOOK.dust, .7, .7, .5, 0, .6); B.add(e.x, .04, e.z, 0, .75 + Math.sin(tm * 9 + e.ph) * .12); B.add(e.x, .05, e.z, 0, .4 + Math.sin(tm * 9 + e.ph + 1.5) * .1); continue; }
-      const b = this.en[e.type], rise = Math.min(1, e.born * 2.2), pop = rise < 1 ? 1 - (1 - rise) ** 3 + Math.sin(rise * Math.PI) * .18 : 1, f = e.flash > 0, sm = Math.min(1, dt * 14);
-      if (dt > 0) { const v = Math.hypot(e.x - (e.lx ?? e.x), e.z - (e.lz ?? e.z)) / dt; e.lx = e.x; e.lz = e.z; e.walk = lerp(e.walk || 0, Math.min(1, v / (e.sp * .6 || 1)), sm); e.av = lerp(e.av || 0, e.stun > 0 ? 0 : this.windup(e, h), Math.min(1, dt * (this.windup(e, h) < 0 ? 30 : 16))); }
-      const w = e.walk || 0, at = Math.abs(e.av || 0) < .02 ? 0 : e.av, step = Math.abs(Math.sin(e.ph * 1.6)), bob = e.type === 'wisp' ? .35 + Math.sin(tm * 5 + e.ph) * .18 : e.type === 'brood' ? .5 + Math.sin(tm * 2.4) * .25 : e.type === 'shade' ? .5 + Math.sin(tm * 3 + e.ph) * .12 : 0, tint = TINTS[e.champ] || TINTS[e.type], charge = e.dash > 0;
-      f ? K.setRGB(2.5, 2.15, 2) : e.slow > 0 ? K.setRGB(1.1, 1.7, 2.3) : e.type === 'spitter' && at > .1 ? K.setRGB(1.1 + at * 1.6, 1.1, 1.1) : tint ? K.setRGB(...tint) : K.setRGB(1, 1, 1);
-      let sx = SIZE[e.type] * pop * (e.champ ? 1.55 : 1), sy = sx, sz = sx, y = bob - (1 - rise) * .9, rx = e.type === 'wisp' ? .15 : 0, rz = 0, jx = 0;
-      const [walk, pace, blow] = MOVES[e.type]; b.a = e.stun > 0 ? frame('hit', .3, false) : charge ? frame('dash', tm * 1.6) : w < .5 && at !== 0 ? frame('idle', tm + e.ph) : at !== 0 ? frame(walk, e.ph * pace) : frame('idle', tm + e.ph); if (at === 0 && !charge && !(e.stun > 0)) { b.b = frame(walk, e.ph * pace); b.k = w < .04 ? 0 : w > .96 ? 1 : w; b.up = 0; } else { /* standing melts into walking */ const L = length(blow); b.b = frame(blow, at >= 0 ? at * L * .42 : L * (.42 - at), false); b.k = e.stun > 0 ? 0 : Math.min(1, Math.abs(at) * 3.5); b.up = w > .3 ? 1 : 0; }
-      if (e.stun > 0) { rz += Math.sin(tm * 9 + e.ph) * .22; rx += Math.cos(tm * 9 + e.ph) * .12; }
-      if (f) { const q = Math.min(1, e.flash * 10) * (e.boss ? .35 : 1); sy *= 1 - .16 * q; sx *= 1 + .14 * q; sz *= 1 + .14 * q; rx -= .22 * q; }
-      // Big ones are heard and seen to walk.
-      if (e.r > .7 && w > .4 && dt > 0) { const n = Math.floor(e.ph * 1.6 / Math.PI); if (n !== e.foot) { e.foot = n; this.fx.puffs(e.x, .12, e.z, e.boss ? 4 : 2, LOOK.dust, e.r * 1.1, .7, .45, 0, .6); this.treads.push(e); } }
-      if (e.type === 'antler') { if (e.wind > 0) { jx = Math.sin(tm * 50) * .06; rx += .12; } if (charge) { sz *= 1.18; sy *= .92; rx += .08; } }
-      if (e.type === 'king' && e.wind > 0) y += Math.sin(Math.min(1, (1.2 - e.wind) / 1.2) ** 3 * Math.PI) * 1.2;
-      if (e.type === 'totem') { rz = f ? Math.sin(tm * 60) * .08 : 0; sy *= 1 + Math.sin(tm * 5) * .03; }
-      if (e.type === 'grudge' && e.leap > 0) y += Math.sin(e.leap * Math.PI) * 4; if (e.type === 'brood') { rx = .1; if (e.spin > 0) jx = Math.sin(tm * 40) * .05; }
-      if (e.type === 'ram') { if (e.wind > 0) jx = Math.sin(tm * 50) * .05; if (charge || e.wind > 0) rx += .5; }
-      if (e.type === 'powder' && e.wind > 0) { const q = 1 + Math.sin(tm * 38) * .07 + (.9 - e.wind) * .22; sx *= q; sz *= q; { const q = .5 + .5 * Math.sin(tm * 14); K.setRGB(1.1 + q * 1.1, 1.05 + q * .45, 1 + q * .1); } }
-      if (e.type === 'rockback') { if (!(e.shell > 0) && !f && !(e.slow > 0)) K.setRGB(1.35, 1.05, .85); else if (e.shell > 0 && f) K.setRGB(1.7, 1.7, 1.6); }
-      if (e.type === 'matron' || e.type === 'queen') y += Math.sin(tm * 2.5) * .12;
-      b.add(e.x + jx, y, e.z, e.a, sx, sy, sz, rx, rz, K); B.add(e.x, .03, e.z, 0, e.r * 1.05 * rise);
+      const b = this.en[e.type], rise = Math.min(1, e.born * 2.2), pop = rise < 1 ? 1 - (1 - rise) ** 3 + Math.sin(rise * Math.PI) * .18 : 1, wind = this.windup(e, h), at = Math.max(0, e.av || 0), tint = CHAMP[e.champ] || TINTS[e.type], charge = e.dash > 0;
+      const pale = Math.min(1, 9 / (this.struck || 1)); // when a whole crowd is hit at once, each one lights up less
+      e.flash > 0 ? K.setRGB(1 + 1.5 * pale, 1 + 1.15 * pale, 1 + pale) : e.slow > 0 ? K.setRGB(1.1, 1.7, 2.3) : e.type === 'spitter' && at > .1 ? K.setRGB(1.1 + at * 1.6, 1.1, 1.1) : tint ? K.setRGB(...tint) : K.setRGB(1, 1, 1);
+      const o = move(e, h, tm, dt, wind, this.close(e, h)), size = SIZE[e.type] * pop * (e.champ ? 1.55 : 1); b.a = o.a; b.b = o.b; b.k = o.k; b.up = o.up; let y = o.y - (1 - rise) * .9, rx = o.rx, rz = o.rz, press = o.press, wide = o.wide, long = 1;
+      // Big ones are heard and seen to walk. What floats raises no dust.
+      if (e.r > .7 && e.walk > .4 && dt > 0 && e.type !== 'brood') { const n = Math.floor(o.beat); if (n !== e.foot) { e.foot = n; this.fx.puffs(e.x, .12, e.z, e.boss ? 4 : 2, LOOK.dust, e.r * 1.1, .7, .45, 0, .6); this.treads.push(e); } }
+      if (e.type === 'antler' && charge) { long = 1.12; press *= .94; }
+      if ((e.type === 'antler' || e.type === 'ram') && e.wind > 0) { const c = tm * 11; if (e.type === 'ram') rx += .38; o.z -= .18 + Math.max(0, Math.sin(c)) * .1; rz += Math.sin(c) * .06; if (dt > 0 && Math.random() < dt * 9) this.fx.puffs(e.x - Math.sin(e.a) * e.r * .6, .12, e.z - Math.cos(e.a) * e.r * .6, 1, LOOK.dust, .8, .9, .45, 0, .6); } // scrapes the ground before it runs
+      if (e.type === 'ram' && charge) rx += .32;
+      if (e.duck > 0) { press *= .78; rx += .3; } else if (e.jump > 0) { const u = 1 - e.jump / .34; y += Math.sin(u * Math.PI) * .8; rx += .3 - u * .5; }
+      if (e.guard > 0) { const q = Math.sin(Math.min(1, (1.5 - e.guard) / 1.5) * Math.PI); wide *= 1 + .1 * q; press *= 1 + .06 * q; rx -= .16 * q; }
+      if (e.type === 'king' && e.wind > 0) { const u = Math.min(1, (1.2 - e.wind) / 1.2), q = Math.sin(u ** 3 * Math.PI); y += q * 1.2; press *= u < .55 ? 1 - .1 * Math.sin(u / .55 * Math.PI) : 1; rx += .14 * q; } // crouches, then leaps
+      if (e.type === 'totem') { rx += Math.sin(tm * 1.3 + e.ph) * .012; press *= 1 + Math.sin(tm * 2) * .02; if (e.act < 1) y += Math.max(0, 1 - e.act) * .14; }
+      if (e.type === 'grudge' && e.leap > 0) { y += Math.sin(e.leap * Math.PI) * 4; rx += .35 * Math.cos(e.leap * Math.PI); }
+      if (e.type === 'powder' && e.wind > 0) { const q = 1 + Math.sin(tm * 14) * .05 + (.9 - e.wind) * .22; wide *= q; { const q = .5 + .5 * Math.sin(tm * 14); K.setRGB(1.1 + q * 1.1, 1.05 + q * .45, 1 + q * .1); } }
+      if (e.type === 'rockback') { if (!(e.shell > 0) && !(e.flash > 0) && !(e.slow > 0)) K.setRGB(1.35, 1.05, .85); else if (e.shell > 0 && e.flash > 0) K.setRGB(1.7, 1.7, 1.6); }
+      if (e.type === 'shade') { y += .5 + Math.sin(tm * 2.2 + e.ph) * .14; rx += o.w * .22 + Math.cos(tm * 2.2 + e.ph) * .05; rz += Math.sin(tm * 1.5 + e.ph) * .07; if (dt > 0 && !this.crowded && Math.random() < dt * 5 * o.w) this.fx.add(FX.puff, e.x - Math.sin(e.a) * .3, .35, e.z - Math.cos(e.a) * .3, { vy: .3, T: .7, a: .3, b: .12, col: 0x1f4a40, alpha: .5, rot: rand(6), glow: 0 }); }
+      if (e.type === 'wisp' && dt > 0 && !this.crowded && Math.random() < dt * 2.4) this.fx.add(FX.flame, e.x - Math.sin(o.ry) * .55, .95 + y, e.z - Math.cos(o.ry) * .55, { vy: .7, T: .5, a: .16, b: .05, col: 0x5fc4ff, glow: .4, wide: .8 });
+      const c = Math.cos(o.ry), s = Math.sin(o.ry), X = e.x + o.x * c + o.z * s, Z = e.z - o.x * s + o.z * c; b.add(X, y, Z, o.ry, size * wide, size * press, size * wide * long, rx, rz, K); B.add(X, .03, Z, 0, e.r * 1.05 * rise);
+      if (e.type === 'brood') this.brood(e, X, y, Z, tm, rise);
     }
     // Falling monsters are knocked back, drop, and sink into the ground. A husk that reaches the hearth leaps into it.
     for (const e of this.dying) {
-      e.t += dt; const k = Math.min(1, e.t / e.dur), b = this.en[e.type], z = SIZE[e.type] * (e.champ ? 1.55 : 1); b.k = 0; b.a = b.b = frame('die', e.t * (e.r > 1 ? 1 : 1.6), false);
-      if (e.leap) { b.a = b.b = frame('jump', .3 + k * .4, false); K.setRGB(1.2, 1.1, 1.1); b.add(e.x * (1 - k), Math.sin(k * Math.PI) * 1.7 + k * .9, e.z * (1 - k), e.a, z * (1 - k * .75), undefined, undefined, k * .6, 0, K); continue; }
-      e.x += e.vx * dt; e.z += e.vz * dt; const q = Math.exp(-dt * 5); e.vx *= q; e.vz *= q; const sink = Math.max(0, k * 3 - 2); k < .15 ? K.setRGB(2.1, 1.85, 1.75) : K.setScalar(1.05 - k * .3); if (e.champ || TINTS[e.type]) { const q = TINTS[e.champ] || TINTS[e.type]; if (q) K.setRGB(q[0], q[1], q[2]); }
-      b.add(e.x, Math.sin(Math.min(1, k * 1.8) * Math.PI) * (e.lift || .4) * Math.min(1, e.r + .3) - sink * .6 + (e.type === 'wisp' ? .35 * (1 - k) : 0), e.z, e.a, z * (1 - sink * .5), undefined, undefined, 0, (e.lift > .8 ? e.spin * .45 * Math.sin(Math.min(1, k * 1.8) * Math.PI / 2) : 0), K); B.add(e.x, .03, e.z, 0, e.r * (1 + k * .5) * (1 - k));
-      if (!e.down && k > .55) { e.down = true; if (e.lift > .8 || e.r > .7) { this.fx.puffs(e.x, .12, e.z, e.r > .7 ? 5 : 2, LOOK.dust, e.r * 1.6, .8, .45, 0, .65); if (e.r > .7) this.treads.push(e); } }
+      e.t += dt; const k = Math.min(1, e.t / e.dur), b = this.en[e.type], z = SIZE[e.type] * (e.champ ? 1.55 : 1), spook = SPOOKS.includes(e.type);
+      if (e.leap) { if (spook) { b.a = tm; b.b = 0; b.k = .8; b.up = 1; } else { b.a = b.b = frame('jump', .3 + k * .4, false); b.k = 0; b.up = 0; } K.setRGB(1.2, 1.1, 1.1); b.add(e.x * (1 - k), Math.sin(k * Math.PI) * 1.7 + k * .9, e.z * (1 - k), e.a, z * (1 - k * .75), undefined, undefined, k * .6, 0, K); continue; }
+      e.x += e.vx * dt; e.z += e.vz * dt; const q = Math.exp(-dt * 5); e.vx *= q; e.vz *= q; k < .15 ? K.setRGB(2.1, 1.85, 1.75) : K.setScalar(1.05 - k * .3); { const q = CHAMP[e.champ] || TINTS[e.type]; if (q) K.setRGB(q[0], q[1], q[2]); }
+      const o = fall(e, tm), s = z * (1 - o.sink * .5); b.a = o.a; b.b = o.b; b.k = o.k; b.up = o.up; b.add(e.x, o.y, e.z, o.ry, s * o.wide, s * o.press, s * o.wide, o.rx, o.rz, K); B.add(e.x, .03, e.z, 0, e.r * (1 + k * .5) * (1 - k));
+      if (spook && !e.out && k > .2) { e.out = true; this.fx.puffs(e.x, .9 + o.y, e.z, 2, [0x8fa6b0, 0xb8c8ce], .7, .9, .5, 0, .55); }
+      if (!e.down && k > .46) { e.down = true; if (e.lift > .8 || e.r > .7) { this.fx.puffs(e.x, .12, e.z, e.r > .7 ? 5 : 2, LOOK.dust, e.r * 1.6, .8, .45, 0, .65); if (e.r > .7) this.treads.push(e); } }
     }
     this.bossFall(S, real, B);
     if (this.dying.length) this.dying = this.dying.filter(e => e.t < e.dur);
@@ -415,11 +432,14 @@ export class View {
     { const m = this.snow.material; m.userData.o ??= m.opacity; m.transparent = true; m.opacity = m.userData.o * (1 - (this.heaven || 0)); } /* nothing that could be taken for a star */ this.flies.visible = !!LOOK.flies; if (LOOK.flies) { const q = this.flies.geometry.attributes.position; for (let i = 0; i < q.count; i++) { const a = i * 2.4 + Math.sin(tm * .3 + i) * .6, d = 5 + i * 1.1 % 22; q.setXYZ(i, F.x + Math.cos(a) * d, 1 + Math.sin(tm * .9 + i * 1.7) * .7 + (Math.sin(tm * 2.1 + i * 3) > .1 ? 0 : -9), F.z + Math.sin(a) * d); } q.needsUpdate = true; this.flies.material.opacity = (.35 + (this.night || 0) * .6) * (1 - (this.heaven || 0)); }
     this.thin(!!(opt.title || stage)); this.r.render(this.scene, this.cam); this.overlay(S, dt, opt);
   }
+  // The Mother of Wisps never goes out alone: three little ones stay close to her and hide behind her shawl when she whirls.
+  brood(e, x, y, z, tm, rise) { const b = this.en.wisp, near = e.spin > 0 ? .55 : 1; e.hug = lerp(e.hug ?? 1, near, .06); for (let i = 0; i < 3; i++) { const a = tm * (.7 + i * .16) + i * 2.1, r = (1.9 + Math.sin(tm * .9 + i * 2) * .3) * e.hug, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, Y = y + .5 + Math.sin(tm * 1.9 + i * 1.7) * .3; b.a = tm + i * 3; b.b = .3; b.k = .15 + .15 * Math.sin(tm * 4 + i); b.up = .55; K.setRGB(1.25, .95, .7); b.add(X, Y, Z, -a, .3 * rise, undefined, undefined, .1, -.15, K); this.blob.add(X, .03, Z, 0, .2 * rise); } }
   // A boss does not just drop: light breaks out of it, then it bursts, and the fire it stole flies back to the hearth. main.js slows time around this.
   bossFall(S, dt, B) {
     const e = this.fallen; if (!e) return; const was = e.t; e.t += dt; const k = Math.min(1, e.t / 1.12), b = this.en[e.type], z = SIZE[e.type]; if (e.t < 1.12) {
       for (const at of [.2, .46, .66, .8, .92, 1.01]) if (was < at && e.t >= at) { this.fx.sparks(e.x, 1 + rand(2), e.z, 8, [0xffd27a, 0xfff4d0, 0xff8a3a], 11, .16); this.jar(.3 + at * .3, e); this.ring(e.x, e.z, 3 + at * 3, 0xffd27a, .35); }
-      K.setRGB(1.1 + k * 1.7, 1.05 + k * 1.2, 1 + k * .6); b.a = b.b = frame('hit', .1 + (e.t * 1.7) % .4, false); b.k = 0; b.add(e.x + Math.sin(e.t * 90) * .07 * (1 + k), Math.max(0, k - .4) * 1.1, e.z, e.a, z * (1 + k * .14), undefined, undefined, 0, 0, K); B.add(e.x, .03, e.z, 0, e.r * 1.2); this.pillarAt = { x: e.x, z: e.z, k: k ** 3 * .9, r: .4 + k }; return;
+      K.setRGB(1.1 + k * 1.7, 1.05 + k * 1.2, 1 + k * .6); const spook = SPOOKS.includes(e.type), reel = Math.exp(-e.t * 1.6); if (spook) { b.a = this.time; b.b = Math.sin(e.t * 9) * .5; b.k = .9; b.up = 0; } else { b.a = frame('idle', e.t * 1.5); b.b = frame('raise', .35 + e.t * .55, false); b.k = Math.min(1, e.t * 2.6); b.up = 0; } // staggers back, then the light lifts it
+      b.add(e.x, (spook ? .6 : 0) + Math.max(0, k - .4) * 1.1, e.z, e.a, z * (1 + k * .14), undefined, undefined, -.25 * Math.min(1, e.t * 5) * reel - .1 * k, Math.sin(e.t * 9) * .13 * reel, K); B.add(e.x, .03, e.z, 0, e.r * 1.2); this.pillarAt = { x: e.x, z: e.z, k: k ** 3 * .9, r: .4 + k }; return;
     }
     if (e.type !== 'king' && e.type !== 'queen') this.dying.push({ ...e, r: 1.3, t: 0, dur: 1.4, vx: 0, vz: 0 }); this.fallen = null; this.pillarAt = null; this.jar(1.15, e); this.glow1 = { x: e.x, z: e.z, t: 0, dur: 1.1, r: 2.6 }; this.sun1 = { x: e.x, z: e.z, t: 0, dur: 2, r: 15, c: 0xffa53a }; for (const [r, c, d] of [[6, 0xffffff, .4], [12, 0xffd27a, .7], [18, 0xff8a3a, 1]]) this.ring(e.x, e.z, r, c, d);
     this.fx.boom(e.x, e.z, 7); this.fx.shards(e.x, 1.8, e.z, 40, [0xffd27a, 0xff8a3a, 0xf0e0c0, 0xfff4d0], 12, .26); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, v = 4 + Math.random() * 6; this.souls.push({ x: e.x, y: 2, z: e.z, vx: Math.cos(a) * v, vy: 5 + Math.random() * 5, vz: Math.sin(a) * v, t: 0, T: 1.1 + Math.random() * .8, c: i % 2 ? 0xffb43a : 0xff6a1f }); }

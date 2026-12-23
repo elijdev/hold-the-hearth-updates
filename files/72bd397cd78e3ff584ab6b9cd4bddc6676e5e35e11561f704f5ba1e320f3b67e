@@ -1,0 +1,107 @@
+// Effects: flat, cut-out shapes that grow, thin out and break up. All of them are drawn in one go, so a big fight costs one draw call.
+import { T } from './models.js';
+const MAX = 900, CELL = 96, SIDE = 4;
+// Shapes. Each gives, for a point in -1..1: [how solid, how hot (white core), how late this part breaks up].
+const hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b; };
+const grain = (x, y) => noise(x * 3 + 7, y * 3 + 7) * .65 + noise(x * 7, y * 7) * .35, edge = (d, w = .05) => Math.max(0, Math.min(1, d / w + .5)), clamp = v => Math.max(0, Math.min(1, v));
+export const S = { glow: 0, puff: 1, streak: 2, slash: 3, ring: 4, flame: 5, star: 6, shard: 7, pop: 8, scorch: 9, crack: 10, beam: 11, twirl: 12, disc: 13, moth: 14, claw: 15 };
+const SHAPES = [
+  (x, y, r) => [clamp(1 - r) ** 2, clamp(1 - r * 3), 1],
+  (x, y, r) => { let d = -1; for (const [a, b, s] of [[0, 0, .6], [.42, .1, .42], [-.4, .16, .44], [.08, .46, .4], [-.12, -.42, .42], [.34, -.36, .34]]) d = Math.max(d, s - Math.hypot(x - a, y - b)); return [edge(d), edge(.25 - Math.hypot(x + .15, y - .2), .3) * .5, .25 + .75 * grain(x, y)]; },
+  (x, y) => { const k = (x + 1) / 2, w = .34 * k ** .8 * Math.sqrt(clamp((1 - x) * 5)); return [edge(w - Math.abs(y), .08) * clamp(k * 2.2), edge(w * .45 - Math.abs(y), .1) * k, k * .8 + .2 * grain(x, y)]; },
+  (x, y, r, a) => { const k = clamp((a + 2.2) / 4.4), w = .27 * Math.sin(k * Math.PI) ** .7 * (a > -2.2 && a < 2.2 ? 1 : 0); return [edge(w - Math.abs(r - .92 + w), .05), edge(w * .35 - Math.abs(r - .9 + w * .4), .08), .15 + .6 * k + .25 * grain(x * 2, y * 2)]; },
+  (x, y, r, a) => { const w = .1 + .035 * Math.sin(a * 3 + 1); return [edge(w - Math.abs(r - .84), .05), edge(w * .3 - Math.abs(r - .9), .05), .2 + .8 * noise(Math.cos(a) * 3 + 9, Math.sin(a) * 3 + 9)]; },
+  (x, y) => { const h = (y + 1) / 2, sway = Math.sin(h * 4) * .16 * h, w = .52 * Math.sin(clamp(h * .93 + .08) ** .62 * Math.PI) ** .9 * (1 - h * .35); return [edge(w - Math.abs(x - sway), .07), edge(w * .5 - Math.abs(x - sway * .7) - h * .28, .09), 1 - h * .75 + .2 * grain(x, y)]; },
+  (x, y) => { const d = Math.sqrt(Math.abs(x)) + Math.sqrt(Math.abs(y)); return [edge(.96 - d, .08), edge(.6 - d, .1), 1 - d * .5]; },
+  (x, y) => { const d = Math.min(.62 - x * .5 - Math.abs(y) * 1.5, x + .8); return [edge(d, .08), y > 0 ? .3 : 0, .5 + .5 * grain(x, y)]; },
+  (x, y, r, a) => { const R = .5 + .42 * (Math.abs(((a / 6.283 * 9 + 9.5) % 1) - .5) * 2) ** 1.5 * (.75 + .25 * Math.sin(a * 2.3 + 1)); return [edge(R - r, .05), edge(R * .6 - r, .08), 1 - r * .7]; },
+  (x, y, r, a) => { const R = .72 + .16 * noise(Math.cos(a) * 2.5 + 5, Math.sin(a) * 2.5 + 5) + .08 * Math.sin(a * 7); return [edge(R - r, .22) * (.65 + .35 * clamp(r * 1.6)), 0, .3 + .7 * grain(x, y)]; },
+  (x, y, r, a) => { const s = 7, k = a / 6.283 * s + s, i = Math.floor(k), L = .6 + .38 * hash(i, 3), off = (k - i - .5) * 2 * Math.PI / s * r + Math.sin(r * 14 + i * 5) * .03, w = .07 * (1 - r / L); return [edge(w - Math.abs(off), .03) * edge(L - r, .05), 0, 1 - r * .8]; },
+  (x, y) => [edge(.8 - Math.abs(y), .3) * clamp(1.05 - Math.abs(y)), edge(.24 - Math.abs(y), .2), .4 + .6 * grain(x * 2, y)],
+  (x, y, r, a) => { const k = ((a / 6.283 * 2 + r * 1.3 + 4) % 1), w = Math.sin(clamp(r) * Math.PI) ** .7; return [edge(.34 * w - Math.abs(k - .5) + .12 * (1 - r), .14) * edge(.96 - r, .08), edge(.1 * w - Math.abs(k - .5), .1), .3 + .7 * grain(x, y)]; },
+  (x, y, r) => [edge(.96 - r, .04) * (.55 + .45 * clamp(r * r)), 0, .3 + .7 * grain(x, y)],
+  (x, y) => { const X = Math.abs(x), w = Math.max(.5 - Math.hypot(X - .46, (y - .22) * 1.25), .32 - Math.hypot(X - .34, (y + .42) * 1.1)), b = .1 - Math.hypot(X, Math.max(0, Math.abs(y) - .35)); return [edge(Math.max(w, b), .06), edge(.16 - Math.hypot(X - .5, y - .28), .1), .5]; },
+  (x, y) => { let d = -1; for (const o of [-.48, 0, .48]) { const k = clamp((y + .9) / 1.8), w = .14 * Math.sin(k * Math.PI); d = Math.max(d, w - Math.abs(x - o - Math.sin(k * 2.6) * .22 + .1)); } return [edge(d, .05), edge(d - .06, .05), .2 + .8 * (1 - (y + 1) / 2)]; },
+];
+function atlas() {
+  const N = CELL * SIDE, px = new Uint8Array(N * N * 4); SHAPES.forEach((f, i) => { const ox = i % SIDE * CELL, oy = Math.floor(i / SIDE) * CELL; for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) { const u = (x + .5) / CELL * 2.12 - 1.06, v = (y + .5) / CELL * 2.12 - 1.06, [a, h, k] = f(u, v, Math.hypot(u, v), Math.atan2(v, u)), o = ((oy + y) * N + ox + x) * 4, rim = Math.max(Math.abs(u), Math.abs(v)) > 1.02 && i !== S.beam ? 0 : 1; px[o] = a * 255 * rim; px[o + 1] = clamp(h) * 255; px[o + 2] = clamp(k) * 255; px[o + 3] = 255; } });
+  const t = new T.DataTexture(px, N, N); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+// Lies on the ground (flat), faces the camera (0), or is stretched along a direction in the world (along).
+const FILL = { 0: .22, 1: .6, 2: .3, 3: .25, 4: .3, 5: .4, 6: .25, 7: .3, 8: .5, 11: .7, 12: .45, 13: .8 };
+const FACE = 0, FLAT = 1, ALONG = 2, C = new T.Color(), cache = new Map(), rgb = hex => { let c = cache.get(hex); if (!c) { C.set(hex); cache.set(hex, c = [C.r, C.g, C.b]); } return c; }, R = (a = 1, b = 0) => b + Math.random() * (a - b);
+export class Fx {
+  constructor(scene) {
+    const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.d = new Float32Array(MAX * 16); const b = this.b = new T.InstancedInterleavedBuffer(this.d, 16); b.setUsage(T.DynamicDrawUsage); ['iA', 'iB', 'iC', 'iD'].forEach((n, i) => g.setAttribute(n, new T.InterleavedBufferAttribute(b, 4, i * 4)));
+    this.m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { map: { value: atlas() } },
+      vertexShader: `attribute vec4 iA, iB, iC, iD; varying vec2 vU; varying vec4 vC; varying vec2 vK;
+void main() { vec2 q = position.xy; vU = (vec2(mod(iD.x, 4.), floor(iD.x / 4.)) + (q / 1.06 * .5 + .5) * .985 + .0075) / 4.; vC = iC; vK = iD.yz; q *= iA.w; vec3 p = iA.xyz;
+ if (iB.w < 1.5) { float c = cos(iB.x), s = sin(iB.x); q.x *= iB.y; q = vec2(q.x * c - q.y * s, q.x * s + q.y * c); if (iB.w > .5) p += vec3(q.x, 0., -q.y); else p += vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * q.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * q.y; }
+ else { vec3 side = normalize(cross(iB.xyz, cameraPosition - p)); p += iB.xyz * position.x + side * q.y; }
+ gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+      fragmentShader: `uniform sampler2D map; varying vec2 vU; varying vec4 vC; varying vec2 vK;
+void main() { vec3 t = texture2D(map, vU).rgb; float a = t.r * vC.a * (vK.x > 0. ? smoothstep(vK.x - .16, vK.x + .02, t.b) : 1.); if (a < .004) discard; vec3 c = mix(vC.rgb, vec3(1., .97, .88), t.g * .85); c = linearToOutputTexel(vec4(c, 1.)).rgb; gl_FragColor = vec4(c * a, a * (1. - vK.y)); }` })); this.m.frustumCulled = false; this.m.renderOrder = 9; scene.add(this.m); this.n = 0; this.list = []; this.gentle = false;
+  }
+  // One shape, this frame only. add: 0 covers what is behind it, 1 only brightens it. worn: 0 whole, 1 broken up.
+  put(shape, x, y, z, size, col, alpha = 1, { rot = 0, wide = 1, mode = FACE, dx = 0, dy = 0, dz = 0, add = .35, worn = 0 } = {}) {
+    if (this.n >= MAX || alpha <= .01 || size <= 0) return; const d = this.d, o = this.n++ * 16, c = rgb(col); d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = size; if (mode === ALONG) { d[o + 4] = dx; d[o + 5] = dy; d[o + 6] = dz; } else { d[o + 4] = rot; d[o + 5] = wide; d[o + 6] = 0; } d[o + 7] = mode; d[o + 8] = c[0]; d[o + 9] = c[1]; d[o + 10] = c[2]; d[o + 11] = alpha; d[o + 12] = shape; d[o + 13] = worn; d[o + 14] = add; d[o + 15] = 0;
+  }
+  // A line from one point to another.
+  line(shape, ax, ay, az, bx, by, bz, w, col, alpha, o = {}) { this.put(shape, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, w, col, alpha, { ...o, mode: ALONG, dx: (bx - ax) / 2, dy: (by - ay) / 2, dz: (bz - az) / 2 }); }
+  // A shape with a life of its own. a, b: size at the start and the end. fast: how early it reaches its size.
+  add(shape, x, y, z, o) { if (this.list.length > 560 && !o.big) return; this.list.push({ shape, x, y, z, vx: 0, vy: 0, vz: 0, t: 0, T: .4, a: .5, b: 1, col: 0xffffff, alpha: 1, rot: 0, spin: 0, wide: 1, mode: FACE, glow: .35, fall: 0, drag: 0, fast: 3, wait: 0, fade: 1, ...o }); }
+  many(n) { return this.gentle ? Math.ceil(n * .5) : n; }
+  clear() { this.list.length = 0; }
+  step(dt) {
+    // In a very busy fight the bright shapes thin out, so the screen never fills with light.
+    const busy = Math.max(.4, Math.min(1, 220 / (this.list.length || 1)));
+    for (const p of this.list) {
+      if (p.wait > 0) { p.wait -= dt; continue; } p.t += dt; const k = p.t / p.T; if (k >= 1) continue; const q = Math.exp(-p.drag * dt); p.vx *= q; p.vz *= q; p.vy = p.vy * q - p.fall * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.fall && p.y < .1) { p.y = .1; p.vy *= -.35; p.vx *= .6; p.vz *= .6; } p.rot += p.spin * dt;
+      const dim = p.glow > .05 ? busy : 1, s = p.a + (p.b - p.a) * (1 - (1 - k) ** p.fast), late = Math.max(0, (k - .35) / .65), col = p.to && k > p.turn ? p.to : p.col;
+      if (p.tail) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1, l = Math.min(p.tail, v * .07) * (1 - k); this.put(p.shape, p.x, p.y, p.z, s * (1 - k * .7), col, p.alpha * dim, { mode: ALONG, dx: p.vx / v * l, dy: p.vy / v * l, dz: p.vz / v * l, add: p.glow }); }
+      else this.put(p.shape, p.x, p.y, p.z, s, col, p.alpha * dim * (1 - late ** 2 * p.fade), { rot: p.rot, wide: p.wide, mode: p.mode, add: p.glow, worn: p.wear === 0 ? 0 : late * 1.1 });
+    }
+    this.list = this.list.filter(p => p.t < p.T);
+  }
+  // The screen never lights up at once. Whatever shines in this frame is added up (its size, how solid and how pale it is), and that sum may only climb step by step and only so far;
+  // what goes beyond it is drawn fainter. Small sparks and single hits stay far below the limit and keep their full strength.
+  // Wide rings and whirls give way first, so that bolts and blows stay clear.
+  calm(dt) {
+    const d = this.d, lum = o => d[o + 8] * .3 + d[o + 9] * .59 + d[o + 10] * .11, area = o => (d[o + 7] === ALONG ? Math.hypot(d[o + 4], d[o + 5], d[o + 6]) * d[o + 3] : d[o + 3] * d[o + 3] * Math.abs(d[o + 5])) * 4 * (FILL[d[o + 12]] ?? .5); let small = 0, big = 0;
+    for (let i = 0; i < this.n; i++) { const o = i * 16, p = lum(o); if (p < .16) continue; const A = area(o), l = Math.min(A, 260) * d[o + 11] * p; if (A > 14) big += l; else small += l; }
+    const top = this.gentle ? 45 : 90, was = this.shone || 0, may = Math.min(top, Math.max(18, was + dt * (this.gentle ? 90 : 170))), ks = small > may ? may / small : 1, kb = big > may - small * ks ? Math.max(0, may - small * ks) / big : 1; this.shone = small * ks + big * kb;
+    if (ks < 1 || kb < 1) for (let i = 0; i < this.n; i++) { const o = i * 16; if (lum(o) >= .16) d[o + 11] *= area(o) > 14 ? kb : ks; }
+  }
+  end(dt = 0) { if (dt > 0) this.calm(dt); else if (this.shone) this.calm(1e-4); const g = this.m.geometry; g.instanceCount = this.n; this.m.visible = this.n > 0; this.b.clearUpdateRanges(); this.b.addUpdateRange(0, this.n * 16); this.b.needsUpdate = true; this.n = 0; }
+
+  // ---- building blocks ----
+  sparks(x, y, z, n, cols, sp = 9, size = .1, dir = null, spread = .7) { for (let i = 0; i < this.many(n); i++) { const a = dir === null ? R(6.283) : dir + (R() - .5) * 2 * spread, v = sp * R(1, .45); this.add(S.streak, x, y, z, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: R(sp * .7, .5), fall: 16, drag: 1.5, T: R(.42, .22), a: size, b: size, tail: .75, col: cols[i % cols.length], glow: .5 }); } }
+  shards(x, y, z, n, cols, sp = 5, size = .15) { for (let i = 0; i < this.many(n); i++) { const a = R(6.283), v = sp * R(1, .35); this.add(S.shard, x, y, z, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: R(sp * 1.1, 2), fall: 19, drag: .6, T: R(.75, .45), a: size * R(1.3, .7), b: size * .7, col: cols[i % cols.length], rot: R(6), spin: R(18, -18), glow: 0, fade: .8 }); } }
+  puffs(x, y, z, n, cols, r = 1, up = 1, T = .5, glow = 0, alpha = .8) { for (let i = 0; i < this.many(n); i++) { const a = R(6.283) + i, d = r * R(.7, .15); this.add(S.puff, x + Math.cos(a) * d * .5, y, z + Math.sin(a) * d * .5, { vx: Math.cos(a) * d * 2.4, vz: Math.sin(a) * d * 2.4, vy: up * R(1.3, .6), drag: 3, T: T * R(1.2, .8), a: r * .22, b: r * R(.55, .35), col: cols[i % cols.length], rot: R(6), spin: R(2, -2), glow, alpha }); } }
+  wave(x, z, r, col, T = .4, alpha = .9, o = {}) { this.add(S.ring, x, .1, z, { mode: FLAT, T, a: r * .25, b: r * 1.17, col, alpha: alpha * Math.max(.42, Math.min(1, 1.2 - r * .07)), rot: R(6), glow: .4, big: 1, ...o }); }
+  mark(x, z, r, col, T = 1.6, shape = S.scorch, alpha = .5) { this.add(shape, x, .045, z, { mode: FLAT, T, a: r * .85, b: r, fast: 9, col, alpha, rot: R(6), glow: 0 }); }
+  flash(x, y, z, r, col, T = .14) { if (!this.gentle) this.add(S.pop, x, y, z, { T, a: r * .5, b: r, col, alpha: .95, rot: R(6), glow: .3, wear: 0 }); }
+
+  // ---- what happens in a fight ----
+  boom(x, z, r, cols = [0xffb02e, 0xff6a1f, 0xd9401c]) {
+    this.flash(x, .8, z, r * .62, 0xffe2a0); this.wave(x, z, r, cols[0], .34, .7); this.mark(x, z, r * .72, 0x1a1410, 3.2);
+    this.puffs(x, .5, z, 3 + r * 1.3, cols, r * .72, 2.2, .4, .1, .88); this.puffs(x, .8, z, 1 + r, [0x4a4340, 0x635a52], r * .7, 3, .75, 0, .42); this.sparks(x, .5, z, 4 + r * 2, [0xffe08a, 0xff8a2a], 6 + r * 2.4, .1);
+  }
+  // Clods and stones thrown out of the ground, then smoke that hangs over the spot.
+  rubble(x, z, r) {
+    for (let i = 0; i < this.many(6 + r * 1.6); i++) { const a = R(6.283), v = r * R(2.1, .8); this.add(S.shard, x + Math.cos(a) * r * .2, .2, z + Math.sin(a) * r * .2, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: R(11, 5), fall: 21, drag: .5, T: R(1.15, .7), a: R(.3, .13), b: .1, col: [0x5c4a38, 0x7a6550, 0x40362c][i % 3], rot: R(6), spin: R(16, -16), glow: 0, fade: .8 }); }
+    for (let i = 0; i < this.many(4 + r * .5); i++) { const a = R(6.283), d = r * R(.6, .1); this.add(S.puff, x + Math.cos(a) * d, .5, z + Math.sin(a) * d, { wait: .1 + R(.12), vx: Math.cos(a) * .8, vz: Math.sin(a) * .8, vy: R(1.6, .8), drag: 1, T: R(1.2, .8), a: r * .12, b: r * R(.3, .2), col: i % 2 ? 0x6d655c : 0x857b70, alpha: .28, rot: R(6), spin: R(1, -1), glow: 0 }); }
+  }
+  slam(x, z, r, col = 0xd8b27a) { this.wave(x, z, r, 0xfff0d0, .38); this.wave(x, z, r * .7, col, .5); this.mark(x, z, r * .85, 0x1c1712, 2, S.crack, .7); for (let i = 0; i < this.many(10); i++) { const a = i / 10 * 6.283 + R(.3); this.add(S.puff, x + Math.cos(a) * r * .5, .25, z + Math.sin(a) * r * .5, { vx: Math.cos(a) * r * 1.7, vz: Math.sin(a) * r * 1.7, vy: 1.2, drag: 3, T: R(.6, .4), a: r * .1, b: r * .24, col: LOOKS.dust[i % 2], rot: R(6), glow: 0, alpha: .75 }); } this.shards(x, .2, z, 7 + r, [0x8d7a5c, 0x6d5c46], 7, .2); }
+  // The bones or shell of a fallen monster, and the light that leaves it.
+  death(e) { const c = LOOKS.foe[e.type] || LOOKS.foe.imp, a = Math.atan2(e.kz || 0, e.kx || 0); this.shards(e.x, .6 * e.r + .3, e.z, e.r > 1 ? 16 : e.r > .65 ? 9 : 4, c, 4 + e.r * 2 + Math.min(4, Math.hypot(e.kx || 0, e.kz || 0) * .5), .12 + e.r * .07); this.add(S.puff, e.x, .5, e.z, { vy: 1.6, T: .42, a: e.r * .35, b: e.r * 1.1, col: c[2], rot: R(6), glow: .1, alpha: .6 }); if (e.r > .7) { this.wave(e.x, e.z, 2.2 + e.r, 0xfff0d0, .34); this.flash(e.x, 1, e.z, e.r * 1.6, 0xfff0c8); } }
+  spark(e) { this.sparks(e.x, .8 + e.r * .5, e.z, e.crit ? 6 : 2, e.crit ? [0xffe27a, 0xffffff] : [0xfff0cc], e.crit ? 11 : 7, e.crit ? .12 : .08, e.kx || e.kz ? Math.atan2(e.kz, e.kx) : null, .8); if (e.crit) this.add(S.star, e.x, 1.2 + e.r, e.z, { T: .22, a: .3, b: 1 + e.r * .6, col: 0xffe27a, rot: R(.6, -.6), glow: .5, wear: 0 }); }
+  // Lightning keeps its shape while it fades. A new shape every frame would flicker.
+  jolt(pts, col = 0x8ff0ff, w = .15, T = .24) { const path = []; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.max(2, Math.round(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 1.3)); if (i === 1) path.push([a.x, a.y, a.z]); for (let k = 1; k <= n; k++) { const q = k / n, j = k < n ? .42 : 0; path.push([a.x + (b.x - a.x) * q + R(j, -j), a.y + (b.y - a.y) * q + R(j, -j) * .6, a.z + (b.z - a.z) * q + R(j, -j)]); } } (this.bolts ||= []).push({ path, col, w, T, t: 0 }); }
+  drawJolts(dt) { if (!this.bolts) return; for (const b of this.bolts) { b.t += dt; const k = 1 - b.t / b.T; if (k <= 0) continue; for (let i = 1; i < b.path.length; i++) { const p = b.path[i - 1], q = b.path[i]; this.line(S.beam, ...p, ...q, b.w * 2.6 * k, b.col, .4 * k, { add: .7 }); this.line(S.beam, ...p, ...q, b.w * (.35 + .65 * k), 0xe8fdff, .95 * k ** .5, { add: .4 }); } } this.bolts = this.bolts.filter(b => b.t < b.T); }
+  strike(x, z, col = 0x8ff0ff) { this.jolt([{ x: x + 1, y: 8.5, z: z - .8 }, { x, y: .2, z }], col, .17, .26); this.flash(x, .5, z, 1.1, 0xd8fbff, .12); this.wave(x, z, 1.5, col, .3); this.mark(x, z, .8, 0x14242a, 1, S.crack, .6); this.sparks(x, .4, z, 4, [col, 0xffffff], 7, .09); }
+}
+export const LOOKS = { dust: [0xcdbb86, 0xa89468], foe: { imp: [0xf0e4c8, 0xcbb68e, 0xe8dcc0], husk: [0xe07a2a, 0xb8501c, 0xf0b070], wisp: [0xc8f4ff, 0x7fc8e8, 0xa8e8ff], spitter: [0xa8284a, 0x6d1c34, 0xe06a86], snuffer: [0x3f8fa8, 0x25566a, 0x9ad8e8], sapper: [0xe8dcc0, 0x7a5a3c, 0xd8c8a0], brute: [0xb0b6b4, 0x5c6470, 0xe0d8c0], warden: [0x6fa85c, 0x4a5a48, 0xb8e8a0], totem: [0x8a6a4a, 0x9dff8a, 0xb8f0a0], thief: [0xffd23f, 0xe0a21c, 0xffe89a], bonebag: [0xf0e4c8, 0xcbb68e, 0xb09a72], drummer: [0xffb03a, 0x9a5c38, 0xe8dcc0], powder: [0xb8432a, 0x5c3a26, 0xffb02e], poacher: [0x7a8a4a, 0x5a4632, 0xd8c8a0], lurker: [0x4f8a78, 0x2f5750, 0x9ad8c0], slinger: [0x86603c, 0x6a4a2e, 0xa8845a], ram: [0x9a7450, 0x5c4632, 0xd8c8a0], rockback: [0x9aa0a0, 0x5c6164, 0xd0d4d0], shade: [0x2f5750, 0x5fae9c, 0x9dffe0], digger: [0x8a7a62, 0x5c5044, 0xc8b894] } };
+export { R };

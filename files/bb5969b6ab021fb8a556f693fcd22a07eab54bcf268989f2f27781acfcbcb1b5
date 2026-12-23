@@ -1,5 +1,6 @@
 import { Sim } from './sim.js';
 import { View, TINTS } from './view.js';
+import { SPOOKS, spookStill } from './spook.js';
 import { T, enemyGeo, folkGeo } from './models.js';
 import { heroPicture } from './hero.js';
 import { still, posed } from './kit.js';
@@ -93,16 +94,16 @@ function dailyInfo(d) {
 // Every rewarded ad outside a fight goes through here. fn runs only if the ad was watched.
 const watch = async fn => { if (adBusy) return; adBusy = true; const ok = await ads.rewarded(); adBusy = false; if (ok) { audio.play('chest'); fn(); } return ok; };
 function sheet(name, body, chip = emberChip()) { state = 'sheet'; screen(`<div class="in"><div class="hd"><h2>${name}</h2><div style="display:flex;gap:10px">${chip}<button class="btn" id="back">Back</button></div></div>${body}</div>`, 'sheet'); on('#back', title); }
-let port; const POSE = { twin: ['idle', .3], grudge: ['idle', .3], queen: ['raise', .5], brute: ['idle', .3], matron: ['raise', .5] };
+let port; const POSE = { twin: ['idle', .3], grudge: ['idle', .3], queen: ['idle', .3], brute: ['idle', .3], matron: ['raise', .5] };
 function portrait(id, cv) { // one small renderer draws each hero and monster picture once
   if (!port) { const r = new T.WebGLRenderer({ alpha: true, antialias: true, canvas: document.createElement('canvas') }); r.setSize(320, 280, false); const s = new T.Scene(); s.add(new T.HemisphereLight(0xffffff, 0x95b9bb, 2.2)); const l = new T.DirectionalLight(0xffe0b0, 2.4); l.position.set(3, 5, 5); s.add(l); port = { r, s, m: still(), c: new T.PerspectiveCamera(30, 320 / 280, .1, 80), cache: {} }; }
   if (id === 'otter' && !port.cache.otter) {
     const s = port.s, o = new Otter(s); o.step(.5, 'up', 0); o.g.rotation.y = .45; o.g.updateMatrixWorld(true); const b = new T.Box3(); o.bones.forEach(q => b.expandByPoint(q.getWorldPosition(new T.Vector3()))); const y = (b.min.y + b.max.y) / 2 + .1, d = (b.max.y - b.min.y + .75) * 1.95; port.c.position.set(0, y + d * .14, d); port.c.lookAt(0, y, 0); port.r.render(s, port.c); const k = document.createElement('canvas'); k.width = 320; k.height = 280; k.getContext('2d').drawImage(port.r.domElement, 0, 0); port.cache.otter = k; s.remove(o.g);
   }
   if (!port.cache[id]) {
-    const o = new T.Mesh(FOLK[id] || GUESTS[id] ? posed(folkGeo(id), 'idle', .4) : HEROES[id] ? heroPicture(id) : posed(enemyGeo(id), ...(POSE[id] || ['idle', .4])), port.m);
-    o.rotation.y = .45; port.s.add(o); const b = new T.Box3().setFromObject(o), q = b.getCenter(new T.Vector3()), z = b.getSize(new T.Vector3()), d = Math.max(z.y, z.x * .86) * 1.72 + z.z * .5; port.c.position.set(q.x, q.y + d * .16, q.z + d); port.c.lookAt(q);
-    port.m.color.setRGB(...(id === 'brood' ? [1.3, .72, .38] : TINTS[id] || [1, 1, 1])); port.r.render(port.s, port.c); const k = document.createElement('canvas'); k.width = 320; k.height = 280; k.getContext('2d').drawImage(port.r.domElement, 0, 0); port.cache[id] = k; port.s.remove(o); o.geometry.dispose();
+    const o = new T.Mesh(FOLK[id] || GUESTS[id] ? posed(folkGeo(id), 'idle', .4) : HEROES[id] ? heroPicture(id) : SPOOKS.includes(id) ? spookStill(id) : posed(enemyGeo(id), ...(POSE[id] || ['idle', .4])), port.m);
+    o.rotation.y = .45; port.s.add(o); const b = new T.Box3().setFromObject(o); if (id === 'queen' || id === 'matron') { if (id === 'queen') { const I = [...o.geometry.index.array], J = o.geometry.attributes.aJo; o.geometry.setIndex(I.filter((_, i) => J.getX(I[i - i % 3]) !== 13)); } o.updateMatrixWorld(true); b.makeEmpty(); const P = o.geometry.attributes.position, J = o.geometry.attributes.aJo, v = new T.Vector3(); for (let i = 0; i < P.count; i++) if (J.getX(i) !== 13 && o.geometry.attributes.aWe.getX(i)) b.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)); } /* the picture is of the face, not of the staff */ const q = b.getCenter(new T.Vector3()), z = b.getSize(new T.Vector3()), d = Math.max(z.y, z.x * .86) * 1.72 + z.z * .5; port.c.position.set(q.x, q.y + d * .16, q.z + d); port.c.lookAt(q);
+    port.m.color.setRGB(...(TINTS[id] || [1, 1, 1])); port.r.render(port.s, port.c); const k = document.createElement('canvas'); k.width = 320; k.height = 280; k.getContext('2d').drawImage(port.r.domElement, 0, 0); port.cache[id] = k; port.s.remove(o); o.geometry.dispose();
   }
   cv.width = 320; cv.height = 280; cv.getContext('2d').drawImage(port.cache[id], 0, 0);
 }
@@ -267,7 +268,7 @@ let tale = { look: null, mid: false, skip() {}, hush: 0 };
 function act3(m, lines, set, start, then) { if (!lines?.length) return then(); view.unstage(); view.stage = new Stage(view, sim, set, start, (k, v) => audio.hit(k, v)); curtain(() => {}); tell3(lines, then); }
 function tell3(lines, then, mid = false) {
   if (!lines?.length) return then(); state = 'scene'; drop(); if (mid) ads.play(false); let i = -1, t0 = 0, last = '', side = 1; const end = () => { audio.quiet(); tale.look = null; tale.hush = 0; ui.innerHTML = ''; then(); };
-  const step = () => { if (++i >= lines.length) return end(); const L = lines[i], id = L.who === 'twin2' ? 'twin' : L.who, name = id === 'otter' ? OTTER_NAME : id === 'twin' ? 'Shield Sister' : HEROES[id]?.name || (FOLK[id] || GUESTS[id])?.name || ENEMIES[id]?.name || ''; if (L.who && L.who !== last) { side = 1 - side; last = L.who; } t0 = performance.now(); const spoken = id && id !== 'otter' && L.say ? audio.speak(L.who, L.say) : (audio.quiet(), 0); if (L.say && !spoken) audio.play(id === 'otter' ? 'pet' : 'card', { i });
+  const step = () => { if (++i >= lines.length) return end(); const L = lines[i]; let name; const id = L.who === 'twin2' ? 'twin' : L.who; name = id === 'otter' ? OTTER_NAME : id === 'twin' ? 'Shield Sister' : HEROES[id]?.name || (FOLK[id] || GUESTS[id])?.name || ENEMIES[id]?.name || ''; if (L.as) name = L.as; if (L.who && L.who !== last) { side = 1 - side; last = L.who; } t0 = performance.now(); const spoken = id && id !== 'otter' && L.say ? audio.speak(L.who, L.say) : (audio.quiet(), 0); if (L.say && !spoken) audio.play(id === 'otter' ? 'pet' : 'card', { i });
     tale.look = mid && L.look ? { x: L.look[0], z: L.look[1] } : null; tale.hush = L.say ? 0 : 1;
     screen(`<button class="btn skip" id="skip">Skip</button><button class="say ${L.who === 'twin2' ? 'flip' : ''} ${L.say ? '' : 'hush'} ${id ? side ? 'right' : '' : 'told'}">${id ? '<canvas></canvas>' : ''}<span>${name ? `<strong>${name}</strong>` : ''}<p>${L.say}</p></span><em>${i + 1 < lines.length ? 'Tap to go on' : mid ? 'Tap to fight on' : 'Tap to finish'}</em></button>`, i ? 'low scene still' : 'low scene'); if (id) portrait(id, ui.querySelector('canvas'));
     const r = ui.querySelector('.say').getBoundingClientRect(), k = ui.querySelector('.skip').getBoundingClientRect(); tale.safe = () => { const wide = innerWidth > innerHeight; return { l: wide ? 24 : 10, r: innerWidth - (wide ? 24 : 10), t: wide ? 16 : k.bottom + 4, b: Math.min(r.top, innerHeight - 104) - 10 }; };
