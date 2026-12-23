@@ -1,9 +1,11 @@
 // Every scene of the story: what is said and what is seen while it is said. story.js joins it to the maps.
 //
-// set: who and what is there when the scene opens: name: [kind, x, z, state], or name: [kind, 'sit', seat]. states: hidden, held (by whoever stands there), fallen, still, water, open, closed, worn, bare (without weapons), or a number: which way they look, in degrees.
-// start: how high the fire burns at first. afterSet and afterStart: the same for the scene after the map. Whoever speaks and is missing from a set stands by the fire.
+// set: who and what is there when the scene opens: name: [kind, x, z, state], or name: [kind, 'sit', seat]. states: hidden, held (by whoever stands there), broken (a chair without one leg), unlit (Odile without her light), fallen, still, water, open, closed, worn, bare (without weapons), or a number: which way they look, in degrees.
+// start: how high the fire burns at first, and lamps: 1 if the lamps on the road are lit. afterSet and afterStart: the same for the scene after the map. Whoever speaks and is missing from a set stands by the fire.
 // do: [who, action, ...]. Different actors start together, and one actor does their actions in order. ['wait', s] holds back what comes after it.
 // cam: every line says where the camera looks and how close, so what the line talks about is on screen. A name follows that figure. An empty say is a moment without words, and it goes on by itself.
+// Fifteen chairs behind the fire: with the one that is always there and the three in front, that makes nineteen.
+const MANY = Object.fromEntries(Array.from({ length: 15 }, (_, i) => { const back = i > 7, a = (back ? 207 + (i - 8) * 21 : 200 + i * 20) * Math.PI / 180, r = back ? 7 : 5.2; return ['m' + i, ['chair', Math.cos(a) * r, Math.sin(a) * r]]; }));
 export const SCENES = {
   // First Night
   c1m1: {
@@ -62,7 +64,7 @@ export const SCENES = {
       { who: 'bo', say: 'I know. She must be so worried about me.', do: [['cam', 'to', [0.9, 3.5], 0.5], ['bo', 'sit', 'chair']] },
       { who: 'ash', say: "You're safe here. Kit, please bring one more chair.", do: [['cam', 'to', 'ash']] },
       { who: 'kit', say: "I'll get one! Then there's always a free chair for the next person.", do: [['cam', 'to', [-6.2, 4.2], 0.2], ['kit', 'run', [-9.5, 5]], ['kit', 'carry', 'chair2', [-3, 3.4]]] },
-      { who: 'bo', say: "Thank you! But be careful. A monster threw water on my fire, and now he's coming here!", do: [['bo', 'point', [6, -13]], ['cam', 'to', 'bo'], ['wait', 1.4], ['cam', 'to', [5, -11]], ['b1', 'show']] },
+      { who: 'bo', say: "Thank you! But be careful. A monster threw water on my fire, and now he's coming here!", do: [['bo', 'stand'], ['bo', 'point', [6, -13]], ['cam', 'to', 'bo'], ['wait', 2.4], ['cam', 'to', [5, -11]], ['b1', 'show']] },
     ],
     during: { snuffer: [{ who: 'bo', say: "That's him! He stands far away and throws water at fires!" }] },
     afterSet: { b1: ['snuffer', 4, -4], bucket: ['bucket', 2, -1.5], bo: ['bo', 'sit', 'chair'], kit: ['kit', -2.5, 3], ash: ['ash', -1, 4.5] },
@@ -89,29 +91,29 @@ export const SCENES = {
     ],
     during: { powder: [{ who: 'bo', say: "Hey, that monster is wearing one of my barrels! Don't let him get close!" }],
       brute: [{ who: 'ash', say: "That one is very big. He can take a lot of hits, so let's start early." }] },
-    afterSet: { b1: ['brute', 0, -9], bo: ['bo', 3, 5], barrel: ['barrel', 3, 4.2], ash: ['ash', -1.5, 4.5], kit: ['kit', -2.6, 2.8] },
+    afterSet: { b1: ['brute', 0, -9], bo: ['bo', 3, 5], barrel: ['barrel', 3, 4.2], ash: ['ash', -0.2, 4.8], kit: ['kit', -1.8, 4.2] },
     after: [
-      { who: 'bo', say: 'The big one is coming back! Is he going to eat us?', do: [['cam', 'to', [1.8, 1.4], 0.2], ['b1', 'walk', [0, -2.8]], ['bo', 'walk', [3.6, 5.6]], ['bo', 'shiver']] },
-      { who: 'kit', say: 'No, look! He only wants to warm his hands.', do: [['cam', 'to', [-1.3, 0], 0.2], ['b1', 'sit'], ['b1', 'warm']] },
+      { who: 'bo', say: 'The big one is coming back! Is he going to eat us?', do: [['cam', 'to', [1.8, 1.4], 0.2], ['b1', 'walk', [-3, -1.6]], ['bo', 'walk', [3.6, 5.6]], ['bo', 'shiver']] },
+      { who: 'kit', say: 'No, look! He only wants to warm his hands.', do: [['cam', 'to', 'b1', 0.8], ['b1', 'sit', 'ground', 'fire'], ['b1', 'warm']] },
       { who: 'ash', say: "But look at our fire, Kit. It's getting smaller.", do: [['cam', 'to', [0, 1]], ['fire', 'to', 0.35]] },
-      { who: 'kit', say: "He's so cold that the fire goes out when he's near it. Poor thing!", do: [['cam', 'to', [-1.3, 0], 0.2], ['b1', 'shiver']] },
-      { who: '', say: '', do: [['cam', 'to', [0, -1.4], 0.5], ['b1', 'face', 'fire'], ['b1', 'stand'], ['wait', 0.6], ['b1', 'leave'], ['fire', 'to', 1]] },
+      { who: 'kit', say: "He's so cold that the fire goes out when he's near it. Poor thing!", do: [['cam', 'to', 'b1', 0.8], ['b1', 'shiver']] },
+      { who: '', say: '', do: [['cam', 'to', 'b1', 0.4], ['b1', 'stand'], ['b1', 'takeup'], ['b1', 'leave', [-5, -9]], ['wait', 4.6], ['cam', 'to', [-1.2, 0]], ['fire', 'to', 1]] },
       { who: 'kit', say: "He left so that our fire could grow again. He didn't want to hurt it.", do: [['cam', 'to', [-1.3, 0], 0.2], ['kit', 'wave', 'b1']] },
       { who: 'ash', say: "You're right, Kit. I don't think the monsters are bad. I think they're just very cold.", do: [['cam', 'to', [-1.5, 4.5], 0.8], ['ash', 'face', [0, -12]]] },
     ],
   },
   // Old Antler
   c1m5: {
-    set: { antler: ['antler', 0, -24], bo: ['bo', 2.4, 4], kit: ['kit', -2.6, 2.8], ash: ['ash', -1, 4.5] },
+    set: { antler: ['antler', 1, -38, 'hidden'], bo: ['bo', 2.4, 4], kit: ['kit', -2.6, 2.8], ash: ['ash', -1, 4.5] },
     before: [
-      { who: 'bo', say: 'Listen! Can you hear that? It sounds like hooves.', do: [['cam', 'to', [2.4, 4], 0.8], ['bo', 'face', [0, -17]]] },
-      { who: 'kit', say: 'There he is! He stops at every lamp and looks at it.', do: [['cam', 'to', [0, -13]], ['antler', 'walk', [2, -20]], ['wait', 1], ['antler', 'walk', [-2, -16]]] },
-      { who: 'bo', say: 'Why would he do that? Is he looking for something?', do: [['cam', 'to', [2.4, 4], 0.8]] },
-      { who: 'kit', say: 'All the lamps are dark. I think that makes him sad.', do: [['cam', 'to', [-2, -16], 0.8], ['antler', 'shake']] },
-      { who: 'ash', say: "He's sad, but he's also very big. Stay by the fire, both of you. I'll go and meet him.", do: [['cam', 'to', [0, 1]], ['ash', 'walk', [0, -3]]] },
+      { who: 'bo', say: 'Listen! Can you hear that? It sounds like hooves.', do: [['cam', 'to', [2.4, 4], 0.8], ['bo', 'face', [0, -17]], ['bo', 'point', [0, -17]], ['wait', 0.5], ['kit', 'face', [0, -17]], ['ash', 'face', [0, -17]]] },
+      { who: 'kit', say: 'There he is! He stops at every lamp and looks at it.', do: [['cam', 'to', 'antler', 0.35], ['antler', 'come', 'post3', 2.6], ['antler', 'reach', 'post3', 3]] },
+      { who: 'bo', say: 'Why would he do that? Is he looking for something?', do: [['cam', 'to', 'antler', 0.6], ['antler', 'shake'], ['antler', 'face', -70], ['antler', 'face', 40], ['antler', 'face', 'post3']] },
+      { who: 'kit', say: 'All the lamps are dark. I think that makes him sad.', do: [['cam', 'to', 'antler', 0.4], ['antler', 'run', 'post1'], ['antler', 'reach', 'post1', 1.8], ['antler', 'face', 10], ['antler', 'slump']] },
+      { who: 'ash', say: "He's sad, but he's also very big. Stay by the fire, both of you. I'll go and meet him.", do: [['cam', 'to', [0, 1]], ['ash', 'walk', [-3, -1.6]], ['kit', 'shiver'], ['bo', 'nod']] },
     ],
     during: { antler: [{ who: 'antler', say: "Where is she? It's so dark! I can't find her!" }] },
-    afterSet: { antler: ['antler', -3.1, 3.7, 14], forester: ['forester', -3.1, 3.7, 'hidden'], lamp: ['lamp', -2.3, 4.1, 'hidden'], king: ['king', 0, -26, 'hidden'], bo: ['bo', 4.8, 3.8], kit: ['kit', 5.9, 4.9], ash: ['ash', 1.7, 4.7], otter: ['otter', 4.4, 0.6] },
+    afterSet: { antler: ['antler', -3.1, 3.7, 14], forester: ['forester', -3.1, 3.7, 'hidden'], lamp: ['lamp', -2.3, 4.1, 'hidden'], king: ['king', 1, -37, 'hidden'], bo: ['bo', 4.8, 3.8], kit: ['kit', 5.9, 4.9], ash: ['ash', 1.7, 4.7], otter: ['otter', 4.4, 0.6], stick: ['taper', 0.9, 2.95, 'lying'] },
     after: [
       { who: '', say: '', do: [['cam', 'to', [-3, 4.7], 0.6], ['antler', 'kneel'], ['antler', 'thaw', 'forester'], ['wait', 4.6], ['lamp', 'show']] },
       { who: 'forester', say: 'Where am I? I was looking for a little girl. Is she safe?', do: [['cam', 'to', [-2.9, 4.1], 0.6], ['forester', 'stand'], ['forester', 'hold', 'lamp']] },
@@ -119,10 +121,13 @@ export const SCENES = {
       { who: 'forester', say: "She was safe all this time? Oh, I'm so glad!", do: [['cam', 'to', [-1.4, 4.1], 0.4]] },
       { who: 'kit', say: 'Did you look for her all those years? You must be so tired!', do: [['cam', 'to', [-2.4, 4.4], 0.7], ['kit', 'walk', [-1.7, 5]]] },
       { who: 'forester', say: "I couldn't stop looking. But it was so dark, and then I got lost myself.", do: [['cam', 'to', [-2.6, 4.2], 0.8]] },
-      { who: 'ash', say: "You're late, but you found us. Come and sit down. We kept a chair for you.", do: [['cam', 'to', [1.9, 2.2], 0.8], ['forester', 'walk', 'chair'], ['forester', 'sit', 'chair']] },
-      { who: '', say: '', do: [['forester', 'stand'], ['forester', 'walk', [1, -4]], ['cam', 'to', [1, -2]]] },
-      { who: '', say: '', do: [['lamps', 'on', 0], ['cam', 'to', [0, -9]], ['wait', 1], ['cam', 'to', [0, -21]], ['king', 'show']] },
-      { who: 'kit', say: 'He lit all the lamps again! But who is that at the end of the road?', do: [['cam', 'to', [0, -26], 0.8], ['king', 'face', 'fire'], ['wait', 1.4], ['king', 'leave'], ['lamps', 'off', 0, 'last']] },
+      { who: 'ash', say: "You're late, but you found us. Come and sit down. We kept a chair for you.", do: [['cam', 'to', [1.9, 2.2], 0.8], ['forester', 'drop', 'lamp', [1.7, 4]], ['forester', 'sit', 'chair'], ['ash', 'walk', [-0.9, 4.2]]] },
+      { who: '', say: '', do: [['cam', 'to', 'forester', 0.7], ['forester', 'nod'], ['forester', 'stand'], ['forester', 'take', 'stick'], ['wait', 1.5], ['kit', 'face', 'forester']] },
+      { who: '', say: '', do: [['cam', 'to', 'forester', 0.4], ['forester', 'light', 'post0']] },
+      { who: '', say: '', do: [['cam', 'to', 'forester', 0.4], ['forester', 'light', 'post1']] },
+      { who: '', say: '', do: [['cam', 'to', [-1, 3.6], 0.6], ['kit', 'run', [-2.6, 2.2]], ['kit', 'jump'], ['kit', 'cheer'], ['ash', 'face', [0, -17]], ['forester', 'light', 'post2'], ['wait', 2.6], ['cam', 'to', 'forester', 0.4]] },
+      { who: '', say: '', do: [['cam', 'to', 'forester', 0.4], ['forester', 'light', 'post3'], ['forester', 'face', 0], ['forester', 'nod']] },
+      { who: 'kit', say: 'He lit all the lamps again! But who is that at the end of the road?', do: [['forester', 'walk', [0, -14]], ['cam', 'to', 'king', 0.5], ['king', 'come', [0, -31]], ['king', 'lookup'], ['king', 'shake'], ['king', 'leave'], ['wait', 4.4], ['lamps', 'off', 0, 'last']] },
     ],
   },
   // Stepping Stones
@@ -175,7 +180,7 @@ export const SCENES = {
   c2m3: {
     set: { odile: ['odile', 0.6, 4], kit: ['kit', -2.4, 3.4], wil: ['wil', -3.6, 1.4] },
     before: [
-      { who: '', say: '', do: [['sparks', 'leave', 'odile', [-13, -9]], ['fire', 'to', 0.4], ['cam', 'to', [-4, -2]]] },
+      { who: '', say: '', do: [['sparks', 'leave', 'odile', [-13, -9]], ['fire', 'to', 0.4], ['cam', 'to', [-4, -2]], ['wait', 0.5], ['odile', 'dim']] },
       { who: 'kit', say: 'Odile, your light just flew away!', do: [['cam', 'to', [0, 3]], ['kit', 'point', [-13, -9]]] },
       { who: 'odile', say: 'Yes, Kit. I saw it.', do: [['cam', 'to', [-0.9, 3.7], 0.5]] },
       { who: 'kit', say: "Now it's really dark. Are you all right?", do: [['cam', 'to', [-0.9, 3.7], 0.5]] },
@@ -184,7 +189,7 @@ export const SCENES = {
       { who: 'odile', say: 'Thank you, Kit. That helps. Now I feel a little braver.', do: [['cam', 'to', [0.6, 4], 0.8], ['odile', 'nod'], ['fire', 'to', 1]] },
     ],
     during: { slinger: [{ who: 'kit', say: "He's throwing mud at us! Watch out!" }] },
-    afterSet: { odile: ['odile', 0.6, 4], kit: ['kit', -0.4, 4.4], wil: ['wil', -3.6, 1.4] },
+    afterSet: { odile: ['odile', 0.6, 4, 'unlit'], kit: ['kit', -0.4, 4.4], wil: ['wil', -3.6, 1.4] },
     after: [
       { who: 'odile', say: 'When I was six, our lamp went out. I sat alone in the dark until morning.', do: [['cam', 'to', [0.6, 4], 0.8], ['odile', 'sit']] },
       { who: 'kit', say: 'That sounds so scary. Is that why you have such a big lantern?', do: [['cam', 'to', [-0.4, 4.4], 0.8], ['kit', 'sit']] },
@@ -196,29 +201,29 @@ export const SCENES = {
   },
   // Fernwick
   c2m4: {
-    set: { odile: ['odile', 0.6, 4], kit: ['kit', -2.4, 3.4], wil: ['wil', -3.6, 1.4], bucket: ['bucket', -2.4, 3.4, 'held'], sapper: ['sapper', 14, -2] }, start: { fire: 0 },
+    set: { odile: ['odile', 0.6, 4, 'unlit'], kit: ['kit', -2.4, 3.4], wil: ['wil', -3.6, 1.4], bucket: ['bucket', -2.4, 3.4, 'held'], sapper: ['sapper', 14, -2] }, start: { fire: 0 },
     before: [
       { who: 'wil', say: 'This is Fernwick! I found it! My map was right!', do: [['cam', 'to', [-3.6, 1.4], 0.8], ['wil', 'cheer']] },
       { who: 'kit', say: "The fire is out. But look, there's an empty chair next to it!", do: [['cam', 'to', [2.3, 3.1], 0.8], ['kit', 'walk', [1.8, 3.6]], ['kit', 'face', 'chair']] },
       { who: 'odile', say: 'They kept a chair, just like you do. Let us light their fire again.', do: [['cam', 'to', [0.6, 4], 0.8], ['fire', 'to', 1]] },
       { who: 'kit', say: 'Here is your bucket, Fernwick. I kept it safe for you.', do: [['cam', 'to', [2.8, 3.8], 0.8], ['kit', 'drop', 'bucket', [3.8, 3.4]]] },
       { who: 'wil', say: 'Look, a man with a hammer is coming! Maybe he wants to help us build!', do: [['cam', 'to', 'wil'], ['wil', 'wave', 'sapper'], ['wait', 0.8], ['cam', 'to', [8, -1]], ['sapper', 'walk', [9, -1]]] },
-      { who: 'wil', say: "Oh no. I don't think he wants to help us. He looks very angry!", do: [['cam', 'to', [9, -1], 0.8], ['sapper', 'work']] },
+      { who: 'wil', say: "Oh no. I don't think he wants to help us. He looks very angry!", do: [['cam', 'to', [9, -1], 0.8], ['sapper', 'raise'], ['sapper', 'shake']] },
     ],
     during: { sapper: [{ who: 'wil', say: "He's breaking our towers! Please stop him!" }] },
-    afterSet: { b1: ['sapper', 4, 1.6], kit: ['kit', -2.6, 3], odile: ['odile', -1.3, 4.6], wil: ['wil', -3.6, 1.4] },
+    afterSet: { chair: ['chair', 2.75, 2.55, 'broken'], b1: ['sapper', 6, 5.4], kit: ['kit', -2.8, 3], odile: ['odile', -4, 3.6, 'unlit'], wil: ['wil', -3.6, 1.2] },
     after: [
-      { who: 'wil', say: "Be careful! He's taking out his hammer again!", do: [['cam', 'to', [0, 2], 0.2], ['b1', 'walk', [1.7, 3.7]], ['b1', 'face', 'chair']] },
-      { who: 'kit', say: "Wait, he isn't breaking the chair. He's fixing it!", do: [['cam', 'to', [2, 3], 0.8], ['b1', 'work'], ['wait', 1.2]] },
+      { who: 'wil', say: "Be careful! He's taking out his hammer again!", do: [['cam', 'to', [2.6, 3.2], 0.5], ['b1', 'walk', [1.3, 4]], ['b1', 'face', 'chair']] },
+      { who: 'kit', say: "Wait, he isn't breaking the chair. He's fixing it!", do: [['cam', 'to', 'b1', 0.8], ['b1', 'repair', 'chair']] },
       { who: '', say: '', do: [['cam', 'to', [0, 3.2], 0.8], ['b1', 'face', 'kit'], ['b1', 'nod'], ['kit', 'nod'], ['wait', 0.6], ['b1', 'leave']] },
-      { who: 'kit', say: 'He must have been a carpenter. He still remembers how to fix things!', do: [['cam', 'to', [1.8, 3.6], 0.8], ['kit', 'walk', [1.5, 3.8]]] },
+      { who: 'kit', say: 'He must have been a carpenter. He still remembers how to fix things!', do: [['cam', 'to', [2, 3.4], 0.8], ['kit', 'sit', 'chair']] },
       { who: 'odile', say: 'Everyone, look over there! So many little lights!', do: [['odile', 'point', [0, -16]], ['cam', 'to', 'odile'], ['wait', 1], ['cam', 'to', [0, -12]], ['sparks', 'rise', [0, -16]]] },
       { who: 'wil', say: "I drew a big town there. But those lights aren't houses. They're the lost lights!", do: [['wil', 'walk', [-1, -4]], ['cam', 'to', [0, -9]], ['sparks', 'rise', [0, -15]]] },
     ],
   },
   // Mother of Wisps
   c2m5: {
-    set: { brood: ['brood', 0, -15], odile: ['odile', 3.2, -0.6], kit: ['kit', -2, 3.4] },
+    set: { brood: ['brood', 0, -15], odile: ['odile', 3.2, -0.6, 'unlit'], kit: ['kit', -2, 3.4] },
     before: [
       { who: 'kit', say: 'There are hundreds of lights! And look, somebody is taking care of them.', do: [['sparks', 'rise', [0, -15]], ['cam', 'to', [0, -12]]] },
       { who: 'odile', say: 'Excuse me, madam! You took the light from my lantern. May I have it back?', do: [['cam', 'to', [0, -3.4], 0.8], ['odile', 'walk', [0, -3.4]]] },
@@ -227,14 +232,14 @@ export const SCENES = {
       { who: 'brood', say: 'It was shaking with fear! I must keep all my little ones safe.', do: [['cam', 'to', [0, -15], 0.8], ['brood', 'shake']] },
     ],
     during: { brood: [{ who: 'brood', say: "Stay behind me, little ones! I won't let anyone take you away!" }] },
-    afterSet: { brood: ['brood', 0, -4], odile: ['odile', 0.9, 4.4], kit: ['kit', -1.6, -2.7], wil: ['wil', -9, 3], paper: ['paper', -9, 3, 'held'], king: ['king', 0, -27, 'hidden'] },
+    afterSet: { brood: ['brood', 0, -4], odile: ['odile', 3.6, -2, 'unlit'], kit: ['kit', -1.6, -2.7], wil: ['wil', -9, 3], paper: ['paper', -9, 3, 'held'], king: ['king', 0, -27, 'hidden'] },
     after: [
       { who: 'brood', say: 'When a fire goes out, one small spark is left. Nobody ever comes back for it.', do: [['cam', 'to', [0, -4], 0.8], ['sparks', 'follow', 'brood']] },
       { who: 'kit', say: 'But you came back for them. You saved them all!', do: [['cam', 'to', [-0.8, -2.9], 0.8]] },
       { who: 'brood', say: "I wanted to take them home. But I don't know where they live.", do: [['cam', 'to', [-0.8, -2.9], 0.8]] },
       { who: 'wil', say: 'I can help! I have a map of all the villages!', do: [['cam', 'to', [-1.8, -3.4], 0.5], ['wil', 'run', [-2.7, -4]], ['wil', 'hold', 'paper']] },
       { who: 'kit', say: "This one is from Fernwick. And this one is from Bo's fire! Now the stars are coming back!", do: [['cam', 'to', [-2, -2.4], 0.8], ['sparks', 'home'], ['stars', 'show', 9]] },
-      { who: 'brood', say: 'Goodbye, my little ones! Go home and shine!', do: [['cam', 'to', [0, -4], 0.8], ['stars', 'hide'], ['brood', 'wave', [0, -20]]] },
+      { who: 'brood', say: 'Goodbye, my little ones! Go home and shine!', do: [['cam', 'to', [0, -4], 0.8], ['stars', 'hide'], ['brood', 'wave', [0, -20]], ['wait', 1.2], ['sparks', 'leave', 'brood', 'odile'], ['wait', 1], ['cam', 'to', 'odile', 0.8], ['wait', 1], ['odile', 'glow'], ['odile', 'nod']] },
       { who: 'odile', say: 'You are late, madam, but we kept a chair for you. Come and rest by our fire.', do: [['cam', 'to', [2.1, 2.4], 0.8], ['brood', 'walk', 'chair'], ['brood', 'sit', 'chair']] },
       { who: '', say: '', do: [['cam', 'to', [0, -25]], ['king', 'show'], ['wait', 1.4]] },
       { who: 'kit', say: "There's the man with the crown again. He looks so lonely. Why doesn't he come to us?", do: [['kit', 'point', [0, -27]], ['cam', 'to', 'kit'], ['wait', 1], ['cam', 'to', [0, -25]], ['king', 'leave']] },
@@ -254,7 +259,7 @@ export const SCENES = {
       { who: 'pell', say: 'Wren is already gone. Does Wren ever stop running?', do: [['cam', 'to', [-4, 4.2], 0.8], ['pell', 'face', [0, -13]]] },
     ],
     during: { ram: [{ who: 'pell', say: 'That goat is going to run into us!' }, { who: 'wren', say: "Stand in front of a rock, and then jump away! It'll bump its head!" }] },
-    afterSet: { wren: ['wren', -0.4, 4.8], pell: ['pell', -4, 4.2], cart: ['cart', -5, 5], kit: ['kit', -1.8, 3] },
+    afterSet: { wren: ['wren', -0.4, 4.8], pell: ['pell', -4, 4.2], cart: ['cart', -5, 5], wheel: ['wheel', -3.4, 5.4], kit: ['kit', -1.8, 3] },
     after: [
       { who: 'kit', say: 'Wren, why are you running in circles?', do: [['cam', 'to', [-1.8, 3.7], 0.5], ['kit', 'sit'], ['wren', 'run', [-3.4, 4.6]], ['wren', 'run', [-0.4, 4.8]], ['wren', 'run', [-0.2, 2.6]]] },
       { who: 'wren', say: "Am I? I'm just not tired yet!", do: [['cam', 'to', [-1.8, 3.7], 0.5], ['wren', 'run', [-3.4, 4.6]], ['wren', 'run', [-0.4, 4.8]], ['wren', 'run', [-0.2, 2.6]]] },
@@ -297,7 +302,7 @@ export const SCENES = {
       { who: 'pell', say: "We aren't building anything! We only brought a chair!", do: [['cam', 'to', [2, 2]], ['pell', 'run', [3.6, 3.8]], ['pell', 'shiver']] },
     ],
     during: { grudge: [{ who: 'grudge', say: "NO TOWERS! NO WALLS! I'VE BUILT TOO MUCH ALREADY!" }] },
-    afterSet: { grudge: ['grudge', 0, -4], kit: ['kit', -2, -2], pell: ['pell', -3.4, 0], wren: ['wren', 1.6, 2], chair2: ['chair', -2.8, 2.8], gate: ['gate', 5, -20, 'closed'] },
+    afterSet: { grudge: ['grudge', 0, -4], kit: ['kit', -2, -2], pell: ['pell', -3.4, 0], wren: ['wren', 3.5, .9], chair2: ['chair', -2.8, 2.8], gate: ['gate', 5, -20, 'closed'] },
     after: [
       { who: 'grudge', say: 'I built this wall for the king. He wanted it to be very high, to keep us all safe.', do: [['cam', 'to', [0, -4], 0.8], ['grudge', 'sit']] },
       { who: 'grudge', say: "I worked very hard. There isn't even a small gap in it.", do: [['cam', 'to', [0, -4], 0.8], ['grudge', 'face', [0, -18]]] },
@@ -309,7 +314,7 @@ export const SCENES = {
       { who: '', say: '', do: [['cam', 'to', [-0.4, -2.2], 0.8], ['grudge', 'sit', 'chair2'], ['wait', 0.7], ['chair2', 'break'], ['kit', 'jump']] },
       { who: 'grudge', say: "You see? Now I'm sorry about the chair, too.", do: [['cam', 'to', [-0.4, -2.2], 0.8]] },
       { who: 'pell', say: 'Never mind, we have more chairs! But how can we get to the other side?', do: [['cam', 'to', [-1.6, -0.6], 0.8], ['pell', 'walk', [-1.6, -0.6]]] },
-      { who: 'grudge', say: "There's a gate at the top of the path. Two sisters guard it. Please be nice to them.", do: [['grudge', 'point', [5, -20]], ['cam', 'to', 'grudge'], ['wait', 1.2], ['cam', 'to', [5, -18]]] },
+      { who: 'grudge', say: "There's a gate at the top of the path. Two sisters guard it. Please be nice to them.", do: [['grudge', 'stand'], ['grudge', 'point', [5, -20]], ['cam', 'to', 'grudge'], ['wait', 2.8], ['cam', 'to', [5, -18]]] },
     ],
   },
   // The Narrow Path
@@ -381,7 +386,7 @@ export const SCENES = {
       { who: 'kit', say: "Where did everyone go? Why didn't they eat?", do: [['cam', 'to', [-3, 2.6], 0.8], ['kit', 'walk', [-3, 2.6]]] },
     ],
     during: { bonebag: [{ who: 'bram', say: 'There are little ones inside it! Be careful when it breaks open!' }] },
-    afterSet: { gate: ['gate', 0, -7, 'open'], marta: ['marta', -1.4, -4.6], kit: ['kit', -2.6, 1], bram: ['bram', 1.6, 1.6] },
+    afterSet: { gate: ['gate', 0, -7, 'open'], marta: ['marta', -1.4, -4.6], kit: ['kit', -2.6, 1], bram: ['bram', 3.4, -.5] },
     after: [
       { who: 'marta', say: 'Come here, everyone. I want to show you something on this gate.', do: [['cam', 'to', [0, -4]], ['kit', 'walk', [-0.2, -4.8]], ['bram', 'walk', [1.6, -4]]] },
       { who: 'kit', say: 'There are scratches all over it. Where do they come from?', do: [['cam', 'to', [0.7, -4.4], 0.8]] },
@@ -413,10 +418,10 @@ export const SCENES = {
       { who: 'marta', say: 'We have plenty of soup for everyone! How many children are there?', do: [['cam', 'to', [-1, -2], 0.8], ['marta', 'walk', [-1, -2]]] },
       { who: 'matron', say: 'There are thirty-one of them.', do: [['cam', 'to', [-0.1, -4.8], 0.2], ['b1', 'walk', [-2.6, -4.4]], ['b2', 'walk', [2.4, -4.4]], ['b3', 'walk', [0, -6]]] },
       { who: 'matron', say: "No, thirty-two! Come out from under the table, little one. You're safe here.", do: [['cam', 'to', [-2.2, -1.3], 0.5], ['b4', 'show'], ['b4', 'walk', [-3, -1.6]], ['matron', 'point', 'table']] },
-      { who: 'marta', say: 'Bram, bring all the bowls you can carry! Tonight, everyone gets supper!', do: [['cam', 'to', [-2.2, 0.3], 0.5], ['bram', 'carry', 'bowls', [-3.4, 2.6]], ['fire', 'to', 1]] },
+      { who: 'marta', say: 'Bram, bring all the bowls you can carry! Tonight, everyone gets supper!', do: [['cam', 'to', [-2.2, 0.3], 0.5], ['marta', 'give', 'pot'], ['pot', 'fill'], ['bram', 'carry', 'bowls', [-3.4, 2.6]], ['fire', 'to', 1]] },
       { who: 'marta', say: "You're late for supper, my dear, but we kept a chair for you. Please sit down.", do: [['cam', 'to', [0.9, 0.5], 0.5], ['matron', 'walk', 'chair'], ['matron', 'sit', 'chair']] },
       { who: '', say: '', do: [['cam', 'to', [-0.3, -3.8], 0.2], ['b1', 'cheer'], ['b2', 'cheer'], ['b3', 'cheer'], ['b4', 'cheer'], ['wait', 1]] },
-      { who: 'bram', say: 'This soup is so good! May I have some more, please?', do: [['cam', 'to', [-0.5, -0.9], 0.2]] },
+      { who: 'bram', say: 'This soup is so good! May I have some more, please?', do: [['cam', 'to', [-0.5, -0.9], 0.2], ['bram', 'hold', 'bowl'], ['b1', 'hold', 'bowl'], ['b3', 'hold', 'bowl'], ['b4', 'hold', 'bowl']] },
     ],
   },
   // Somebody in the Window
@@ -495,16 +500,18 @@ export const SCENES = {
   },
   // Home Again
   c5m1: {
-    set: { bo: ['bo', 'sit', 'chair'], kit: ['kit', -11, 4], ash: ['ash', -13, 5], forester: ['forester', -15, 4], lamp: ['lamp', -15, 4, 'held'] },
+    set: { bo: ['bo', 'sit', 'chair'], kit: ['kit', -11, 4], ash: ['ash', -13, 5], forester: ['forester', -15, 4], stick: ['taper', -15, 4, 'held'] },
     before: [
       { who: 'kit', say: "We're home! And our chair is still here!", do: [['cam', 'to', [1, 3.8], 0.8], ['kit', 'run', [1, 3.8]]] },
       { who: 'bo', say: 'Welcome back! I kept it free for you. I only sat in it a little bit!', do: [['cam', 'to', [3.6, 3.2], 0.8], ['bo', 'stand'], ['bo', 'walk', [4.4, 3.8]]] },
       { who: 'ash', say: 'The king will be here soon. We have to get ready for him.', do: [['cam', 'to', [-1, 4], 0.8], ['ash', 'run', [-1, 4]]] },
       { who: 'kit', say: 'But the road is so dark. How will he find us?', do: [['cam', 'to', [0, 3.9], 0.8]] },
-      { who: 'forester', say: "I'll light the lamps for him. Nobody will get lost on my road again.", do: [['forester', 'walk', [-6, 0]], ['lamps', 'on', 0], ['cam', 'to', [-10, 0]]] },
+      { who: 'forester', say: "I'll light the lamps for him. Nobody will get lost on my road again.", do: [['cam', 'to', 'forester', 0.4], ['forester', 'light', 'post0']] },
+      { who: '', say: '', do: [['cam', 'to', 'forester', 0.4], ['forester', 'light', 'post1']] },
+      { who: '', say: '', do: [['cam', 'to', [-18, 0]], ['forester', 'light', 'post2'], ['wait', 3], ['cam', 'to', 'forester', 0.2], ['forester', 'light', 'post3']] },
     ],
     during: { poacher: [{ who: 'bo', say: "He's aiming at you! When you see the red line, get out of the way!" }] },
-    afterSet: { bo: ['bo', 4.4, 3.8], kit: ['kit', 1, 3.8], ash: ['ash', -1, 4], forester: ['forester', -6, 0], lamp: ['lamp', -6, 0, 'held'] },
+    afterSet: { bo: ['bo', 4.4, 3.8], kit: ['kit', 1, 3.8], ash: ['ash', -1, 4], forester: ['forester', -6, 0], stick: ['taper', -6, 0, 'held'] }, afterStart: { lamps: 1 },
     after: [
       { who: 'kit', say: 'What if the king puts out our fire, Ash?', do: [['cam', 'to', [1, 3.8], 0.8], ['kit', 'sit']] },
       { who: 'ash', say: "Then we'll light it again, all together.", do: [['cam', 'to', [-1, 4], 0.8], ['ash', 'sit']] },
@@ -516,7 +523,7 @@ export const SCENES = {
   },
   // Everybody's Fire
   c5m2: {
-    set: { kit: ['kit', -1, 3.6], grudge: ['grudge', 12, -5], brood: ['brood', -12, -5], odile: ['odile', -12, 5], twin: ['twin', 12, 5], twin2: ['twin', 13.5, 5.5] },
+    set: { kit: ['kit', -1, 3.6], grudge: ['grudge', 12, -5], brood: ['brood', -12, -5], odile: ['odile', -12, 5], twin: ['twin', 12, 5], twin2: ['twin', 13.5, 5.5] }, start: { lamps: 1 },
     before: [
       { who: 'grudge', say: "I TOOK DOWN THE WHOLE WALL! I'VE NEVER BEEN SO HAPPY!", do: [['cam', 'to', [4, -2.4], 0.8], ['grudge', 'walk', [4, -2.4]], ['wait', 1], ['grudge', 'cheer']] },
       { who: 'brood', say: 'We came to help you! Where should my little lights go?', do: [['cam', 'to', [-3.6, -2.4], 0.8], ['brood', 'walk', [-3.6, -2.4]], ['sparks', 'follow', 'brood']] },
@@ -528,24 +535,24 @@ export const SCENES = {
       { who: 'twin2', say: "And when we get tired, we'll stop and eat some cake!", do: [['cam', 'to', [4.1, 4.3], 0.8]] },
     ],
     during: {  },
-    afterSet: { kit: ['kit', -1, 3.6], pell: ['pell', -4, 1.6], cart: ['cart', -4.6, 3], bo: ['bo', 4.6, 1], barrel: ['barrel', 4.4, 2.2], c1: ['chair', -2.6, 5], c2: ['chair', 0, 6], c3: ['chair', 2, 5.4], big: ['bigchair', 6.4, 5.6] },
+    afterSet: { kit: ['kit', -1, 3.6], pell: ['pell', -4, 1.6], cart: ['halfcart', -4.6, 3], bo: ['bo', 4.6, 1], barrel: ['barrel', 4.4, 2.2], c1: ['chair', -2, 6.7], c2: ['chair', -.4, 6.2], c3: ['chair', 1.4, 6], big: ['bigchair', 6.4, 5.6], ...MANY }, afterStart: { lamps: 1 },
     after: [
-      { who: 'kit', say: 'Seventeen, eighteen, nineteen chairs! But what is that, Pell?', do: [['cam', 'to', [-3.6, 3.4], 0.8], ['kit', 'walk', [-2.6, 3.8]], ['kit', 'point', 'cart']] },
+      { who: 'kit', say: 'Seventeen, eighteen, nineteen chairs! But what is that, Pell?', do: [['cam', 'to', [0, -2]], ['kit', 'point', [2, -5]], ['wait', 2.4], ['cam', 'to', [-3.6, 3.4], 0.8], ['kit', 'walk', [-2.6, 3.8]], ['kit', 'point', 'cart']] },
       { who: 'pell', say: "That's half of my cart. You can sit on it, but please don't move too much!", do: [['cam', 'to', [-3.6, 2.7], 0.8]] },
       { who: 'bo', say: 'And somebody can sit on this barrel!', do: [['cam', 'to', [4.5, 1.6], 0.8], ['bo', 'point', 'barrel']] },
       { who: 'kit', say: 'Is that one of your firework barrels, Bo?', do: [['cam', 'to', [1, 2.4], 0.2], ['kit', 'face', 'bo']] },
       { who: 'bo', say: "Oh! Yes, it is. I'll go and find a safer one!", do: [['cam', 'to', [8, 1]], ['bo', 'carry', 'barrel', [11, 0]]] },
-      { who: 'kit', say: 'And this big chair is for the king. He must be very tired.', do: [['cam', 'to', [2.6, 5], 0.8], ['kit', 'carry', 'big', [2.6, 5]]] },
+      { who: 'kit', say: 'And this big chair is for the king. He must be very tired.', do: [['cam', 'to', [3.6, 4.4], 0.8], ['kit', 'carry', 'big', [3.6, 4.4]]] },
     ],
   },
   // As Often as It Takes
   c5m3: {
-    set: { forester: ['forester', -6, 1], lamp: ['lamp', -6, 1, 'held'], kit: ['kit', -3.4, 2.4] },
+    set: { forester: ['forester', -6, 1], stick: ['taper', -6, 1, 'held'], kit: ['kit', -3.4, 2.4] }, start: { lamps: 1 },
     before: [
       { who: 'forester', say: 'The lamps are going out. That means the king is getting closer.', do: [['cam', 'to', [-11, 0]], ['lamps', 'off', 0]] },
-      { who: 'forester', say: "Don't worry. I'll light them again.", do: [['cam', 'to', [-9, 1], 0.8], ['forester', 'walk', [-9, 1]], ['lamps', 'on', 0]] },
+      { who: 'forester', say: "Don't worry. I'll light them again.", do: [['cam', 'to', 'forester', 0.5], ['forester', 'light', 'post0'], ['forester', 'light', 'post1']] },
       { who: 'kit', say: "Oh no, now they're out again!", do: [['cam', 'to', [-10, 1]], ['lamps', 'off', 0], ['kit', 'walk', [-6.6, 1.6]]] },
-      { who: 'forester', say: "Then I'll light them one more time.", do: [['cam', 'to', [-10, 1]], ['wait', 0.5], ['lamps', 'on', 0]] },
+      { who: 'forester', say: "Then I'll light them one more time.", do: [['cam', 'to', 'forester', 0.5], ['forester', 'light', 'post1'], ['forester', 'light', 'post0']] },
       { who: 'kit', say: 'How often are you going to do that?', do: [['cam', 'to', [-6.6, 1.6], 0.8]] },
       { who: 'forester', say: 'As often as it takes. I know how it feels to be lost in the dark.', do: [['cam', 'to', [-7.8, 1.3], 0.8]] },
     ],
@@ -573,7 +580,7 @@ export const SCENES = {
       { who: 'bram', say: "Then let's sit together. That always helps.", do: [['cam', 'to', [-3, 3.8], 0.8], ['bram', 'sit'], ['kit', 'sit']] },
     ],
     during: {  },
-    afterSet: { ash: ['ash', -1, 2.8], kit: ['kit', -2.4, 3.8], queen: ['queen', 2.8, 0.6], king: ['king', 0, -26, 'hidden'] },
+    afterSet: { ash: ['ash', -1, 2.8], kit: ['kit', -2.4, 3.8], queen: ['queen', 2.8, 0.6], king: ['king', 0, -26, 'hidden'] }, afterStart: { lamps: 1 },
     after: [
       { who: 'ash', say: 'Listen, everyone. Can you hear that?', do: [['cam', 'to', [-1, 2.8], 0.8], ['ash', 'face', [0, -17]]] },
       { who: 'kit', say: "No. I can't hear anything at all.", do: [['cam', 'to', [-1.7, 3.3], 0.8]] },
