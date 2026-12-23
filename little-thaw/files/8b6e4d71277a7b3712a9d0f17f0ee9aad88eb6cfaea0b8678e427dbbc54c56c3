@@ -1,0 +1,164 @@
+// Chapter two: Stillwater. Same form as story.js. The fire of Stillwater is at 0, 0 here, the jetty is north of it, at 0, -21, and the far shore at 0, -57.
+//
+// The truth: on the night of the big storm the wind caught the ferry. Nell told her husband Tam: "Hold the rope. I'll be right back." She went to fetch her oar, slipped,
+// broke her leg and lay in a fever for eleven days. The ferry had pulled Tam across the lake, he held on, and the water froze. He is still standing on the far shore with the rope in his hands,
+// because she never came back to tell him that he can let go. Nell thinks that he let go. Nobody ever looked, because she can't bear to touch the rope.
+// Corin is Wren's brother (Three Fires Left). He told her "Wait here. I'll be right back." when she was six. So he is what Nell is: the one who did not come back.
+
+const near = [0, 2.4], left = [-3, -2.2];
+
+export const ARRIVE2 = [
+  { who: 'kit', say: 'Hello? Is anybody here? I brought a fire!', do: [['cam', 'to', near, 0.2], ['kit', 'walk', [1.2, 4]], ['kit', 'face', 'fire']] },
+  { who: 'pim', say: 'Is that a real one? With sparks and everything?', do: [['cam', 'to', [-1, 2.8], 0.4], ['pim', 'run', [-1.8, 3.9]], ['pim', 'face', 'kit'], ['kit', 'face', 'pim']] },
+  { who: 'kit', say: 'A real one. Do you want to help me?', do: [['cam', 'to', [-0.4, 3], 0.6]] },
+  { who: '', say: '', do: [['cam', 'to', [0, 0]], ['kit', 'drop', 'taper', [0, 0]], ['wait', 1.6], ['world', 'light']] },
+  { who: '', say: '', do: [['cam', 'to', [0, 0]], ['world', 'thaw'], ['pim', 'cheer']] },
+  { who: 'nell', say: 'Pim! Get away from there! You will burn yourself!', do: [['cam', 'to', [-3, 1.8], 0.2], ['nell', 'walk', [-4.9, 2.6]], ['nell', 'face', 'pim']] },
+  { who: 'pim', say: "But it's warm, Grandma! It's warm from the outside!", do: [['cam', 'to', [-3, 2.4], 0.5]] },
+  { who: 'corin', say: 'Good evening, everybody. Is this a party? I can only stay for a moment, I am leaving tomorrow.', do: [['cam', 'to', [3.4, 1.8], 0.2], ['corin', 'walk', [4.9, 1.7]], ['corin', 'wave', 'kit']] },
+  { who: 'nell', say: 'He has been leaving tomorrow for nine years. Do not listen to him.', do: [['cam', 'to', 'nell', 0.5]] },
+  { who: 'kit', say: "I'm Kit. I light fires in villages that have lost theirs. And I always bring an empty chair with me.", do: [['cam', 'to', near, 0.4], ['kit', 'point', 'late']] },
+  { who: 'pim', say: 'Who is it for?', do: [['cam', 'to', [-0.4, 3], 0.6]] },
+  { who: 'kit', say: "It's for whoever is late.", do: [['cam', 'to', [1.6, 3.2], 0.5]] },
+  { who: 'nell', say: 'Then you can take it away again. Nobody is late here. He is gone, and that is something else.', do: [['cam', 'to', 'nell', 0.8], ['nell', 'shake']] },
+  { who: '', say: '', do: [['cam', 'to', [-2, 0.6]], ['nell', 'leave', [-7.2, -3.8]], ['wait', 2]] },
+  { who: 'pim', say: 'She always gets like that when somebody talks about Grandpa. Will the fire still be here in the morning?', do: [['cam', 'to', [-0.4, 3], 0.6]] },
+  { who: 'kit', say: 'It will. I promise.', do: [['cam', 'to', [-0.4, 3], 0.6], ['kit', 'nod']] },
+];
+
+// ---- the one with the rope ---- in the daytime, when Kit has followed the rope over the ice. Kit comes from the south.
+export const ROPE = [
+  { who: '', say: '', do: [['cam', 'to', [0, -56.4]], ['kit', 'walk', [0.8, -55.2]], ['kit', 'face', 'far']] },
+  { who: 'kit', say: "Hello. That's the rope from the jetty. You're holding it.", do: [['cam', 'to', [0.4, -56.4], 0.4]] },
+  { who: 'far', say: 'She said: Hold it.', do: [['cam', 'to', 'far', 0.6]] },
+  { who: 'kit', say: 'Who said that?', do: [['cam', 'to', [0.4, -56.4], 0.4]] },
+  { who: 'far', say: "She said: I'll be right back.", do: [['cam', 'to', 'far', 0.6]] },
+  { who: 'kit', say: "How long ago was that? You're all covered in ice.", do: [['cam', 'to', [0.4, -56.4], 0.4]] },
+  { who: 'far', say: 'I must not let go. The boat will drift away. Is she coming?', do: [['cam', 'to', 'far', 0.6]] },
+  { who: 'kit', pick: [
+    ['You can let go now. The boat is safe.', [{ who: 'far', say: 'You are kind. But it was not you who asked me.', do: [['cam', 'to', 'far', 0.6], ['far', 'shake']] }]],
+    ['Come with me. I will hold the rope for you.', [{ who: 'far', say: 'You are kind. But I promised it to her.', do: [['cam', 'to', 'far', 0.6], ['far', 'shake']] }]],
+  ], do: [['cam', 'to', [0.4, -56.4], 0.4]] },
+  { who: 'kit', say: 'I see. Then only one person can tell you to stop.', do: [['cam', 'to', [0.4, -56.4], 0.4]] },
+  { who: 'far', say: 'If you meet her, tell her that my hands are fine. She always worries about my hands.', do: [['cam', 'to', 'far', 0.8]] },
+  { who: 'kit', say: 'I will bring her here. It may take a little while. Can you wait?', do: [['cam', 'to', [0.4, -56.4], 0.4]] },
+  { who: 'far', say: 'Yes. I am good at that.', do: [['cam', 'to', 'far', 0.8], ['far', 'nod']] },
+];
+export const ROPE_AGAIN = [['far', 'Is she coming?'], ['kit', 'Not yet. But I am working on it.'], ['far', 'Tell her that there is no hurry.']];
+
+export const STORIES2 = {
+  nell_pim: [[
+    { who: 'pim', say: "Grandma, why don't we ever sit at the lake?", do: [['cam', 'to', left, 0.5]] },
+    { who: 'nell', say: 'Because it is cold there.', do: [['cam', 'to', 'nell', 0.5]] },
+    { who: 'pim', say: "It's cold everywhere. That can't be the reason.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'nell', say: 'Eat your supper, Pim.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'pim', say: 'You always say that when I ask about Grandpa.', do: [['cam', 'to', 'pim', 0.5]] },
+    { who: 'kit', say: 'What was he like, Nell?', do: [['cam', 'to', [0, 2.2]]] },
+    { who: 'nell', say: 'He was loud. He sang while he was pulling the ferry, and he only knew three songs, and all of them were wrong.', do: [['cam', 'to', 'nell', 0.5]] },
+    { who: 'pim', say: 'Do I sing wrong, too?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'nell', say: 'Yes. You sing exactly as wrong as he did.', do: [['cam', 'to', left, 0.8]] },
+    { who: 'pim', say: 'Then I have something from him! You never told me that I have something from him!', do: [['cam', 'to', left, 0.5], ['pim', 'cheer']] },
+    { who: 'nell', say: 'No. I never did. I am sorry, Pim.', do: [['cam', 'to', 'nell', 0.8], ['nell', 'slump']] },
+  ], [
+    { who: 'pim', say: "Grandma, close your eyes and listen to this.", do: [['cam', 'to', left, 0.5], ['pim', 'hold', 'jar'], ['pim', 'walk', [-2.95, -2.1]], ['pim', 'face', 'nell']] },
+    { who: 'nell', say: '... That is water. That is running water.', do: [['cam', 'to', left, 0.8]] },
+    { who: 'pim', say: 'Kit brought it for me. It wants to go to the sea.', do: [['cam', 'to', 'pim', 0.5]] },
+    { who: 'nell', say: 'I had forgotten that sound. I thought that I would never forget it.', do: [['cam', 'to', 'nell', 0.5]] },
+    { who: 'pim', say: 'Are you crying because of Grandpa?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'nell', say: "I'm angry with him. I've been angry for nine years. He was supposed to hold the rope, and he let go.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'pim', say: "But the rope is tight, Grandma. I pull on it every morning. I know that I'm not allowed to.", do: [['cam', 'to', 'pim', 0.5]] },
+    { who: 'nell', say: 'What do you mean, it is tight?', do: [['cam', 'to', left, 0.8], ['nell', 'rest']] },
+    { who: 'pim', say: 'It pulls back. Only a little bit. As if somebody wants to say: I am still here.', do: [['cam', 'to', 'pim', 0.8]] },
+    { who: 'nell', say: 'It is stuck in the ice. That is all. It has to be.', do: [['cam', 'to', 'nell', 0.8], ['nell', 'shake']] },
+  ]],
+  corin_pim: [[
+    { who: 'pim', say: 'Play the song for your sister again!', with: { corin: 'fiddle' }, do: [['cam', 'to', left, 0.4]] },
+    { who: 'corin', say: 'You have heard it eleven times today.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'pim', say: 'But I always miss the end. What happens in the second verse?', do: [['cam', 'to', 'pim', 0.5]] },
+    { who: 'corin', say: 'There is no second verse. She was always asleep by then.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'pim', say: 'And now? Is she still asleep?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'corin', say: 'Now she is thirty-one years old, and I hope that she sleeps well.', do: [['cam', 'to', 'corin', 0.8]] },
+    { who: 'pim', say: "Thirty-one! You can't sing her to sleep any more. You have to talk to her.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'corin', say: 'That is exactly the problem, Pim. I know a lot of songs. I do not know how to say one sentence.', do: [['cam', 'to', 'corin', 0.5]] },
+    { who: 'kit', say: 'Which sentence?', do: [['cam', 'to', [0, 2.2]]] },
+    { who: 'corin', say: "I'm back.", do: [['cam', 'to', 'corin', 0.8]] },
+  ], [
+    { who: 'pim', say: 'Mum and Dad shout my name every Sunday. I wrote it on my hand, so that I remember to listen.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'corin', say: 'Are you angry with them, because they have been away for so long?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'pim', say: 'No. Why?', do: [['cam', 'to', 'pim', 0.5]] },
+    { who: 'corin', say: 'They said that they would come back, and they did not.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'pim', say: "They're only late. I'm not angry when somebody is late. I'm happy when they come.", do: [['cam', 'to', 'pim', 0.8]] },
+    { who: 'corin', say: 'And if it was their own fault? If they just... stayed away, because they were ashamed?', do: [['cam', 'to', 'corin', 0.5]] },
+    { who: 'pim', say: 'Then I would be angry for one day. And then I would show them my letters.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'corin', say: 'One day. I think I could stand one day.', do: [['cam', 'to', 'corin', 0.8], ['corin', 'nod']] },
+  ]],
+  corin_nell: [[
+    { who: 'nell', say: 'Baked fish with apples. My mother gave that to people who had come a long way.', with: { nell: 'bowl', corin: 'bowl' }, do: [['cam', 'to', left, 0.5]] },
+    { who: 'corin', say: 'I did come a long way. I just stopped too early.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'nell', say: 'You wanted to take the ferry on the next morning. I remember that. You were in such a hurry.', do: [['cam', 'to', 'nell', 0.5]] },
+    { who: 'corin', say: "I was on my way home. I had walked for eleven weeks. And when I saw that the lake was frozen, do you know what I felt?", do: [['cam', 'to', 'corin', 0.5]] },
+    { who: 'nell', say: 'Bad luck, I suppose.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'corin', say: 'I was glad. I had a reason not to go.', do: [['cam', 'to', 'corin', 0.8], ['corin', 'slump']] },
+    { who: 'nell', say: 'In nine years, you never told me that.', do: [['cam', 'to', left, 0.5], ['corin', 'rest']] },
+    { who: 'corin', say: 'You never asked me why I was still here. I thought that you did not want to know.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'nell', say: 'I thought that it was none of my business. I only made sure that there was always a second cup on the table.', do: [['cam', 'to', 'nell', 0.8]] },
+  ], [
+    { who: 'kit', say: 'Nell, I followed the rope. I went all the way over the ice.', do: [['cam', 'to', [0, 2.2]]] },
+    { who: 'nell', say: "Don't tell me. Please don't tell me.", do: [['cam', 'to', 'nell', 0.8]] },
+    { who: 'kit', say: 'There is somebody at the other end. He is holding it with both hands. He asked me if you are coming.', do: [['cam', 'to', [0, 2.2], 0.3]] },
+    { who: '', say: '', do: [['cam', 'to', [0, 1.4]]] },
+    { who: 'nell', say: 'He did not let go.', do: [['cam', 'to', 'nell', 0.8]] },
+    { who: 'nell', say: 'For nine years I told everybody that he let go. I told Pim. And he was standing there the whole time.', do: [['cam', 'to', left, 0.5], ['nell', 'slump']] },
+    { who: 'nell', say: "I can't go to him now, Kit. What should I say? I said that I would be right back.", do: [['cam', 'to', 'nell', 0.5]] },
+    { who: 'corin', say: 'I know what you should say. I have practised it for twenty-five years.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'corin', say: "I'm back. That's all. It is only a short sentence. It just feels very long before you say it.", do: [['cam', 'to', 'corin', 0.8]] },
+    { who: 'nell', say: 'And if he is angry?', do: [['cam', 'to', left, 0.5], ['nell', 'rest']] },
+    { who: 'corin', say: 'Pim says that it takes one day.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'nell', say: 'The ice is dark at night. I would need light all the way across.', do: [['cam', 'to', 'nell', 0.5], ['nell', 'nod']] },
+    { who: 'kit', say: 'There are three lamps next to the rope. I will light every one of them.', do: [['cam', 'to', [0, 2.2]], ['kit', 'nod']] },
+  ]],
+};
+
+// ---- the last evening of this chapter ---- Everybody walks out over the ice.
+export const FINALE3 = [
+  { who: 'nell', say: 'I have not stood on this ice for nine years.', do: [['cam', 'to', [0, -52], 0.3]] },
+  { who: 'pim', say: 'I am right next to you, Grandma. I am not going anywhere.', do: [['cam', 'to', [-0.2, -52], 0.6]] },
+  { who: '', say: '', do: [['cam', 'to', [0, -54]], ['nell', 'walk', [-0.7, -54.9]], ['nell', 'face', 'far'], ['wait', 1.2], ['cam', 'to', 'far']] },
+  { who: 'far', say: 'I held it.', do: [['cam', 'to', 'far', 0.6]] },
+  { who: 'nell', say: 'I know. I know you did, Tam.', do: [['cam', 'to', [-0.3, -56], 0.5]] },
+  { who: 'nell', say: "I slipped on the ice, and I broke my leg, and when I woke up, I couldn't see you. I should have pulled on the rope. Just once. I should have pulled on the rope.", do: [['cam', 'to', 'nell', 0.6]] },
+  { who: 'far', say: 'You said that you would be right back.', do: [['cam', 'to', 'far', 0.6]] },
+  { who: 'nell', say: "Yes. I'm late. I'm so terribly late.", do: [['cam', 'to', 'nell', 0.8]] },
+  { who: 'nell', say: "I'm back, Tam. You can let go now.", do: [['cam', 'to', [-0.3, -56], 0.5], ['nell', 'reach', 'far']] },
+  { who: '', say: '', do: [['cam', 'to', [-0.3, -56], 0.4], ['world', 'letgo'], ['wait', 1.4], ['far', 'thaw', 'tam']] },
+  { who: 'tam', say: 'Did you find your oar?', do: [['cam', 'to', 'tam', 0.8]] },
+  { who: 'nell', say: 'You old fool. Yes. Yes, I found my oar.', do: [['cam', 'to', [-0.3, -56], 0.6]] },
+  { who: 'pim', say: 'Hello, Grandpa. I am Pim. I sing wrong, too.', do: [['cam', 'to', [-0.2, -55], 0.5], ['pim', 'walk', [0.7, -54.7]], ['pim', 'wave', 'tam']] },
+  { who: 'tam', say: "Is that so? Then sing something, Pim. It has been very quiet here.", do: [['cam', 'to', [0, -55.6], 0.5]] },
+];
+export const FINALE4 = [
+  { who: 'tam', say: 'I have not sat down for nine years. I think I forgot how to bend my knees.', do: [['cam', 'to', [2.2, 2.6], 0.4]] },
+  { who: 'nell', say: 'Show me your hands.', do: [['cam', 'to', [0, 1.8]]] },
+  { who: 'tam', say: 'They are fine. You always worry about my hands.', do: [['cam', 'to', 'tam', 0.8]] },
+  { who: '', say: '', do: [['cam', 'to', [0, -9]], ['world', 'melt'], ['wait', 2.6]] },
+  { who: 'pim', say: 'What was that noise? Did you hear that? It was the lake!', do: [['cam', 'to', left, 0.4], ['pim', 'stand'], ['pim', 'point', [0, -24]]] },
+  { who: 'nell', say: 'That is the ice, Pim. It is breaking. Tomorrow you will see the water move.', do: [['cam', 'to', left, 0.5]] },
+  { who: 'corin', say: 'Then the ferry can go again. So I am leaving tomorrow.', do: [['cam', 'to', 'corin', 0.5]] },
+  { who: 'nell', say: 'You say that every day.', do: [['cam', 'to', 'nell', 0.6]] },
+  { who: 'corin', say: 'Yes. But this time, I have packed my other shirt.', do: [['cam', 'to', 'corin', 0.8]] },
+  { who: 'kit', say: 'Go south until you see a big fire with a lot of chairs. She will be the one who sits next to the empty one.', do: [['cam', 'to', [0, 2.2]]] },
+  { who: 'corin', say: 'What if she is asleep when I get there?', do: [['cam', 'to', 'corin', 0.6]] },
+  { who: 'pim', say: 'Then you can finally write the second verse.', do: [['cam', 'to', 'pim', 0.6]] },
+  { who: '', say: 'Far away, in the south, somebody looked up and counted the stars. Then she moved the empty chair a little closer to the fire.', do: [['stars', 'show', 5], ['wait', 2.6], ['stars', 'show', 6]] },
+  { who: '', say: '', do: [['stars', 'hide'], ['cam', 'to', [0, 1]]] },
+];
+
+export const QUIET2 = {
+  nell_pim: [[{ who: 'pim', say: 'Grandma, how many fish are there in the lake?', do: [['cam', 'to', left, 0.5]] }, { who: 'nell', say: 'Four hundred and twelve.', do: [['cam', 'to', left, 0.5]] }, { who: 'pim', say: 'You just made that up!', do: [['cam', 'to', 'pim', 0.5]] }, { who: 'nell', say: 'Prove it.', do: [['cam', 'to', 'nell', 0.8]] }],
+    [{ who: 'nell', say: 'You have soup on your nose, Pim.', do: [['cam', 'to', left, 0.5]] }, { who: 'pim', say: "I know. I'm keeping it warm.", do: [['cam', 'to', 'pim', 0.5]] }]],
+  corin_pim: [[{ who: 'corin', say: 'Did you know that a fiddle is hollow inside?', do: [['cam', 'to', left, 0.5]] }, { who: 'pim', say: 'Why? Did somebody eat it?', do: [['cam', 'to', 'pim', 0.5]] }, { who: 'corin', say: 'No. That is where it keeps the songs.', do: [['cam', 'to', 'corin', 0.5]] }],
+    [{ who: 'pim', say: 'Are you really leaving tomorrow?', do: [['cam', 'to', left, 0.5]] }, { who: 'corin', say: 'Yes. Tomorrow.', do: [['cam', 'to', left, 0.5]] }, { who: 'pim', say: 'Good. Then we can play cards the day after tomorrow.', do: [['cam', 'to', 'pim', 0.5]] }]],
+  corin_nell: [[{ who: 'corin', say: 'Thank you for the second cup, Nell.', do: [['cam', 'to', left, 0.5]] }, { who: 'nell', say: 'I do not know what you mean. I just can’t count.', do: [['cam', 'to', 'nell', 0.5]] }],
+    [{ who: 'nell', say: 'You played well this morning.', do: [['cam', 'to', left, 0.5]] }, { who: 'corin', say: 'You were listening?', do: [['cam', 'to', left, 0.5]] }, { who: 'nell', say: 'The walls are thin. I left the window open so that they would be thinner.', do: [['cam', 'to', 'nell', 0.8]] }]],
+};
+export const TASTE2 = { soup: ['pim', 'It tastes orange. But it is white!'], berries: ['pim', 'My tongue is red! Look!'], stew: ['corin', 'Now that is a reason to leave the day after tomorrow.'], pie: ['corin', 'Mushrooms! I feel like a forest.'], bowl: ['pim', 'I ate the bowl! Am I allowed to eat the bowl?'], tea: ['nell', 'Mint. My mother grew it behind the house.'], cake: ['pim', 'Is this what birthdays are like?'], baked: ['nell', 'You put the apple in at the right moment. Not many people do.'] };

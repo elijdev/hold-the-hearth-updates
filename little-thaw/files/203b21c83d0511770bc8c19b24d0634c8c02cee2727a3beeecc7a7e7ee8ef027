@@ -1,0 +1,71 @@
+// Every number, name and place of Little Thaw. No graphics and no rules in here.
+
+// ---- people ---- s: size, coat: colour, body: which figure
+import { ICELAMPS, LOST, CAMPS } from './world.js';
+export * from './world.js';
+export const HEROES = {};
+export const FOLK = {
+  kit:   { name: 'Kit', s: .98, coat: 0x5cc4ae, body: 'hood' },
+  marta: { name: 'Marta', s: 1.02, coat: 0xd08a3c, body: 'rogue' },
+  osk:   { name: 'Osk', s: 1.16, coat: 0x55703f, body: 'barb' },
+  agnes: { name: 'Agnes', s: .95, coat: 0x35506e, body: 'hood' },
+  joss:  { name: 'Joss', s: 1.06, coat: 0x4a86a0, body: 'knight' },
+  nell:  { name: 'Nell', s: .97, coat: 0x7a3f4c, body: 'mage' },
+  pim:   { name: 'Pim', s: .74, coat: 0xe0b040, hair: 0xc08a3e, body: 'rogue' },
+  corin: { name: 'Corin', s: 1.05, coat: 0x8a6a3a, hair: 0x4a4540, body: 'rogue' },
+  tam:   { name: 'Tam', s: 1.12, coat: 0x3f7f86, body: 'barb' },
+  far:   { name: 'Somebody with a rope', s: 1.12, coat: 0xb8dbe6, body: 'barb' }, // Tam, before he thaws
+};
+export const GUESTS = {};
+export const ENEMIES = { imp: { name: 'Button' }, snuffer: { name: 'The late one' } };
+export const NAMES = { kit: 'Kit', marta: 'Marta', osk: 'Osk', agnes: 'Agnes', joss: 'Joss', cold: 'Somebody in the dark', button: 'Button', nell: 'Nell', pim: 'Pim', corin: 'Corin', tam: 'Tam', far: 'Somebody with a rope', otter: 'Otter cat' };
+export const TOWN = ['marta', 'osk', 'agnes'], TOWN2 = ['nell', 'pim', 'corin'];
+
+// ---- the place ---- The fire is at 0, 0. x goes right, z comes towards the camera.
+export const PLACES = {
+  marta: { x: 9.2, z: -6.4, model: 'cards', s: 3.5, a: -.35, r: 2.5, door: [7.9, -3.2] },
+  osk:   { x: -10.2, z: -6.2, model: 'forge', s: 3.7, a: .4, r: 2.7, door: [-7.7, -3.6] },
+  agnes: { x: 14.6, z: -1.2, model: 'home', s: 3.4, a: -.75, r: 2.1, door: [12.1, .6] },
+  shed:  { x: -14.6, z: 12.4, model: 'woodshed', s: 2.1, a: 1.1, r: 2.1 },
+  well:  { x: -5.8, z: -8.6, model: 'well', s: 2, a: .3, r: 1.2 },
+};
+export const BELL = { x: 4.3, z: -9.6 }, POT = { x: 5.3, z: -1.3 }, POND = { x: 13, z: 8.8, r: 3.7 };
+// Seats around the fire: [x, z]. The first two are side by side. Kit sits on the third, whoever is left on the fourth.
+export const SEATS = [[-3.8, -1.35], [-2.25, -3.4], [4.15, .5], [2.4, -3.3]], LATE = [2.75, 2.75];
+export const BEDS = [5.6, 8.5].flatMap(z => [-5.4, -8.2, -11, -13.8].map(x => ({ x, z })));
+// The four lamps on the road to the north. off: how far beside the road.
+export const LAMPS = [...[[-2.1, -13.5], [2.1, -18.5], [-2.1, -23.5], [2.1, -28.5]].map(([x, z]) => ({ x, z })), ...ICELAMPS]; // the last three stand on the ice of the lake
+export const TREES = [[-13, 1.4], [-15.4, -2], [-3.4, -12.6], [-8.6, -12.2], [9.4, -12.4], [14, -7.4], [18.2, 2.6], [8.6, 13.4], [3.2, 13.4], [-2.6, 13.8], [-9, 13.6], [-18.4, 5.6], [18.4, 13.8], [-17.6, -8.4], [6.6, -16.6], [-7.4, -18],
+  /* by the small fires and in Stillwater */ [-46.5, -5], [-55, 3], [-48, 1.5], [-64, 16.5], [-68, 25], [37, -3], [41, 2], [-2.5, 36], [8.5, 37], [9.5, -48], [-2.5, -55], [-28.5, -99], [-37, -91], [40, -99], [66, -92], [62, -76], [36, -77], [47, -71], [62.5, -146]].map(([x, z]) => ({ x, z }));
+export const BUSHES = [[8.2, 6], [10.4, 3.6], [-14.6, 4.4], [5.4, 10.6], [-6.8, 11.8], [12, -10.6], [-45, 3], [-57, 6.5], [-3, 46.5], [38, 2.5], [59, -74], [39, -75]].map(([x, z], i) => ({ x, z, kind: i % 2 ? 'mushroom' : 'berry' }));
+export const HIDDEN = LOST;
+
+// ---- things ----
+export const ITEMS = {
+  wood: { name: 'Wood', many: 'wood' }, turnip: { name: 'Turnip', many: 'turnips' }, leek: { name: 'Leek', many: 'leeks' }, pumpkin: { name: 'Pumpkin', many: 'pumpkins' },
+  berry: { name: 'Berries', many: 'berries' }, mushroom: { name: 'Mushroom', many: 'mushrooms' }, fish: { name: 'Fish', many: 'fish' },
+  apple: { name: 'Apple', many: 'apples' }, honey: { name: 'Honeycomb', many: 'honeycombs' }, herb: { name: 'Mint', many: 'mint' }, iron: { name: 'Old iron', many: 'old iron' }, reed: { name: 'Reed', many: 'reeds' },
+};
+export const KEEP = LOST;
+// need: how much warmth a plant has to soak up. A bed in the light gets 1 a night, one close to the fire gets 2.
+export const CROPS = { turnip: { need: 2, gives: 2 }, leek: { need: 3, gives: 2 }, pumpkin: { need: 5, gives: 2 } };
+export const DISHES = {
+  soup:    { name: 'Turnip soup', of: { turnip: 2 } },
+  berries: { name: 'Warm berries', of: { berry: 3 } },
+  stew:    { name: 'Fish and leek stew', of: { fish: 1, leek: 1, turnip: 1 } },
+  pie:     { name: 'Mushroom pie', of: { mushroom: 2, turnip: 1 } },
+  bowl:    { name: 'Pumpkin bowl', of: { pumpkin: 1, leek: 1 } },
+  tea:     { name: 'Honey and mint tea', of: { herb: 2, honey: 1 }, from: 'agnes' },
+  cake:    { name: 'Apple cake', of: { apple: 3, honey: 1 }, from: 'marta' },
+  baked:   { name: 'Baked fish with apples', of: { fish: 1, apple: 1, herb: 1 }, from: 'marta2' },
+};
+
+// ---- the fire and the day ----
+export const FIRE = { max: 100, start: 38, log: 4, night: 28, low: 14, watched: 9, r0: 6.6, r1: .118, lamp: 5.6 }; // night: what a night burns. watched: the same once Joss looks after it. The circle of light is r0 + r1 * warmth wide.
+// The sun only moves when Kit does something. This is how much of the day's 100 each thing takes.
+export const TAKES = { chop: 7, plant: 3, harvest: 3, forage: 4, fish: 8, cook: 5, dig: 6, light: 5, talk: 2, camp: 4, pick: 2 };
+export const TORCH = 45, LANTERN = 110, COLD = 15; // seconds a burning stick lasts, and seconds Kit can stand the cold without one
+export const REGROW = 3; // days until a tree can be cut again
+
+// ---- the look ---- models.js reads these
+export const LOOK = { cap: 0x86a04e, path: ['', '', 0x8a6f4a], tuft: [0x5f8a44, 0x7aa24c], bloom: 0xf6e6b4, king: { robe: 0, horn: 0, body: 0 }, ball: [0xffffff, 0xffffff], decor: [], stone: 0x9b9d86 };

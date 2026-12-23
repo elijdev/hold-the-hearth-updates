@@ -1,0 +1,2 @@
+// Constellations for heaven.js. Little Thaw only shows single stars.
+export const SKIES = [];

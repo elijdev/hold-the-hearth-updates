@@ -1,0 +1,80 @@
+// The open land around Little Thaw: regions, small fires, stone towers, what can be found there, and the second village. No graphics in here.
+// All places are [x, z] in the land. Little Thaw's fire is at 0, 0. x goes right (east), z comes towards the camera (south).
+
+// ---- the two villages ---- Both have their seats, the pot and the late chair at the same places around the fire (SEATS, POT, LATE in data.js).
+export const HOMES = { lt: { x: 0, z: 0, name: 'Little Thaw' }, sw: { x: 50, z: -86, name: 'Stillwater' } };
+const SW = HOMES.sw, sw = (x, z) => [SW.x + x, SW.z + z];
+export const LAND = { x0: -88, x1: 90, z0: -160, z1: 62 };
+
+// r: how far it reaches. The nearest one gives the place its name.
+export const REGIONS = {
+  lt: { name: 'Little Thaw', x: 0, z: 0, r: 30, text: 'Three houses and one fire.' },
+  wood: { name: 'The Old Wood', x: -60, z: -4, r: 32, text: 'The trees here are older than the village.' },
+  mill: { name: 'The Quiet Mill', x: 50, z: -10, r: 24, text: 'The wheel has not turned for nine winters.' },
+  orchard: { name: 'Orchard Hill', x: 6, z: 46, r: 21, text: 'Somebody planted these trees in straight rows.' },
+  road: { name: 'The Crossroads', x: 2, z: -52, r: 20, text: 'One road goes to the lake, the other one to the mountains.' },
+  sw: { name: 'Stillwater', x: SW.x, z: SW.z, r: 30, text: 'A ferry village, and a lake that does not move.' },
+  lake: { name: 'The Frozen Lake', x: 50, z: -128, r: 34, text: 'A rope runs out over the ice.' },
+  pass: { name: 'Highbell Pass', x: -40, z: -108, r: 32, text: 'The gate is shut. There is a light behind it, and it is very small.' },
+};
+export const regionAt = (x, z) => { let best = null, k0 = 1; for (const k in REGIONS) { const q = REGIONS[k], d = Math.hypot(x - q.x, z - q.z) / q.r; if (d < k0) { k0 = d; best = k; } } return best; };
+
+// Small fires. Kit lights them with a burning stick and two pieces of wood, and then they stay.
+export const CAMPS = {
+  hut: { x: -52, z: -3, name: 'Forester’s fire' }, den: { x: -70, z: 19, name: 'Rattlers’ fire' }, mill: { x: 43, z: -5, r: 12, name: 'Mill fire' }, orchard: { x: 2, z: 41, name: 'Orchard fire' },
+  road: { x: 4, z: -50, name: 'Crossroads fire' }, pass: { x: -34, z: -97, name: 'Pass fire' }, far: { x: SW.x + 7, z: SW.z - 61, name: 'Far shore fire' },
+};
+// The mill fire is wide enough to thaw the river.
+export const CAMP = { r: 6.4, wood: 2 };
+
+// Nine stone towers. Somebody built one every winter. They are found in any order.
+export const CAIRNS = [[-23, -32], [25, 33], [-66, -27], [68, 13], [-36, 31], [30, -49], [-80, 5], [-18, -79], [-45, -89]].map(([x, z]) => ({ x, z }));
+
+// The river comes out of the lake and runs south past the mill. It can be crossed on the ice, or over the bridge where it has thawed.
+export const RIVER = { w: 2.7, line: [[84, -122], [83, -100], [79, -78], [68, -52], [56, -28], [52.5, -8], [56, 14], [62, 38], [60, 72]] }, BRIDGE = { x: 53.4, z: 0, half: 1.5 };
+export const LAKE = { x: SW.x, z: SW.z - 38, rx: 31, rz: 17 };
+export function toRiver(x, z) { let best = null; for (let i = 0; i + 1 < RIVER.line.length; i++) { const [a, b] = RIVER.line[i], [c, d] = RIVER.line[i + 1], vx = c - a, vz = d - b, k = Math.max(0, Math.min(1, ((x - a) * vx + (z - b) * vz) / (vx * vx + vz * vz))), px = a + vx * k, pz = b + vz * k, e = Math.hypot(x - px, z - pz); if (!best || e < best.d) best = { d: e, x: px, z: pz }; } return best; }
+export const onLake = (x, z, m = 0) => ((x - LAKE.x) / (LAKE.rx + m)) ** 2 + ((z - LAKE.z) / (LAKE.rz + m)) ** 2 < 1;
+
+// ---- buildings of the land ----
+export const HOUSES = {
+  nell: { x: SW.x - 9.8, z: SW.z - 7, model: 'home', s: 4, a: .4, r: 2.5, door: sw(-7.2, -3.8) }, inn: { x: SW.x + 9.6, z: SW.z - 6.6, model: 'cards', s: 3.6, a: -.4, r: 2.6, door: sw(7.8, -3.3) },
+  nets: { x: SW.x - 13.5, z: SW.z + 6.5, model: 'rings', s: 2.6, a: .9, r: 2.7 }, swell: { x: SW.x + 13, z: SW.z + 5, model: 'well', s: 2, a: -.3, r: 1.2 },
+  hut: { x: -58.5, z: -9.5, model: 'home', s: 3.3, a: .5, r: 2.1 }, mill: { x: 46.8, z: -13.5, model: 'cards', s: 3.9, a: .5, r: 2.9 }, cellar: { x: 14, z: 36, model: 'quarry', s: 2.9, a: -.4, r: 3.1 }, tower: { x: -52, z: -110, model: 'tower', s: 3.4, a: .3, r: 2.3 }, tower2: { x: -29, z: -111, model: 'tower', s: 3.4, a: -.3, r: 2.3 },
+};
+export const JETTY = { x: SW.x, z: SW.z - 21.5 }, FERRY = { x: SW.x + 3.7, z: SW.z - 25.5 }, HOLE = { x: SW.x - 7, z: SW.z - 24, r: .9 }, FAR = { x: SW.x, z: SW.z - 57.5 }; // FAR: where the one with the rope stands
+// How high the planks lie above the ground at a place: on the bridge and on the jetty.
+export function planks(x, z) {
+  const u = (x - BRIDGE.x) / 4.4, k = z - JETTY.z; if (Math.abs(u) < 1.05 && Math.abs(z - BRIDGE.z) < 1.35) return .17 + Math.max(0, 1 - u * u) * .5;
+  return Math.abs(x - JETTY.x) < 1.1 && k < 2.65 && k > -3.15 ? .505 : 0;
+}
+export const ICELAMPS = [sw(1.9, -30), sw(-1.9, -39.5), sw(1.9, -49)].map(([x, z]) => ({ x, z }));
+
+// ---- things to pick ---- They grow again after a few days.
+const row = (kind, list) => list.map(([x, z], i) => ({ id: kind + i, kind, x, z }));
+export const SPOTS = [
+  ...row('apple', [[-6, 38], [-6, 44], [-6, 50], [10, 43], [10, 49], [16, 45], [16, 51], [4, 52]]), ...row('honey', [[-12, 41], [-13.5, 46], [-11, 51]]),
+  ...row('iron', [[41, -18], [37, -10], [60, -14], [64, 6], [48, 7], [-42, -102]]), ...row('herb', [[-47, -9], [-49, 6], [-63, 3], [-66, -14], [-74, 12], [-56, -20], [-40, 5]]),
+  ...row('reed', [[SW.x - 14, SW.z - 20], [SW.x + 12, SW.z - 20], [57, -20], [46.5, -23], [SW.x - 21, SW.z - 22], [49, 14]]),
+];
+export const GROW = { apple: 3, honey: 4, iron: 5, herb: 3, reed: 3 };
+export const GIVES = { apple: 2, honey: 1, iron: 1, herb: 1, reed: 2 };
+
+// ---- things that are lost ---- where: what is written in the journal once somebody has spoken of it.
+export const LOST = {
+  rope: { x: 17.2, z: -4.6, name: 'A piece of the bell rope', where: 'under the snow behind Agnes’s house, in the east' },
+  clapper: { x: 49.4, z: 3.2, name: 'The bell’s clapper', where: 'by the river, near the mill in the east' },
+  basket: { x: -62, z: -17, name: 'Marta’s basket', where: 'in the Old Wood, north of the forester’s hut' },
+  wrap: { x: -12.2, z: 14.4, name: 'An empty cloth', where: 'by the old woodshed, in the south-west of the village' },
+  book: { x: 11.2, z: 40.3, name: 'The fire book', where: 'at the old cellar on Orchard Hill, in the south' },
+  moon: { x: -61.5, z: -5.2, name: 'A little moon made of iron', where: 'next to the forester’s hut in the Old Wood, in the west' },
+  postbag: { x: -75.5, z: 21, name: 'A postman’s bag', where: 'at the rattlers’ den in the Old Wood, far in the south-west' },
+  oar: { x: SW.x - 19, z: SW.z - 41, name: 'Nell’s oar', where: 'out on the frozen lake, to the west of the rope' },
+  jar: { x: 49.2, z: -2.4, name: 'A jar of running water', where: 'in the river next to the mill, when it has thawed' },
+  parcel: { x: -38, z: -101, name: 'A letter with a mountain stamp', where: 'near the closed gate at Highbell Pass, in the north-west' },
+};
+// Places where something is left for somebody.
+export const ERRANDS = {
+  bread: { x: 1, z: -31, text: 'Leave the bread by the last lamp', where: 'behind the last lamp on the north road' },
+  letter: { x: -43.4, z: -88, text: 'Leave Osk’s letter', where: 'at the stone tower before Highbell Pass, in the north-west' },
+};

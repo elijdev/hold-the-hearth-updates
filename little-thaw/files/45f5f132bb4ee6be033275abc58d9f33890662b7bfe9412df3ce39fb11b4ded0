@@ -1,0 +1,21 @@
+// A village as a short text, to carry it from the page to the app or to another phone.
+// LittleThaw1-<checksum>-<length>-<the save, base64url>. The checksum catches a code that was cut off or changed on the way.
+import { fresh } from './rules.js';
+const HEAD = 'LittleThaw1', sum = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(16).padStart(8, '0'); };
+const kind = v => v === null ? 'none' : Array.isArray(v) ? 'list' : typeof v;
+export function pack(save) {
+  const bytes = new TextEncoder().encode(JSON.stringify(save)); let raw = ''; for (const b of bytes) raw += String.fromCharCode(b);
+  const body = btoa(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return `${HEAD}-${sum(body)}-${body.length}-${body}`;
+}
+// Gives { save }, or { why } in words for the player. Text around the code and line breaks inside it do no harm.
+export function unpack(text) {
+  const t = String(text || '').replace(/\s+/g, ''), m = /LittleThaw1-([0-9a-f]{8})-(\d{1,6})-/.exec(t); if (!m) return { why: t ? 'This is not a village code. It starts with LittleThaw1.' : 'There is no code here yet.' };
+  const body = t.slice(m.index + m[0].length, m.index + m[0].length + +m[2]); if (body.length < +m[2]) return { why: 'The end of the code is missing. Please copy the whole code again.' };
+  if (sum(body) !== m[1]) return { why: 'Something in this code has changed on the way. Please copy it again.' };
+  try {
+    const save = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))), f = fresh();
+    if (kind(save) !== 'object' || !(save.day >= 1) || Object.keys(f).some(k => k in save && f[k] !== null && kind(save[k]) !== kind(f[k]))) return { why: 'There is no village in this code.' };
+    if ((save.v || 1) > f.v) return { why: 'This village comes from a newer version of the game. Please update the game here first.' };
+    return { save };
+  } catch { return { why: 'There is no village in this code.' }; }
+}

@@ -1,0 +1,342 @@
+// Everything that is said in Little Thaw, and what is seen while it is said.
+//
+// A line: { who, say, do }. `do` holds stage directions, the same as in Three Fires Left (stage.js): [who, action, ...]. 'cam' says where to look and how close.
+// `pick` in place of `say` lets the player choose what Kit answers: [[words, lines that follow], ...].
+// Style (Jao's choice): warm and clear. Full simple sentences, each reply answers the last one, people say how they feel.
+//
+// The truth, so that no line ever contradicts it: nine winters ago Joss, Osk's son, had the watch. Agnes, Marta and Osk had each taken a little of the wood,
+// and nobody told him. The fire went out. He woke his father first ("If you can't keep a fire, what can you keep?"), then asked Marta, who told him to go
+// to the next village for a flame. Agnes rang the bell for three nights and then fell asleep. Each of them thinks it was their own fault, and nobody ever said so.
+
+const near = [0, 2.4], left = [-3, -2.2], door = [2.4, 3];
+
+// ---- the first night ----
+export const ARRIVE = [
+  { who: '', say: 'Little Thaw. Nobody has lit a fire here for nine winters.', do: [['cam', 'to', [0, 0], 0.2], ['kit', 'walk', [3.4, 4.4]], ['otter', 'walk', [1.2, 5.2]]] },
+  { who: 'kit', say: "This is the place, otter cat. There's no smoke, no light and no bell. Ash said I would know it when I saw it.", do: [['cam', 'to', 'kit', 0.5]] },
+  { who: 'kit', say: 'First, the chair. There always has to be one for somebody who comes late.', do: [['cam', 'to', [2.4, 3.4], 0.5], ['kit', 'putdown', 'late', [2.75, 2.75]]] },
+  { who: 'kit', say: 'And now the fire. I carried this flame all the way from home. It took me nine days.', do: [['cam', 'to', [0.8, 3], 0.5], ['kit', 'take', 'taper'], ['kit', 'walk', [0.4, 3.6]], ['kit', 'face', 'fire']] },
+  { who: '', say: '', do: [['cam', 'to', [0, 0]], ['kit', 'drop', 'taper', [0, 0]], ['wait', 1.6], ['world', 'light']] },
+  { who: '', say: '', do: [['cam', 'to', [0, 0]], ['world', 'thaw'], ['kit', 'warm']] },
+  { who: 'agnes', say: 'Who is there? Who lit that fire?', do: [['cam', 'to', [4, 2.4], 0.2], ['agnes', 'walk', [5.6, 1.9]], ['kit', 'face', 'agnes']] },
+  { who: 'kit', say: 'Good evening! My name is Kit. I light fires in villages that have lost theirs.', do: [['cam', 'to', [2.6, 2.6], 0.5], ['kit', 'wave', 'agnes']] },
+  { who: 'osk', say: "We didn't ask for a fire.", do: [['cam', 'to', [-1.6, 2], 0.2], ['osk', 'walk', [-5.4, 2.2]], ['kit', 'face', 'osk']] },
+  { who: 'marta', say: 'Oh, Osk, please. My hands are warm! When were your hands last warm?', do: [['cam', 'to', [-1, 1.4]], ['marta', 'walk', [-1.7, 5]], ['marta', 'warm']] },
+  { who: 'osk', say: 'A fire needs somebody to watch it all night. We know how that ends.', do: [['cam', 'to', 'osk', 0.5], ['osk', 'shake']] },
+  { who: 'kit', say: 'Then I will watch it tonight. Would you like to sit down with me?', do: [['cam', 'to', [0, 2.6], 0.2]] },
+  { who: 'marta', say: "We don't sit together any more, dear. We haven't done that for a very long time.", do: [['cam', 'to', [-1, 3], 0.5], ['marta', 'shake']] },
+  { who: 'agnes', say: 'Who is that chair for?', do: [['cam', 'to', [4, 2.4], 0.5], ['agnes', 'point', 'late']] },
+  { who: 'kit', say: "It's for whoever is late.", do: [['cam', 'to', [2.4, 2.6], 0.5], ['kit', 'face', 'agnes']] },
+  { who: 'agnes', say: 'Take it away. Please.', do: [['cam', 'to', 'agnes', 0.8], ['agnes', 'slump']] },
+  { who: 'osk', say: 'No. Leave it where it is.', do: [['cam', 'to', 'osk', 0.8]] },
+  { who: '', say: '', do: [['cam', 'to', [0, 1]], ['agnes', 'rest'], ['marta', 'rest'], ['agnes', 'leave', [12.1, 0.6]], ['osk', 'leave', [-7.7, -3.6]], ['marta', 'leave', [7.9, -3.2]], ['wait', 2.4]] },
+  { who: 'kit', say: 'Three people, three houses, and nobody says good night. What happened here, otter cat?', do: [['cam', 'to', [0.6, 4], 0.5], ['otter', 'walk', [1.4, 4.8]], ['kit', 'face', 'otter']] },
+];
+
+export const FIRST_MORNING = [
+  { who: 'marta', say: 'Good morning, Kit! You kept it burning all night long.', do: [['cam', 'to', near, 0.5], ['marta', 'walk', [-1.2, 5]], ['kit', 'face', 'marta']] },
+  { who: 'kit', say: 'It only needs wood and a little company.', do: [['cam', 'to', near, 0.5], ['kit', 'nod']] },
+  { who: 'marta', say: 'Here are some turnip seeds. Nothing has grown here for years, but the ground near your fire is soft again.', do: [['cam', 'to', near, 0.5], ['marta', 'give', 'sack', 'kit']] },
+  { who: 'marta', say: 'The garden is over there. The bigger the fire is, the more of the snow will melt.', do: [['cam', 'to', [-4.6, 5]], ['marta', 'point', [-8, 6.5]]] },
+];
+
+// The first evening Kit sits alone.
+export const ALONE = [
+  { who: 'kit', say: "They're all watching us from their windows. I saw Marta's curtain move.", do: [['cam', 'to', [3.2, 2], 0.2]] },
+  { who: '', say: '', do: [['cam', 'to', [0, -8]], ['cold', 'come', [0.4, -8.2]]] },
+  { who: 'kit', say: "Hello! Are you cold? You can come closer. We have a fire now!", do: [['cam', 'to', [1.6, -3.6]], ['kit', 'stand'], ['kit', 'face', 'cold'], ['kit', 'wave', 'cold']] },
+  { who: 'cold', say: 'Too late.', do: [['cam', 'to', 'cold', 0.5], ['cold', 'shake']] },
+  { who: '', say: '', do: [['cam', 'to', [0.4, -8]], ['cold', 'leave', [0, -20]]] },
+  { who: 'kit', say: "Too late for what? He looked at the chair, otter cat. I'm sure he did.", do: [['cam', 'to', [2.4, 2.6], 0.2], ['kit', 'face', 'otter']] },
+  { who: 'kit', say: "I'll cook something warm tomorrow. Nobody should walk around in the snow with an empty stomach.", do: [['cam', 'to', [2, 2.8], 0.5], ['kit', 'nod']] },
+];
+
+// ---- stories by the fire ---- Three evenings for each pair. What each of them needs is in PAIRS in rules.js.
+export const STORIES = {
+  osk_agnes: [[
+    { who: 'osk', say: "I haven't heard your bell for nine years, Agnes.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: "It's cracked. You know that. You live thirty steps away from it.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'osk', say: "I'm a smith. I could have mended it.", do: [['cam', 'to', 'osk', 0.5]] },
+    { who: 'agnes', say: 'You never offered.', do: [['cam', 'to', 'agnes', 0.5]] },
+    { who: 'osk', say: 'You never asked me.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'kit', say: 'Would you like him to mend it, Agnes?', do: [['cam', 'to', [0, 2.2]]] },
+    { who: 'agnes', say: 'I used to ring it every night, when the next person came to watch the fire. If nobody watches, nobody needs a bell.', do: [['cam', 'to', 'agnes', 0.5]] },
+    { who: 'osk', say: "Somebody is watching now. Give me the clapper, and I'll see what I can do.", do: [['cam', 'to', left, 0.5], ['osk', 'nod']] },
+    { who: 'agnes', say: "I don't have it. It fell off on the last night, and the snow covered it. It must be somewhere behind my house.", do: [['cam', 'to', left, 0.5], ['agnes', 'shake']] },
+    { who: 'osk', say: "Then Kit can look for it. And take this oil with you, Kit. There are four lamps on the north road. I don't like it when it's dark there.", do: [['cam', 'to', [0, 2.2]], ['osk', 'point', [0, -14]]] },
+    { who: 'kit', say: 'Who are the lamps for, Osk?', do: [['cam', 'to', [0, 2.2]]] },
+    { who: 'osk', say: "Nobody. I just don't like the dark.", do: [['cam', 'to', 'osk', 0.8]] },
+  ], [
+    { who: 'agnes', say: 'This tea smells like my mother’s kitchen.', with: { agnes: 'bowl', osk: 'bowl' }, do: [['cam', 'to', left, 0.5]] },
+    { who: 'osk', say: "It smells like medicine. But it's good medicine.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: 'Do you sleep well, Osk?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'osk', say: 'No.', do: [['cam', 'to', 'osk', 0.5]] },
+    { who: 'agnes', say: 'I thought so. I see the light in your forge at three in the morning.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'osk', say: "And I see the candle in your window. I always think: Good, I'm not the only one.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: 'For nine years, we have both been awake at the same time, thirty steps away from each other.', do: [['cam', 'to', 'agnes', 0.5]] },
+    { who: 'kit', say: 'You could have played cards.', do: [['cam', 'to', [0, 2.2]]] },
+    { who: 'osk', say: 'What do you listen for, when you sit at your window?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: 'For footsteps in the snow. And you?', do: [['cam', 'to', 'agnes', 0.8]] },
+    { who: 'osk', say: 'I make nails, so that I do not have to listen.', do: [['cam', 'to', 'osk', 0.8]] },
+    { who: 'agnes', say: 'Come over the next time. I have two cups. I do not have a second pair of hands, but I have two cups.', do: [['cam', 'to', left, 0.5], ['osk', 'nod']] },
+  ], [
+    { who: 'kit', say: 'I found the clapper, Agnes! It was lying on the bank of the river.', do: [['cam', 'to', [0, 2.2]], ['kit', 'hold', 'clapper']] },
+    { who: 'osk', say: 'By the river? That is a long way for a clapper. But I can put it back tomorrow. The bell will be as good as new.', do: [['cam', 'to', left, 0.2], ['kit', 'give', 'osk'], ['osk', 'nod']] },
+    { who: 'agnes', say: "Please don't be kind to me yet, Osk. There's something I have to tell you first.", do: [['cam', 'to', left, 0.5], ['kit', 'sit', 'stool2']] },
+    { who: 'agnes', say: 'It did not fall off. I threw it into the river, because I could not listen to it any more.', do: [['cam', 'to', 'agnes', 0.5]] },
+    { who: 'osk', say: 'You? But you loved that bell.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: 'When Joss walked into the storm, I rang the bell for him. I thought that if he could hear it, he could find his way home.', do: [['cam', 'to', 'agnes', 0.5]] },
+    { who: 'osk', say: 'I know. I heard you. You rang it for three nights.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: 'On the third night, my arms hurt so much that I stopped. I only wanted to rest for a moment.', do: [['cam', 'to', 'agnes', 0.5]] },
+    { who: 'agnes', say: 'When I woke up, it was morning. What if he was walking towards the bell, Osk? What if he was almost home?', do: [['cam', 'to', 'agnes', 0.8], ['agnes', 'slump']] },
+    { who: '', say: '', do: [['cam', 'to', [0, 1.4]]] },
+    { who: 'osk', say: 'I was glad when it stopped.', do: [['cam', 'to', 'osk', 0.8]] },
+    { who: 'agnes', say: 'Glad?', do: [['cam', 'to', left, 0.5], ['agnes', 'rest']] },
+    { who: 'osk', say: "Every time it rang, I ran to the door. And every time, there was nobody there. I couldn't do it any more.", do: [['cam', 'to', 'osk', 0.5], ['osk', 'shake']] },
+    { who: 'osk', say: 'You rang for my son for three nights, with your own two hands. And I never even said thank you.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'osk', say: 'Thank you, Agnes.', do: [['cam', 'to', left, 0.8]] },
+    { who: 'agnes', say: 'Bring two hammers tomorrow. I want to help you mend it.', do: [['cam', 'to', left, 0.5], ['agnes', 'nod']] },
+  ]],
+  marta_osk: [[
+    { who: 'marta', say: "Here is yours, Osk. And here is yours, Kit. And here... Oh. I've done it again.", do: [['cam', 'to', left, 0.2], ['marta', 'hold', 'blue'], ['marta', 'look', 'blue']] },
+    { who: 'kit', say: 'You filled one bowl too many.', do: [['cam', 'to', [0, 2.2]]] },
+    { who: 'marta', say: "I always do. It's only a habit. I'm getting old.", do: [['cam', 'to', 'marta', 0.5]] },
+    { who: 'osk', say: "That's the blue bowl.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'marta', say: "Is it? I didn't notice.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'osk', say: "It's his bowl. He always burned his tongue, because he could never wait.", do: [['cam', 'to', 'osk', 0.5]] },
+    { who: 'marta', say: 'And then he said it was the fault of the stew! Every single time!', do: [['cam', 'to', left, 0.5], ['marta', 'cheer']] },
+    { who: 'kit', say: 'Who are you talking about?', do: [['cam', 'to', [0, 2.2]]] },
+    { who: 'osk', say: 'Joss. My son.', do: [['cam', 'to', 'osk', 0.8]] },
+    { who: 'osk', say: "He watched the fire on the last night. It went out, and he went away. That's all there is to say.", do: [['cam', 'to', 'osk', 0.5], ['osk', 'slump']] },
+    { who: 'marta', say: "That's not all, Osk. But it's late, and the stew was good. Let's stop there for tonight.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'marta', say: 'Kit, he had my basket with him, the one with the red cloth. If you ever go to the Old Wood, would you look for it?', do: [['cam', 'to', [0, 2.2]], ['marta', 'point', [-14, 1]]] },
+  ], [
+    { who: 'osk', say: 'Apple cake. You have not made this since...', with: { osk: 'bowl', marta: 'bowl' }, do: [['cam', 'to', left, 0.5]] },
+    { who: 'marta', say: 'Since his birthday. You can say it, Osk. It is only a word.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'osk', say: 'He would have been twenty the next day. I had a present for him.', do: [['cam', 'to', 'osk', 0.5]] },
+    { who: 'marta', say: 'What was it?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'osk', say: 'It does not matter any more.', do: [['cam', 'to', 'osk', 0.5], ['osk', 'shake']] },
+    { who: 'marta', say: 'Do you remember his seventh birthday? He wanted a horse, and you made him one out of iron.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'osk', say: 'He could not even lift it. So he said that it was sleeping.', do: [['cam', 'to', 'osk', 0.8]] },
+    { who: 'marta', say: 'He put a blanket on it! In the middle of the summer!', do: [['cam', 'to', left, 0.5], ['marta', 'cheer']] },
+    { who: 'osk', say: 'It still stands behind the forge. The blanket is still on it.', do: [['cam', 'to', 'osk', 0.8]] },
+    { who: 'kit', say: "I'd like to meet somebody who puts a blanket on a horse made of iron.", do: [['cam', 'to', [0, 2.2]]] },
+    { who: 'marta', say: 'You would have liked him, Kit. Everybody did. That was never the problem.', do: [['cam', 'to', left, 0.5]] },
+  ], [
+    { who: 'marta', say: "That's my basket! And the cloth is still red.", do: [['cam', 'to', [0, 0]], ['kit', 'hold', 'basket'], ['kit', 'give', 'marta']] },
+    { who: 'kit', say: 'There was nothing inside but crumbs.', do: [['cam', 'to', [0, 0]]] },
+    { who: 'marta', say: "Then he ate the bread. Oh, I'm so glad that he ate the bread.", do: [['kit', 'sit', 'stool2'], ['cam', 'to', 'marta', 0.8]] },
+    { who: 'osk', say: 'You gave him bread? You saw him that night?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'marta', say: 'He knocked on my window. He said the fire was out, and that he wanted to fetch a new flame from the next village.', do: [['cam', 'to', 'marta', 0.5]] },
+    { who: 'marta', say: 'He asked me if he should go. And I said yes, Osk. I sent him out into that storm.', do: [['cam', 'to', left, 0.5], ['marta', 'slump']] },
+    { who: 'marta', say: "He said: Keep my soup warm, Marta. I'll be back before it gets cold.", do: [['cam', 'to', 'marta', 0.8]] },
+    { who: '', say: '', do: [['cam', 'to', [0, 1.4]]] },
+    { who: 'osk', say: 'He came to me first.', do: [['cam', 'to', 'osk', 0.8]] },
+    { who: 'marta', say: 'What?', do: [['cam', 'to', left, 0.5], ['marta', 'rest']] },
+    { who: 'osk', say: "He woke me up and told me. And I said to him: If you can't keep a fire, what can you keep?", do: [['cam', 'to', 'osk', 0.5]] },
+    { who: 'osk', say: 'That was the last thing I ever said to him.', do: [['cam', 'to', 'osk', 0.8], ['osk', 'slump']] },
+    { who: 'marta', say: 'Oh, Osk. Have you carried that around all alone for nine years?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'kit', say: 'It was the last thing you said. But only until you say something else to him.', do: [['cam', 'to', [0, 2.2]]] },
+  ]],
+  agnes_marta: [[
+    { who: 'kit', say: 'You two live next door to each other, but I have never seen you talk.', do: [['cam', 'to', [0, 2.2]]] },
+    { who: 'agnes', say: "Marta is angry with me. I don't want to bother her.", do: [['cam', 'to', 'agnes', 0.5]] },
+    { who: 'marta', say: "I'm not angry with you! You are angry with me!", do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: 'Me? Why would I be angry with you?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'marta', say: 'You never came over for supper again. Not even once.', do: [['cam', 'to', 'marta', 0.5]] },
+    { who: 'agnes', say: 'You never put a light in your window again. I thought it meant that I should stay away.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'marta', say: "I was ashamed, Agnes. I couldn't look at anybody.", do: [['cam', 'to', 'marta', 0.8]] },
+    { who: 'agnes', say: 'So was I.', do: [['cam', 'to', 'agnes', 0.8]] },
+    { who: 'kit', say: 'So you were both ashamed, and you both waited for the other one? For nine years?', do: [['cam', 'to', [0, 2.2]]] },
+    { who: 'marta', say: 'When you say it like that, it sounds very silly.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: 'What were you ashamed of, Marta?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'marta', say: 'Ask me another night. Tonight, I just want to sit next to you and eat berries.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: 'Kit, there was a book. Everybody who watched the fire wrote something in it. It must still be by the old woodshed.', do: [['cam', 'to', [0, 2.2]], ['agnes', 'point', [-11, 11]]] },
+  ], [
+    { who: 'agnes', say: 'You put a light in your window last night.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'marta', say: 'Did you see it? I was hoping that you would see it.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: 'I stood in front of your door for ten minutes. And then I went home again.', do: [['cam', 'to', 'agnes', 0.5]] },
+    { who: 'marta', say: 'Why did you not knock?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: 'I had nothing with me. No cake, no flowers. I thought that I could not come with empty hands after nine years.', do: [['cam', 'to', 'agnes', 0.5]] },
+    { who: 'marta', say: 'Agnes. I was standing on the other side of the door. I heard you breathing.', do: [['cam', 'to', 'marta', 0.8]] },
+    { who: 'agnes', say: 'And why did you not open it?', do: [['cam', 'to', left, 0.5]] },
+    { who: 'marta', say: 'I had not swept the floor!', do: [['cam', 'to', left, 0.5]] },
+    { who: 'agnes', say: 'We are two very silly old women.', do: [['cam', 'to', left, 0.5], ['agnes', 'cheer']] },
+    { who: 'marta', say: 'There is something else that I should tell you. It is about that book. But I am not brave enough yet.', do: [['cam', 'to', 'marta', 0.8]] },
+    { who: 'agnes', say: 'Then I will bring empty hands tomorrow, and you will not sweep the floor. And we will practise being brave.', do: [['cam', 'to', left, 0.5], ['agnes', 'nod']] },
+  ], [
+    { who: 'kit', say: 'I found the fire book. The last page is from that night. Shall I read it to you?', do: [['cam', 'to', [0, 2.2]], ['kit', 'hold', 'book']] },
+    { who: 'marta', say: 'I hid it, Agnes. I read the last page nine years ago, and I was too much of a coward to show it to you.', do: [['cam', 'to', left, 0.5], ['marta', 'slump']] },
+    { who: 'agnes', say: 'Read it, please, Kit. I think we have all waited long enough.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'kit', say: 'It says: Twelve logs for tonight. That will last until the morning. Joss.', do: [['cam', 'to', 'kit', 0.5]] },
+    { who: 'kit', say: "Then the writing changes. It says: I took one for my cold room. Only one. Agnes.", do: [['cam', 'to', 'kit', 0.5]] },
+    { who: 'agnes', say: "My window was broken. I didn't think that one log would matter.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'kit', say: 'I took one for the oven. Only one. Marta.', do: [['cam', 'to', 'kit', 0.5]] },
+    { who: 'marta', say: 'I was baking bread for everybody. I thought one log would not matter, either.', do: [['cam', 'to', left, 0.5]] },
+    { who: 'kit', say: 'And here: I took four for the forge. Osk.', do: [['cam', 'to', 'kit', 0.5]] },
+    { who: 'osk', say: 'I was making a lantern for him. It was his birthday the next day.', do: [['cam', 'to', 'osk', 0.5]] },
+    { who: 'kit', say: 'Twelve logs, take away six. That is not enough until the morning.', do: [['cam', 'to', [0, 2]]] },
+    { who: 'marta', say: "So he didn't let the fire go out. We took the wood, and nobody told him.", do: [['cam', 'to', left, 0.5]] },
+    { who: 'kit', say: "He wrote one more line. The wood is gone. I don't want to wake anybody. I will find some.", do: [['cam', 'to', 'kit', 0.8]] },
+    { who: 'agnes', say: 'All these years, each of us thought it was our own secret. And he thought it was all his fault.', do: [['cam', 'to', left, 0.5], ['agnes', 'slump']] },
+    { who: 'osk', say: 'Kit. The stranger who comes to the edge of the light. Is he carrying something?', do: [['cam', 'to', [0, 0]]] },
+    { who: 'kit', say: 'Yes. A lantern, but there is no light in it. It has a little moon cut into the door.', do: [['cam', 'to', 'kit', 0.5]] },
+    { who: 'osk', say: 'I made that moon.', do: [['cam', 'to', 'osk', 0.8]] },
+    { who: 'agnes', say: "Then we know what to do. Kit, light every lamp on the north road. And I'll ring the bell.", do: [['cam', 'to', [0, 2.2]], ['agnes', 'rest'], ['agnes', 'nod']] },
+  ]],
+};
+
+// What Agnes says at the end of the last story if Kit has already lit all four lamps.
+export const ALREADY = { who: 'agnes', say: "Then we know what to do. The lamps on the north road are all burning. Tomorrow evening, I'll ring the bell.", do: [['cam', 'to', [0, 2.2]], ['agnes', 'rest'], ['agnes', 'nod']] };
+
+// ---- somebody at the edge of the light ---- When he comes is in VISIT in rules.js.
+export const VISITS = [[
+  { who: '', say: '', do: [['cam', 'to', [0, -7.6]], ['cold', 'come', [0.4, -7.8]]] },
+  { who: 'kit', say: 'You came back! Did you like the supper I left for you?', do: [['cam', 'to', [-0.7, -6.4]], ['kit', 'walk', [-1.9, -5.4]], ['kit', 'face', 'cold']] },
+  { who: 'cold', say: 'It was warm.', do: [['cam', 'to', 'cold', 0.5], ['cold', 'nod']] },
+  { who: 'kit', say: 'You can sit down with us. That chair is free.', do: [['cam', 'to', [-0.7, -6.4], 0.2], ['kit', 'point', 'late']] },
+  { who: 'cold', say: "It can't be for me. I'm much too late.", do: [['cam', 'to', 'cold', 0.5]] },
+  { who: 'kit', say: "But that's exactly who it's for!", do: [['cam', 'to', [-0.7, -6.4], 0.2]] },
+  { who: '', say: '', do: [['cam', 'to', [0.4, -8]], ['cold', 'shake'], ['wait', 1], ['cold', 'leave', [0, -20]]] },
+  { who: 'kit', say: "He's carrying a lantern. But there's no light in it.", do: [['cam', 'to', [-1.8, -5.4], 0.5]] },
+], [
+  { who: '', say: '', do: [['cam', 'to', [0, -6.4]], ['cold', 'come', [0.4, -6.6]]] },
+  { who: 'cold', say: 'Is the fire still angry?', do: [['cam', 'to', 'cold', 0.5]] },
+  { who: 'kit', say: "Fires don't get angry. They only get hungry.", do: [['cam', 'to', [-0.7, -5.6], 0.2], ['kit', 'walk', [-1.9, -4.9]], ['kit', 'face', 'cold']] },
+  { who: 'cold', say: 'I had to look after one, once. I turned around for a moment, and it was gone.', do: [['cam', 'to', [-0.7, -5.6], 0.5]] },
+  { who: 'kit', pick: [
+    ['That can happen to anybody.', [{ who: 'cold', say: "It didn't happen to anybody. It happened to me.", do: [['cam', 'to', 'cold', 0.5], ['cold', 'shake']] }]],
+    ['Were you all alone?', [{ who: 'cold', say: "Everybody was asleep. I didn't want to wake them again.", do: [['cam', 'to', 'cold', 0.5]] }]],
+  ], do: [['cam', 'to', [-0.7, -5.6], 0.5]] },
+  { who: 'cold', say: 'I went to find a new flame. I have been looking for such a long time.', do: [['cam', 'to', 'cold', 0.5]] },
+  { who: 'kit', say: 'There is a flame right here. You can have some of ours.', do: [['cam', 'to', [-0.7, -5.6], 0.2], ['kit', 'point', 'fire']] },
+  { who: 'cold', say: 'That one is for people who can look after it.', do: [['cam', 'to', 'cold', 0.5]] },
+  { who: '', say: '', do: [['cam', 'to', [0.4, -8]], ['cold', 'leave', [0, -20]]] },
+], [
+  { who: '', say: '', do: [['cam', 'to', [0, -5.6]], ['cold', 'come', [0.4, -5.8]]] },
+  { who: 'cold', say: 'There was a letter under my stones. I can’t read it. It is too dark where I am.', do: [['cam', 'to', 'cold', 0.5]] },
+  { who: 'kit', say: 'It is for you. I helped to write it. What is your name?', do: [['cam', 'to', [-0.5, -5.1], 0.2], ['kit', 'walk', [-1.5, -4.7]], ['kit', 'face', 'cold']] },
+  { who: 'cold', say: "I don't remember. I only remember what somebody said to me.", do: [['cam', 'to', 'cold', 0.5]] },
+  { who: 'kit', say: 'What did they say?', do: [['cam', 'to', [-0.5, -5.1], 0.5]] },
+  { who: 'cold', say: "If you can't keep a fire, what can you keep?", do: [['cam', 'to', 'cold', 0.8], ['cold', 'slump']] },
+  { who: '', say: '', do: [['cam', 'to', [-1.4, -4.6], 0.5]] },
+  { who: 'kit', say: 'I know who said that. And I know what it says in your letter: I was wrong. Come home, even if it is late.', do: [['cam', 'to', [-0.5, -5.1], 0.5]] },
+  { who: 'cold', say: 'Nobody waits for nine winters.', do: [['cam', 'to', 'cold', 0.5], ['cold', 'rest'], ['cold', 'shake']] },
+  { who: 'kit', say: 'Somebody here fills one bowl too many every evening. And somebody keeps oil for four lamps that nobody uses.', do: [['cam', 'to', [-0.5, -5.1], 0.5]] },
+  { who: 'kit', say: 'If the road was bright, and if you heard a bell, would you come home?', do: [['cam', 'to', [-0.5, -5.1], 0.2]] },
+  { who: 'cold', say: 'If I heard the bell, I would know that it was not too late.', do: [['cam', 'to', 'cold', 0.5]] },
+  { who: '', say: '', do: [['cam', 'to', [0.4, -8]], ['cold', 'leave', [0, -20]]] },
+]];
+
+// ---- somebody in the turnips ----
+export const BUTTON = [
+  { who: 'kit', say: "Otter cat, look! There's somebody in our garden!", do: [['cam', 'to', [-6.6, 7]], ['kit', 'walk', [-4.4, 7.2]], ['kit', 'face', 'button'], ['otter', 'walk', [-3.4, 8]]] },
+  { who: 'button', say: "I didn't take any! I was only sitting here. The ground is warm.", do: [['cam', 'to', 'button', 0.8], ['button', 'shake']] },
+  { who: 'kit', say: "You're a rattler! I grew up with rattlers. You don't have to be afraid of me.", do: [['cam', 'to', [-5.6, 7.2], 0.5]] },
+  { who: 'kit', say: 'What is your name?', do: [['cam', 'to', [-5.6, 7.2], 0.5]] },
+  { who: 'button', say: 'I had one, but I lost it. Do I need a name to stay here?', do: [['cam', 'to', 'button', 0.8]] },
+  { who: 'kit', pick: [
+    ["No. You can stay without one.", [{ who: 'button', say: 'Really? Then I would like to have one. I like buttons.', do: [['cam', 'to', 'button', 0.8], ['button', 'jump']] }]],
+    ['We can find you a new one. What do you like?', [{ who: 'button', say: 'Buttons! I found two of them in the snow.', do: [['cam', 'to', 'button', 0.8], ['button', 'jump']] }]],
+  ], do: [['cam', 'to', [-5.6, 7.2], 0.5]] },
+  { who: 'kit', say: 'Then your name is Button. Welcome to Little Thaw, Button!', do: [['cam', 'to', [-5.6, 7.2], 0.5], ['kit', 'cheer']] },
+  { who: 'button', say: "I'll bring you wood every morning! I'm very good at finding sticks. Most of my friends look like sticks.", do: [['cam', 'to', 'button', 0.5], ['button', 'cheer']] },
+];
+
+// ---- the last evening of this chapter ----
+export const FINALE = [
+  { who: 'agnes', say: "I'm ready. My arms are older now, but they have had a very long rest.", do: [['cam', 'to', [4, -8.6], 0.5]] },
+  { who: '', say: '', do: [['cam', 'to', [4, -9]], ['agnes', 'turn', 180], ['agnes', 'raise'], ['world', 'ring'], ['agnes', 'raise']] },
+  { who: 'marta', say: "Listen. I had forgotten how beautiful it sounds.", do: [['cam', 'to', [-1.6, -4.6], 0.2]] },
+  { who: '', say: '', do: [['cam', 'to', [0, -14]], ['world', 'ring'], ['cold', 'come', [0, -9.4]], ['wait', 1], ['cam', 'to', 'cold']] },
+  { who: 'kit', say: 'There he is! He is walking towards the bell!', do: [['cam', 'to', [0, -6.6]], ['kit', 'point', 'cold']] },
+  { who: 'cold', say: 'I heard it. I thought it had stopped.', do: [['cam', 'to', [2, -9], 0.2], ['cold', 'face', 'agnes']] },
+  { who: 'agnes', say: "It did stop, and I'm so sorry. I will never stop again before you are home.", do: [['cam', 'to', [2.6, -9], 0.2], ['agnes', 'face', 'cold']] },
+  { who: 'cold', say: 'I let the fire go out.', do: [['cam', 'to', 'cold', 0.8]] },
+  { who: 'osk', say: 'No, Joss. We took your wood, all three of us. One log here, one log there. We never told you.', do: [['cam', 'to', [-0.6, -8], 0.2], ['osk', 'walk', [-1.2, -8.2]], ['osk', 'face', 'cold']] },
+  { who: 'osk', say: "And I said a terrible thing to you. It wasn't true that night, and it has never been true.", do: [['cam', 'to', [-0.6, -8.8], 0.5]] },
+  { who: 'osk', say: 'You carried that lantern for nine winters, with no light in it. Nobody ever kept anything better than that.', do: [['cam', 'to', [-0.6, -8.8], 0.5]] },
+  { who: 'cold', say: 'Father?', do: [['cam', 'to', 'cold', 0.8]] },
+  { who: '', say: '', do: [['cam', 'to', [-0.4, -9], 0.5], ['cold', 'thaw', 'joss']] },
+  { who: 'joss', say: 'My hands are warm.', do: [['cam', 'to', 'joss', 0.8]] },
+  { who: 'osk', say: "Come and sit down, my boy. There's a chair for you.", do: [['cam', 'to', [-0.6, -8.8], 0.5], ['osk', 'give', 'joss']] },
+];
+export const FINALE2 = [
+  { who: 'marta', say: 'Here. The blue bowl. I kept it warm for you.', do: [['cam', 'to', [1.6, 3.2], 0.2], ['marta', 'hold', 'blue'], ['marta', 'give', 'joss']] },
+  { who: 'joss', say: 'I told you that I would be back before it got cold.', do: [['cam', 'to', [2.2, 3], 0.5]] },
+  { who: 'marta', say: 'And you are. I warmed it up again every single evening.', do: [['cam', 'to', [2.2, 3], 0.5], ['marta', 'nod']] },
+  { who: 'joss', say: "Ow! It's hot!", do: [['cam', 'to', 'joss', 0.8], ['joss', 'shake']] },
+  { who: 'osk', say: 'He never could wait!', do: [['cam', 'to', [0.6, 2.8]], ['osk', 'cheer'], ['agnes', 'cheer'], ['marta', 'cheer']] },
+  { who: 'kit', say: 'Now the chair is taken. That means we need another one.', do: [['cam', 'to', [0, 4]], ['kit', 'carry', 'next', [-0.9, 4.3]]] },
+  { who: 'agnes', say: 'Who is that one for?', do: [['cam', 'to', [-1, 3.6], 0.2]] },
+  { who: 'osk', say: "It's for whoever is late.", do: [['cam', 'to', [0, 3], 0.2], ['osk', 'nod']] },
+  { who: '', say: 'That night, somebody far away looked up and counted the stars. There was one more than the night before.', do: [['stars', 'show', 4], ['wait', 2.6], ['stars', 'show', 5]] },
+  { who: '', say: '', do: [['stars', 'hide'], ['cam', 'to', [0, 1]]] },
+];
+
+// ---- a quiet evening ---- when nobody has a story yet
+export const QUIET = {
+  osk_agnes: [[{ who: 'osk', say: 'Cold night.', do: [['cam', 'to', left, 0.5]] }, { who: 'agnes', say: "It's less cold than last night.", do: [['cam', 'to', left, 0.5]] }, { who: 'osk', say: "Hm. That's true.", do: [['cam', 'to', 'osk', 0.5], ['osk', 'nod']] }],
+    [{ who: 'agnes', say: 'Your hammer woke me up this morning, Osk.', do: [['cam', 'to', left, 0.5]] }, { who: 'osk', say: "I'm sorry. I'll start later tomorrow.", do: [['cam', 'to', left, 0.5]] }, { who: 'agnes', say: "Please don't. I like to know that somebody is there.", do: [['cam', 'to', 'agnes', 0.5]] }],
+    [{ who: 'agnes', say: 'You have a hole in your sleeve, Osk.', do: [['cam', 'to', left, 0.5]] }, { who: 'osk', say: 'It lets the smoke out.', do: [['cam', 'to', 'osk', 0.5]] }, { who: 'agnes', say: 'Give it to me tomorrow. I will close it, and you will have to find another way for the smoke.', do: [['cam', 'to', left, 0.5]] }],
+    [{ who: 'osk', say: 'That star was not there yesterday.', do: [['cam', 'to', left, 0.5]] }, { who: 'agnes', say: 'It was, Osk. You just never look up.', do: [['cam', 'to', 'agnes', 0.5]] }]],
+  marta_osk: [[{ who: 'marta', say: "You're too thin, Osk.", do: [['cam', 'to', left, 0.5]] }, { who: 'osk', say: 'Nobody has ever said that to me before.', do: [['cam', 'to', left, 0.5]] }, { who: 'marta', say: "Well, I'm a cook. To me, everybody is too thin.", do: [['cam', 'to', 'marta', 0.5]] }],
+    [{ who: 'osk', say: 'Is your door still sticking, Marta?', do: [['cam', 'to', left, 0.5]] }, { who: 'marta', say: 'It has been sticking for nine years. I got used to it.', do: [['cam', 'to', left, 0.5]] }, { who: 'osk', say: "I'll come by tomorrow and mend it.", do: [['cam', 'to', 'osk', 0.5], ['osk', 'nod']] }],
+    [{ who: 'marta', say: 'You mended my door! It does not make a sound any more.', do: [['cam', 'to', left, 0.5]] }, { who: 'osk', say: 'Is that good?', do: [['cam', 'to', left, 0.5]] }, { who: 'marta', say: 'Now I never know when somebody comes in. Please make it squeak a little.', do: [['cam', 'to', 'marta', 0.5]] }],
+    [{ who: 'osk', say: 'Is there more?', do: [['cam', 'to', left, 0.5]] }, { who: 'marta', say: 'Osk! You asked for more! You have never asked for more!', do: [['cam', 'to', 'marta', 0.5]] }, { who: 'osk', say: 'Forget it.', do: [['cam', 'to', left, 0.5]] }, { who: 'marta', say: 'Never in my life.', do: [['cam', 'to', left, 0.5]] }]],
+  agnes_marta: [[{ who: 'marta', say: 'Do you see how high the sparks are flying?', do: [['cam', 'to', [0, 1.6]]] }, { who: 'agnes', say: 'When I was little, I thought that sparks became stars.', do: [['cam', 'to', left, 0.5]] }, { who: 'kit', say: 'Where I come from, everybody knows that they do.', do: [['cam', 'to', [0, 2.2]]] }],
+    [{ who: 'agnes', say: 'Is that a new scarf, Marta?', do: [['cam', 'to', left, 0.5]] }, { who: 'marta', say: "It's twelve years old. You've seen it a hundred times.", do: [['cam', 'to', left, 0.5]] }, { who: 'agnes', say: 'Then I have not looked at you properly for a long time.', do: [['cam', 'to', 'agnes', 0.8]] }],
+    [{ who: 'marta', say: 'Are your hands still cold in the evening?', do: [['cam', 'to', left, 0.5]] }, { who: 'agnes', say: 'Always. It is because of the bell. All that iron.', do: [['cam', 'to', left, 0.5]] }, { who: 'marta', say: 'Here, take my cup. I am not even thirsty, I only wanted to hold something.', do: [['cam', 'to', 'marta', 0.5]] }],
+    [{ who: 'agnes', say: 'Do you still sing when you bake?', do: [['cam', 'to', left, 0.5]] }, { who: 'marta', say: 'Not for a long time. Why?', do: [['cam', 'to', left, 0.5]] }, { who: 'agnes', say: 'I used to open my window for it.', do: [['cam', 'to', 'agnes', 0.8]] }]],
+};
+
+// ---- during the day ---- The first entry that fits and was not said yet. when: s => true or false. last: said again and again.
+const st = (s, p) => s.told[p] || 0;
+export const TALK = {
+  marta: [
+    { when: s => s.flags.home, say: [['marta', 'Joss asked for a third bowl this morning! I have never been so happy to wash a pot.']] },
+    { when: s => s.day <= 1, say: [['marta', "I've put a pot next to the fire for you. Two turnips make a good soup."], ['kit', 'Will you come and eat with us tonight?'], ['marta', 'Oh, I have so much to do. Maybe tomorrow.']] },
+    { when: s => st(s, 'agnes_marta') < 1, say: [['marta', 'Agnes and I used to cook berries every Sunday. We put three handfuls in a pan and ate them all ourselves.'], ['kit', 'Why did you stop?'], ['marta', "The snow covered the bushes. And then there was no reason to cook for one."]] },
+    { when: s => st(s, 'marta_osk') < 1, say: [['marta', 'Osk will only sit down with me if there is fish and leek stew. He pretends that he comes for the fish.'], ['marta', 'Take these leek seeds. When your fire is big enough, the pond will melt, and then you can catch a fish.']], gift: { leek: 3 } },
+    { when: s => s.day >= 3, say: [['marta', 'I found some old pumpkin seeds in my apron! They grow slowly, so plant them close to the fire.']], gift: { pumpkin: 2 } },
+    { when: s => st(s, 'marta_osk') >= 1 && !s.keep.basket, say: [['marta', 'It is a small basket with a red cloth. I would know it anywhere.'], ['kit', 'I will take a burning stick with me and look in the Old Wood.']] },
+    { when: s => st(s, 'marta_osk') === 3, say: [['marta', 'I slept until nine o’clock today! I have not done that since I told him to go.'], ['kit', 'It helps to say things out loud.'], ['marta', 'It does. It is like putting down a heavy pot.']] },
+    { when: () => true, last: true, say: [['marta', 'Are you eating enough, Kit? You look like somebody who forgets to eat.']] },
+    { when: () => true, last: true, say: [['marta', 'I can smell the ground again. It smells of leaves and old rain. I missed that so much.']] },
+  ],
+  osk: [
+    { when: s => s.flags.home, say: [['osk', 'We are making a new door together, Joss and I. He holds the nails, and I hit my thumb.'], ['kit', 'And are you two talking?'], ['osk', 'All day long. I have nine years of things to say.']] },
+    { when: s => s.day <= 1, say: [['osk', "Don't expect too much from this place."], ['kit', "I don't expect anything. I only brought a chair."], ['osk', 'Hm.']] },
+    { when: s => st(s, 'osk_agnes') < 1, say: [['kit', 'What are you making, Osk?'], ['osk', 'Nails.'], ['kit', 'You have a whole box of nails already.'], ['osk', 'Then now I have more.'], ['osk', 'If you cook something hot tonight, I might come over. For a short time.']] },
+    { when: s => st(s, 'osk_agnes') >= 1 && !s.lamps.slice(0, 4).some(Boolean), say: [['osk', 'Take a burning stick from the fire when you go to the lamps. It keeps you warm on the way, too.'], ['kit', 'When were they last lit?'], ['osk', 'I fill them with oil every autumn. But I never light them.'], ['kit', 'Why not?'], ['osk', 'If I light them and nobody comes, then I know that nobody is coming.']] },
+    { when: s => s.lamps.slice(0, 4).some(Boolean) && !s.lamps.slice(0, 4).every(Boolean), say: [['osk', 'I saw a light on the road last night. I stood at the window for an hour.'], ['osk', 'It was only the lamp. But it was a good hour.']] },
+    { when: s => st(s, 'marta_osk') === 3, say: [['osk', 'What would you say to somebody, Kit, if you only had one sentence?'], ['kit', 'I would say: Come and sit down.'], ['osk', 'That is better than all of mine.']] },
+    { when: () => true, last: true, say: [['osk', 'The forge works better now. Iron does not like the cold any more than I do.']] },
+    { when: () => true, last: true, say: [['osk', 'Your otter cat stole a nail from me. I let it. It looked so proud.']] },
+  ],
+  agnes: [
+    { when: s => s.flags.home, say: [['agnes', 'I ring the bell every evening now, when Joss takes over the fire. He waves at me every time.']] },
+    { when: s => s.day <= 1, say: [['agnes', 'You put that chair in exactly the right place. The last one stood there, too.'], ['kit', 'Whose chair was it?'], ['agnes', "I'm tired, Kit. Good day to you."]] },
+    { when: s => st(s, 'osk_agnes') < 1, say: [['kit', 'Is that your bell?'], ['agnes', 'It was. It has a crack in it now.'], ['kit', 'So does our teapot at home. We still use it every day.'], ['agnes', '... You are a strange child.'], ['kit', "I'm twenty!"]] },
+    { when: s => st(s, 'osk_agnes') === 1 && !s.keep.rope, say: [['agnes', 'The clapper must be east of my house, where the snow is still deep. It is heavy and round, like an iron pear.']] },
+    { when: s => st(s, 'osk_agnes') === 3, say: [['agnes', 'Look at the bell! We only hit our fingers four times.'], ['kit', 'Will you ring it?'], ['agnes', 'Not yet. I want to ring it for somebody.']] },
+    { when: s => s.flags.button, say: [['agnes', 'Your small friend with the bones brought me a stick this morning. He said that it was his best one.'], ['agnes', 'I put it in a vase.']] },
+    { when: () => true, last: true, say: [['agnes', 'There is a bird on my roof again. I had forgotten what they sound like.']] },
+    { when: () => true, last: true, say: [['agnes', "I sleep with the curtains open now. The fire makes such a nice light on the wall."]] },
+  ],
+  joss: [
+    { when: () => true, say: [['joss', 'I walked past this village so many times. I saw the houses, but I never saw a light.'], ['kit', 'And then?'], ['joss', 'Then one night there was a fire, and a chair with nobody in it.']] },
+    { when: () => true, say: [['joss', "I'll watch the fire tonight, Kit. You should sleep."], ['kit', 'Are you sure?'], ['joss', 'Yes. And if I need wood, I will wake somebody up. I promise.']] },
+    { when: () => true, last: true, say: [['joss', 'The gate at Highbell Pass is still shut. Somebody behind it keeps half a fire going. I saw it from the hill.'], ['kit', 'Half a fire? How can you have half a fire?'], ['joss', 'I think that you need two people for it, and that they are not talking to each other.']] },
+  ],
+  button: [
+    { when: () => true, last: true, say: [['button', 'I found eleven sticks today! One of them was my own arm, but the other ten are for you.']] },
+    { when: () => true, last: true, say: [['button', 'The otter cat let me hold the pebble. It is the best day of my life. I think. I forgot the others.']] },
+    { when: () => true, last: true, say: [['button', 'Is it true that I can sit by the fire for as long as I want? Even if I am not doing anything?'], ['kit', 'Yes, Button. That is what it is for.']] },
+  ],
+};
+// A word about supper, the first time somebody tastes it.
+export const TASTE = {
+  soup: ['marta', 'It is a little thin, but it is hot. That is the most important thing.'], berries: ['agnes', 'Oh! They taste like summer.'], stew: ['osk', 'Too much leek. Just as it should be.'],
+  pie: ['agnes', 'Who taught you to bake like this, Kit?'], bowl: ['marta', 'You can eat this one and then use the bowl as a hat.'], tea: ['agnes', 'Slowly, everybody. This tea does not like it when people are in a hurry.'], cake: ['marta', 'Did you open the lid too early? No, you did not. Good.'], baked: ['osk', 'An apple in a fish. What comes next? A fish in an apple?'],
+};

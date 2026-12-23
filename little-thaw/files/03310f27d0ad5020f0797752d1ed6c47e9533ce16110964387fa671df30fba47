@@ -1,0 +1,2 @@
+// The scenes' engine (stage.js, from Three Fires Left) asks here how a hero carries a weapon. Nobody in Little Thaw carries one.
+export const CARRY = {};

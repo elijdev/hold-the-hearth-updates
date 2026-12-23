@@ -1,0 +1,74 @@
+// Music, sounds and the sound of the letters. Everything is one piece: the same instruments (tools/music, tools/sfx), the same room,
+// and one clock. Whatever has notes in it is moved to the chord that the music is playing right now, and lands on its beat.
+import { SFX, AIR, TONES } from './sfx.js';
+import { CHORDS } from './tune.js';
+// The music moves in steps of BAR seconds, one chord each. LEAD: the silence before the first note. STARTS: chords at which a tune may begin, so that not every morning starts alike.
+const EIGHTH = 60 / 112 / 3, BAR = 12 * EIGHTH, TICK = EIGHTH / 2, LEAD = .1, STARTS = { day: [0, 20, 32, 12], evening: [0, 4, 20] };
+// Which file and how loud. steps: there are several of it, taken in turn.
+const NAMES = { chop: ['chop', .9], step: ['step', .8, 3], snow: ['snow', .8, 3], planks: ['wood', .8, 3], tap: ['tap', .8] };
+// What everybody's letters are tapped on, and how many steps up or down from C. The deeper somebody is, the lower.
+const KEYS = { kit: ['k_wood', 0], osk: ['k_log', -5], marta: ['k_pot', -3], agnes: ['k_cup', -5], joss: ['k_nail', 0], nell: ['k_boat', 0], pim: ['k_spoon', 5], corin: ['k_string', 0], tam: ['k_log', -8], button: ['k_bone', 4], cold: ['k_ice', -5], far: ['k_ice', -8], '': ['k_ember', 0] };
+let ctx, master, veil, out, mus, talk, bed, cue, always = false, levels = [.7, .8, .8], hushed = false, resting = 0, players = [], tune = null, want = null, coming = 0, turn = 0, air = {}, near = 1, slot = 0, step = 2;
+const buf = {}, last = {}, nth = {};
+const live = () => ctx && (always || ctx.state === 'running'), gain = (to, v = 1) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
+const glide = (p, v, sec) => { const t = ctx.currentTime; if (p.want !== undefined && Math.abs(p.want - v) < .012 && (v || !p.want)) return; p.want = v; p.setTargetAtTime(v, t, sec); };
+function build() {
+  const c = ctx.createDynamicsCompressor(); c.threshold.value = -16; c.knee.value = 18; c.ratio.value = 2.2; c.attack.value = .012; c.release.value = .3; master = gain(ctx.destination, 0); master.gain.setTargetAtTime(1, ctx.currentTime, .25); c.connect(master);
+  veil = ctx.createBiquadFilter(); veil.type = 'lowpass'; veil.frequency.value = 18000; veil.Q.value = .3; veil.low = gain(c); veil.connect(veil.low);
+  out = gain(veil); talk = gain(veil); bed = gain(veil); mus = gain(veil); mus.dip = gain(mus); cue = gain(c); audio.set(...levels);
+}
+// The chord at a moment, as steps above C, its root first.
+function chord(t) { const p = players.filter(p => p.from <= t + .02).pop(); if (!p) return [0, 7, 4]; const q = CHORDS[p.k]; return q[(Math.floor((t - p.zero) / BAR + 1e-6) % q.length + q.length) % q.length]; }
+const beat = (t, unit) => { const p = players[players.length - 1]; return p ? p.zero + Math.ceil((t - p.zero) / unit - 1e-6) * unit : t; };
+const root = t => { const n = chord(t)[0]; return n > 6 ? n - 12 : n; };
+function sound(S, to, at, rate, loud, b = buf.sfx) { const s = ctx.createBufferSource(), g = gain(to, loud); s.buffer = b; s.playbackRate.value = rate; s.connect(g); s.start(at, S[0], S[1]); s.onended = () => g.disconnect(); }
+export const audio = {
+  ear: null,
+  unlock() {
+    if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; this.use(new A()); }
+    if (ctx.state !== 'running' && !hushed) ctx.resume().catch(() => {});
+  },
+  use(c, test = false) { ctx = c; always = test; build(); return load(); },
+  // The numbers were measured with tools/test/mix.cjs: the letters lie just under the tune, wind and fire far below it.
+  set(m, s, w) { levels = [m, s, w]; if (!ctx) return; const v = [m, s, w].map(x => x ** 1.7 || .00001); for (const [g, x] of [[mus, 1.35 * v[0]], [out, v[1]], [bed, .26 * v[1]], [cue, Math.min(v[0], v[1])], [talk, .95 * v[2]]]) glide(g.gain, x, .05); },
+  // The app is put away: everything sinks away first, so that nothing is cut off.
+  hush(on) { hushed = on; if (!ctx) return; clearTimeout(resting); if (on) { master.gain.setTargetAtTime(0, ctx.currentTime, .05); resting = setTimeout(() => hushed && ctx.suspend(), 250); } else ctx.resume().then(() => master.gain.setTargetAtTime(1, ctx.currentTime + .05, .25)).catch(() => {}); },
+  play(name, v = 1, from, to = out, when = 0) {
+    if (!live() || !buf.sfx) return; const [base, loud, many] = NAMES[name] || [name, 1], S = SFX[many ? base + (nth[name] = ((nth[name] ?? 0) + 1 + (Math.random() < .4)) % many) : base]; if (!S) return;
+    let t = when || ctx.currentTime + .004; if (!when && t - (last[name] ?? -1) < .05) return; last[name] = t; let far = 1; if (from && this.ear) far = Math.max(0, 1 - Math.hypot(from.x - this.ear.x, from.z - this.ear.z) / 16); if (far < .03) return;
+    const note = TONES.has(base); if (note && !when) t = beat(t, TICK); sound(S, to, t, note ? 2 ** (root(t) / 12) : .95 + Math.random() * .1, loud * v * far * (.9 + Math.random() * .1));
+  },
+  // One tap for some of the letters of a line, on the notes of the chord. how: '' in the middle of a line, or the mark at its end.
+  type(who, letter, how = '') {
+    if (!live() || !buf.sfx || !levels[2]) return; const t = Math.max(beat(ctx.currentTime + .012, TICK), slot + TICK * .99); if (t > ctx.currentTime + .13) return; slot = t;
+    const [k, up] = KEYS[who] || KEYS[''], q = chord(t), notes = [...new Set(q.flatMap(n => [n - 12, n, n + 12]))].filter(n => n >= -4 && n <= 11).sort((a, b) => a - b), c = letter.toLowerCase().charCodeAt(0);
+    step += how === '?' ? 1 : how ? -1 : [-1, 1, 0, 1, -1, 0, 2, -2][c % 8]; if (step < 0) step = 1; if (step >= notes.length) step = notes.length - 2; let n = notes[step]; if (how && how !== '?') { n = root(t); step = Math.max(0, notes.indexOf(n)); }
+    const low = up < 0 ? -12 : up > 0 ? 12 : 0, on = Math.abs((t - beat(t, EIGHTH)) / TICK) < .2; let rate = n + (Math.abs(up) > 2 ? low : 0); if (k === 'k_ice' || k === 'k_cup') rate = n + (up < -6 ? -12 : 0);
+    sound(SFX[k], talk, t, 2 ** (rate / 12), (on ? .5 : .36) * (.85 + Math.random() * .3)); glide(mus.dip.gain, .8, .15); mus.back = t + .5;
+  },
+  // The curtain: while it is shut, the world sounds as if through a closed door.
+  shut(on) { if (!ctx) return; glide(veil.frequency, on ? 700 : 18000, on ? .16 : .35); glide(veil.low.gain, on ? .5 : 1, on ? .2 : .35); },
+  // Called for every frame. k: 'day' or 'evening'. far: 0 at the fire, 1 out in the snow. beds: how much of fire, wind and water there is to hear.
+  tick(k, far = 0, beds = {}) {
+    if (!live()) return; const t = ctx.currentTime;
+    if (mus.back && t > mus.back) { glide(mus.dip.gain, 1, .4); mus.back = 0; }
+    for (const n in AIR) { if (!buf.air) break; let a = air[n]; if (!a) { a = air[n] = gain(bed, 0); const s = ctx.createBufferSource(); s.buffer = buf.air; s.loop = true; [s.loopStart, s.loopEnd] = [AIR[n][0], AIR[n][0] + AIR[n][1]]; s.connect(a); s.start(t, AIR[n][0] + Math.random() * AIR[n][1]); } glide(a.gain, Math.min(1, beds[n.slice(2)] || 0), .7); }
+    near = 1 - far;
+    // A new tune waits for the next bar. The old one sinks away before it, and a few notes on the harp lead from one to the other.
+    if (k !== want) { want = k; coming = tune && tune !== k ? beat(t + .5, BAR) : t + .15; if (tune === k) coming = 0; }
+    if (coming && t > coming - .4 && buf[want] && (want !== 'day' || buf.land)) {
+      const T = Math.max(coming, t + .05), first = !tune; for (const p of players) if (p.to === Infinity) { p.to = T + 5; p.g.gain.setTargetAtTime(0, Math.max(t, T - .45), .42); }
+      const at = first ? 0 : STARTS[want][turn++ % STARTS[want].length], p = { k: want, from: T, zero: T - at * BAR, next: T, skip: at * BAR, to: Infinity, g: gain(mus.dip, 0) }; p.g.gain.setTargetAtTime(1, T, first ? .9 : .28); p.parts = (want === 'day' ? ['day', 'land'] : ['evening']).map(n => ({ n, g: gain(p.g, n === 'land' ? 0 : 1) })); players.push(p); tune = want; coming = 0; if (!first) this.play(want === 'day' ? 'day' : 'dusk', .8, null, cue, T);
+    }
+    for (const p of players) {
+      if (p.to === Infinity && p.next < t + .6) { const long = CHORDS[p.k].length * BAR; for (const q of p.parts) { const s = ctx.createBufferSource(); s.buffer = buf[q.n]; s.connect(q.g); s.start(p.next, LEAD + p.skip); } p.next += long - p.skip; p.skip = 0; } // the echo of the last bar rings over the first
+      if (p.k === 'day') { glide(p.parts[0].g.gain, Math.cos(far * Math.PI / 2), .6); glide(p.parts[1].g.gain, Math.sin(far * Math.PI / 2), .6); }
+    }
+    for (let i = players.length; i--;) if (players[i].to < t) { players[i].g.disconnect(); players.splice(i, 1); }
+  },
+  get state() { return { tune, players: players.length, near, t: ctx?.currentTime, chord: ctx && chord(ctx.currentTime), waiting: coming }; },
+};
+async function load() {
+  const get = async k => { try { const r = await fetch(new URL(`../music/${k}.mp3`, import.meta.url)); buf[k] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch (e) { console.warn('sound', k, e); } };
+  await Promise.all([get('evening'), get('sfx')]); await get('air'); await Promise.all([get('day'), get('land')]);
+}
