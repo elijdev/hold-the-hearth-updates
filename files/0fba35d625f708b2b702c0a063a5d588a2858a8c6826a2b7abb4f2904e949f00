@@ -1,0 +1,175 @@
+// A figure in a scene of the story. The recorded movements lead, and on top of them this turns the head and the back and puts the hands exactly where they have to be:
+// on a bucket, over the fire, or out towards whatever is being talked about.
+import { T } from './models.js';
+import { tapeOf, SKELETON, live, CLIPS, length } from './kit.js';
+const { min, max, abs, sqrt, exp, sin, cos, hypot, atan2 } = Math, N = SKELETON.up.length, UP = SKELETON.up, RATE = 30;
+const REST = SKELETON.rest.map(a => new T.Matrix4().fromArray(a)), BACK = REST.map(m => m.clone().invert()), ONE = new T.Vector3(1, 1, 1);
+const HIPS = 1, SPINE = 2, CHEST = 3, HEAD = 14, ARM = { L: [4, 5, 6, 7], R: [9, 10, 11, 12] }, TOES = 18;
+// Every recorded moment once more, as turns of each bone against the one it hangs on. Worked out when first needed.
+const known = new Map();
+function moment(row) {
+  let k = known.get(row); if (k) return k; const t = tapeOf(row), W = []; k = [];
+  for (let j = 0; j < N; j++) { const o = j * 12, m = new T.Matrix4().set(t[o], t[o + 1], t[o + 2], t[o + 3], t[o + 4], t[o + 5], t[o + 6], t[o + 7], t[o + 8], t[o + 9], t[o + 10], t[o + 11], 0, 0, 0, 1).multiply(REST[j]); W.push(m); const l = UP[j] < 0 ? m.clone() : W[UP[j]].clone().invert().multiply(m), p = new T.Vector3(), q = new T.Quaternion(); l.decompose(p, q, new T.Vector3()); k.push([q, p]); }
+  known.set(row, k); return k;
+}
+// How far a figure of size 1 gets in a second with this clip without its feet sliding.
+const pace = {}; export const stride = clip => pace[clip] ||= (() => { const [a, n] = CLIPS[clip]; let lo = 9, hi = -9; for (let i = 0; i < n; i++) { const z = rows(a * 2 + i * 2, TOES).z; lo = min(lo, z); hi = max(hi, z); } return max(.3, (hi - lo) * 2 / length(clip)); })();
+function rows(row, j) { const t = tapeOf(row), o = j * 12, r = REST[j].elements, x = r[12], y = r[13], z = r[14]; return { x: t[o] * x + t[o + 1] * y + t[o + 2] * z + t[o + 3], y: t[o + 4] * x + t[o + 5] * y + t[o + 6] * z + t[o + 7], z: t[o + 8] * x + t[o + 9] * y + t[o + 10] * z + t[o + 11] }; }
+// Where the hips are at the end of a clip, to put them on a seat.
+export const hipsAt = clip => rows(CLIPS[clip][0] * 2, HIPS);
+
+const Q = new T.Quaternion(), QA = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), M = new T.Matrix4(), X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), S = new T.Vector3(), D = new T.Vector3(), U = new T.Vector3(), L = new T.Vector3(), C = new T.Vector3();
+
+// ---- the shape of a body, so that arms and things go around it and never through it ----
+// For every height and every side: how far the coat or the hood reaches from the middle. Hats with a brim also get a lid: from which height up a hand would touch it.
+const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], ...[-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z => [x, y, z])))].map(a => new T.Vector3(...a).normalize());
+const ROW = .05, ROWS = 60, SIDES = 24, RIMS = 16, shapes = new Map();
+export function shapeOf(key, g) {
+  let s = shapes.get(key); if (s) return s; const J = g.attributes.aJo, P = g.attributes.position, I = g.index.array, v = new T.Vector3(), used = new Uint8Array(P.count); for (const i of I) used[i] = 1; /* what was put away for a scene no longer counts */ s = { torso: new Float32Array(ROWS * SIDES), head: new Float32Array(ROWS * SIDES), lid: new Float32Array(SIDES * RIMS).fill(9), arm: [0, 0, 0] };
+  for (let i = 0; i < P.count; i++) { const j = J.getX(i), x = abs(P.getX(i)); if (x < .36 || x > .82 || !(j >= 4 && j <= 7 || j >= 9 && j <= 12)) continue; const n = x < .48 ? 0 : x < .64 ? 1 : 2; s.arm[n] = max(s.arm[n], hypot(P.getY(i) - 1.107, P.getZ(i))); } // how thick the sleeves are: above the elbow, at the elbow, below it
+  for (let i = 0; i < I.length; i += 3) {
+    const js = [J.getX(I[i]), J.getX(I[i + 1]), J.getX(I[i + 2])], head = js.every(j => j === HEAD), torso = js.every(j => j > 0 && j <= CHEST); /* bone 0 carries a hanging lantern */ if (!head && !torso) continue;
+    const n = 7; for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) { v.set(0, 0, 0); [a, b, n - a - b].forEach((w, k) => { v.x += P.getX(I[i + k]) * w / n; v.y += P.getY(I[i + k]) * w / n; v.z += P.getZ(I[i + k]) * w / n; }); const d = hypot(v.x, v.z), side = Math.round(atan2(v.x, v.z) / 6.2832 * SIDES + SIDES) % SIDES, row = Math.round(v.y / ROW); if (row < 0 || row >= ROWS) continue; if (head && d > .66) { const r = min(RIMS - 1, (d - .5) / ROW | 0); s.lid[side * RIMS + r] = min(s.lid[side * RIMS + r], v.y); continue; } const t = head ? s.head : s.torso, o = row * SIDES + side; t[o] = max(t[o], d); }
+  }
+  for (const t of [s.torso, s.head]) { const u = t.slice(); for (let y = 1; y < ROWS - 1; y++) for (let k = 0; k < SIDES; k++) { const o = y * SIDES + k; if (!u[o]) t[o] = max(min(u[o - SIDES], u[o + SIDES]), min(u[y * SIDES + (k + 1) % SIDES], u[y * SIDES + (k + SIDES - 1) % SIDES])); } }
+  for (let k = 0; k < SIDES; k++) for (let r = RIMS - 2; r >= 0; r--) if (s.lid[k * RIMS + r] > 8 && s.lid[k * RIMS + r + 1] < 8) s.lid[k * RIMS + r] = s.lid[k * RIMS + r + 1]; // the brim goes on to the hat
+  // A few places all over a weapon, a shield or a lantern, to know where it would cut into the body.
+  s.tool = {}; for (const [k, j] of [['L', 8], ['R', 13]]) { const at = new Map(); for (let i = 0; i < P.count; i++) if (used[i] && J.getX(i) === j && abs(P.getX(i)) > .2) { const q = [P.getX(i), P.getY(i), P.getZ(i)], c = q.map(x => Math.round(x / .22)).join(); if (!at.has(c)) at.set(c, new T.Vector3(...q)); } if (at.size) { const l = [...at.values()], n = Math.ceil(l.length / 22); s.tool[k] = l.filter((_, i) => i % n === 0); } }
+  // The lowest places of the head, the hat and the trunk, for somebody who lies on the ground.
+  { const at = new Map(); for (let i = 0; i < P.count; i++) { const j = J.getX(i); if (!j || j !== HEAD && j > CHEST) continue; const q = [P.getX(i), P.getY(i), P.getZ(i)], c = j + ':' + q.map(x => Math.round(x / .3)).join(); const o = at.get(c); if (!o || hypot(...q) > hypot(o.x, o.y, o.z)) at.set(c, Object.assign(new T.Vector3(...q), { j })); } s.hull = [...at.values()]; }
+  // The far ends of a weapon, so that it never dips into the ground.
+  s.ends = {}; for (const [k, j] of [['L', 8], ['R', 13]]) { const at = new Map(); for (let i = 0; i < P.count; i++) if (used[i] && J.getX(i) === j && abs(P.getX(i)) > .2) { const v = new T.Vector3().fromBufferAttribute(P, i); for (let a = 0; a < 14; a++) { const d = DIRS[a].dot(v), o = at.get(a); if (!o || d > o.d) at.set(a, { d, v }); } } if (at.size) s.ends[k] = [...new Set([...at.values()].map(o => o.v))]; }
+  shapes.set(key, s); return s;
+}
+const wide = (t, y, a) => { const f = max(0, min(ROWS - 1.001, y / ROW)), i = f | 0, u = f - i, g = (a / 6.2832 * SIDES + SIDES * 2) % SIDES, k = g | 0, k1 = (k + 1) % SIDES, w = g - k, at = r => t[r * SIDES + k] * (1 - w) + t[r * SIDES + k1] * w; return at(i) * (1 - u) + at(min(ROWS - 1, i + 1)) * u; };
+const IN = [new T.Matrix4(), new T.Matrix4(), new T.Matrix4(), new T.Matrix4()], O = new T.Vector3(), A1 = new T.Vector3(), B1 = new T.Vector3(), H1 = new T.Vector3(), E1 = new T.Vector3(), W1 = new T.Vector3(), PUSH = new T.Vector3();
+
+export class Puppet {
+  constructor(slot, shape) {
+    this.shape = shape;
+    this.row = live.rowOf(slot); this.now = Array.from({ length: N }, () => [new T.Quaternion(), new T.Vector3()]); this.old = Array.from({ length: N }, () => [new T.Quaternion(), new T.Vector3()]); this.world = Array.from({ length: N }, () => new T.Matrix4());
+    this.clip = 'idle'; this.t = 0; this.speed = 1; this.loop = true; this.mix = 1; this.bend = { spine: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0] }; this.hand = { L: { at: new T.Vector3(.3, -.4, .2), w: 0, turn: 0 }, R: { at: new T.Vector3(-.3, -.4, .2), w: 0, turn: 0 } }; this.first = true;
+  }
+  // Changes to another movement. The old pose melts into the new one within `melt` seconds.
+  play(clip, { speed = 1, loop = true, from = 0, melt = .28 } = {}) {
+    if (clip === this.clip && loop && this.loop) { this.speed = speed; return; }
+    this.now.forEach(([q, p], j) => { this.old[j][0].copy(q); this.old[j][1].copy(p); }); this.clip = clip; this.t = from; this.speed = speed; this.loop = loop; this.mix = this.first ? 1 : 0; this.melt = melt;
+  }
+  // Lays a second movement over the first one. at: which part of the clip (seconds), k: how much, waist: the legs go on with what they were doing.
+  lay(clip, at, k, waist = true) { this.over = k > .001 ? { clip, at, k, waist } : null; }
+  get done() { return !this.loop && (this.speed > 0 ? this.t >= length(this.clip) : this.t <= 0); }
+  // way: { spine, chest, head: turns on top of the movement; L, R: where the hands go, seen from between the shoulders, or nothing }
+  step(dt, way = {}) {
+    this.t += dt * this.speed; const [a, n] = CLIPS[this.clip], last = (n - 1) * 2; let f = this.t * RATE; f = this.loop ? ((f % last) + last) % last : max(0, min(last, f)); const i = min(last, f | 0), A = moment(a * 2 + i), B = moment(a * 2 + min(last, i + 1)), u = f - i;
+    this.mix = min(1, this.mix + dt / (this.melt || .28)); const m = this.mix * this.mix * (3 - 2 * this.mix), W = this.world, k = this.first ? 1 : 1 - exp(-dt * 8);
+    for (const b in this.bend) { const to = way[b] || [0, 0, 0], c = this.bend[b]; for (let d = 0; d < 3; d++) c[d] += (to[d] - c[d]) * k; }
+    let V = this.over; if (V) { const [a2, n2] = CLIPS[V.clip], l2 = (n2 - 1) * 2, g = max(0, min(l2, V.at * RATE)), i2 = min(l2, g | 0); V = { ...V, a: moment(a2 * 2 + i2), b: moment(a2 * 2 + min(l2, i2 + 1)), u: g - i2 }; }
+    for (let j = 0; j < N; j++) {
+      const [q, p] = this.now[j]; q.copy(A[j][0]).slerp(B[j][0], u); p.copy(A[j][1]).lerp(B[j][1], u); if (V && (!V.waist || j >= SPINE && j < 15)) { q.slerp(QA.copy(V.a[j][0]).slerp(V.b[j][0], V.u), V.k); p.lerp(O.copy(V.a[j][1]).lerp(V.b[j][1], V.u), V.k); } if (m < 1) { q.slerp(QA.copy(this.old[j][0]), 1 - m); p.lerp(this.old[j][1], 1 - m); }
+    }
+    for (let j = 0; j < N; j++) this.join(j);
+    this.dt = dt; let ready = false; for (const s of ['L', 'R']) { const h = this.hand[s], to = way[s]; h.w = max(0, min(1, h.w + (to ? 1 : -1) * dt * 3.4)); if (this.first && to) h.w = 1; if (to) { P.set(to[0], to[1], to[2]); if (way.abs) P.sub(this.collar(C)); h.w < .05 || this.first ? h.at.copy(P) : h.at.lerp(P, 1 - exp(-dt * (way.firm ? 30 : 14))); } if (!ready) { this.outline(); ready = true; }
+      // A recorded movement was made for one body and may cut into a wider coat: then the arm is led around it, too.
+      const [a, e, , p] = ARM[s]; S.setFromMatrixPosition(W[a]); E1.setFromMatrixPosition(W[e]); W1.setFromMatrixPosition(W[p]); h.held = h.w < 1 && this.touch(E1, W1) > .0008 ? 4 : max(0, (h.held || 0) - dt); h.guard = clamp((h.guard || 0) + (h.held > 0 ? 6 : -1.2) * dt, 0, 1); /* once an arm had to make room it stays there for a few breaths, or it would twitch with every one of them */
+      if (h.w > 0 || h.guard > 0) { if (h.w <= 0) this.collar(C), h.at.copy(W1).sub(C); this.reach(s, h.at, h.w * h.w * (3 - 2 * h.w), to?.[3], h.guard); } else h.turn = 0; }
+    if (this.shape) for (const s in this.shape.tool) { const g = way.grip?.[s]; if (g) this.aim(s, g, dt); else if (this.hand[s].aimed) { this.hand[s].aimed = null; } if (!g || g.w < 1) this.swerve(s, dt, g ? 1 - g.w : 1); }
+    if (this.shape) { this.floor = way.floor || 0; if (way.lying) this.rest(way.lying); for (const s in this.shape.ends) this.clear(s); }
+    // Nothing above the belt moves faster than muscles can: whatever would jump gets there within a few pictures instead.
+    if (way.smooth) { const L = this.was, top = dt * (way.calm || 12); if (L && !this.first) for (let j = SPINE; j < 14; j++) { const q = this.now[j][0], a = q.angleTo(L[j]); if (a > top) { QB.copy(q); q.copy(L[j]).slerp(QB, top / a); } this.join(j); L[j].copy(q); } else this.was = this.now.map(([q]) => q.clone()); }
+    if (way.lamp) way.lamp.step(this, dt, way.place); if (way.bones > 0) this.scatter(way.bones);
+    for (let j = 0; j < N; j++) { const e = M.multiplyMatrices(W[j], BACK[j]).elements, o = j * 12; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) this.row[o + r * 4 + c] = e[c * 4 + r]; }
+    this.first = false; live.film.needsUpdate = true;
+  }
+  join(j) {
+    const [q, p] = this.now[j]; Q.copy(q); const b = j === SPINE ? this.bend.spine : j === CHEST ? this.bend.chest : j === HEAD ? this.bend.head : 0; if (b) Q.multiply(QA.setFromEuler(E.set(b[0], b[1], b[2], 'YXZ')));
+    this.world[j].compose(p, Q, ONE); if (UP[j] >= 0) this.world[j].premultiply(this.world[UP[j]]);
+  }
+  // A skeleton that fell apart: every part lies on the ground and comes back in turn, legs first and the head last. k: 1 all apart, 0 together.
+  scatter(k) {
+    const W = this.world, u = 1 - k; for (const [root, from, to, at, [a, b, c], t0, t1, hop] of PARTS) { const f = clamp((u - t0) / (t1 - t0), 0, 1), e = f * f * (3 - 2 * f); if (e >= 1) continue; W[root].decompose(P, Q, S); M.copy(W[root]).invert(); REST[root].decompose(D, QA, S); QA.premultiply(QB.setFromEuler(E.set(a, b, c, 'YXZ'))).slerp(Q, e); D.set(...at).lerp(P, e); D.y += sin(f * PI) * hop; TOOL.compose(D, QA, ONE).multiply(M); for (let j = from; j <= to; j++) W[j].premultiply(TOOL); }
+  }
+  // Writes the pose into a mesh for good, for pictures.
+  freeze(g) {
+    const P = g.attributes.position, N3 = g.attributes.normal, J = g.attributes.aJo.array, E3 = g.attributes.aWe.array, m = this.world.map((w, j) => new T.Matrix4().multiplyMatrices(w, BACK[j])), v = new T.Vector3(), o = new T.Vector3(); for (let i = 0; i < P.count; i++) for (const [a, dir] of [[P, 0], [N3, 1]]) { o.set(0, 0, 0); for (let k = 0; k < 3; k++) { const w = E3[i * 3 + k] / 255; if (!w) continue; v.fromBufferAttribute(a, i); dir ? v.transformDirection(m[J[i * 3 + k]]) : v.applyMatrix4(m[J[i * 3 + k]]); o.addScaledVector(v, w); } a.setXYZ(i, o.x, o.y, o.z); } return g;
+  }
+  // The middle between the shoulders, from where a hand's place is measured.
+  collar(v) { return v.setFromMatrixPosition(this.world[4]).add(U.setFromMatrixPosition(this.world[9])).multiplyScalar(.5); }
+  palm(s, v = new T.Vector3()) { return v.setFromMatrixPosition(this.world[ARM[s][3]]); }
+  // From the pose back to the upright body the shape was taken from.
+  outline() { [HIPS, SPINE, CHEST, HEAD].forEach((j, i) => IN[i].copy(REST[j]).multiply(M.copy(this.world[j]).invert())); }
+  // How deep a ball around a place is inside the body. push: collects the way out.
+  inside(p, r, push) {
+    const s = this.shape; if (!s) return 0; let most = 0; O.copy(p).applyMatrix4(IN[1]); const i = O.y > .97 ? 2 : O.y < .6 ? 0 : 1; if (i !== 1) O.copy(p).applyMatrix4(IN[i]);
+    for (const part of [0, 1]) {
+      const n = part ? 3 : i; if (part) O.copy(p).applyMatrix4(IN[3]); const d = hypot(O.x, O.z), R = wide(part ? s.head : s.torso, O.y, atan2(O.x, O.z)); let deep = R > .04 ? R + r - d : 0, down = false;
+      if (part && d > .5 && O.y > 1.2) { const k = Math.round(atan2(O.x, O.z) / 6.2832 * SIDES + SIDES) % SIDES, l = s.lid[k * RIMS + min(RIMS - 1, (d - .5) / ROW | 0)]; if (O.y + r > l && O.y + r - l > deep) { deep = O.y + r - l; down = true; } }
+      if (deep <= 0) continue; most = max(most, deep); if (push) { down ? A1.set(0, -1, 0) : A1.set(O.x / (d || 1), 0, O.z / (d || 1)); push.addScaledVector(A1.transformDirection(M.copy(IN[n]).invert()), deep); }
+    }
+    return most;
+  }
+  // How far the body reaches to the front (or, with back, behind) between two heights and as wide as a thing: from there on there is room for it.
+  front(lo, hi, w, back) {
+    const s = this.shape; let z = .3; if (!s) return .42; const add = (t, j, y0, y1) => { M.multiplyMatrices(this.world[j], BACK[j]); for (let y = y0; y <= y1; y += .1) for (let a = -4; a <= 4; a++) { const b = a * .2618 + (back ? PI : 0), R = wide(t, y, b); if (R < .05) continue; O.set(sin(b) * R, y, cos(b) * R).applyMatrix4(M); if (O.y > lo - .04 && O.y < hi + .04 && abs(O.x) < w + .04) z = max(z, back ? -O.z : O.z); } };
+    add(s.torso, HIPS, .2, .55); add(s.torso, SPINE, .6, .95); add(s.torso, CHEST, 1, 1.3); if (hi > 1) add(s.head, HEAD, 1.15, 2.3); if (!back) for (const j of [16, 17, 20, 21]) { O.setFromMatrixPosition(this.world[j]); if (O.y > lo - .1 && O.y < hi + .1) z = max(z, O.z + .13); } return z;
+  }
+  // How much of an arm is inside the body, for an elbow and a hand at these places. The shoulder is S.
+  touch(E, H) { const r = this.shape?.arm; let v = 0; if (r) for (const [p, u, n] of ELBOW) { B1.copy(p ? E : S).lerp(p ? H : E, u); v += this.inside(B1, n < 3 ? clamp(r[n] - .01, .08, .15) : .11) ** 2; } return v; }
+  // Turns the wrist so that what is in the hand passes beside the body.
+  swerve(s, dt, much = 1) {
+    const h = ARM[s][3], m = this.hand[s], pts = this.shape.tool[s], base = this.now[h][0], was = QB.copy(base), child = this.world[h + 1], cut = () => { let v = 0; TOOL.multiplyMatrices(child, BACK[h + 1]); for (const q of pts) v += this.inside(B1.copy(q).applyMatrix4(TOOL), .05) ** 2; return v; }, turn = q => { base.copy(was).multiply(q); this.join(h); this.join(h + 1); };
+    m.wrist ||= new T.Quaternion(); m.aim ||= TURNS[0]; const price = t => { turn(t.q); return cut() * 6 + t.a * t.a * .05; }; let best = m.aim, cost = price(best); m.easy = best.a && this.first !== true ? (m.easy || 0) + dt : 0;
+    // The wrist keeps the turn it has. It looks for another one only if this one really cuts in, or, now and then, for a more comfortable one.
+    if (this.first || cost > best.a * best.a * .05 + .03 || m.easy > 4) { m.easy = 0; const now = cost; for (const t of TURNS) { const v = price(t); if (v < cost - (this.first ? 0 : .03) && (v < now - .03 || this.first)) { cost = v; best = t; } if (t === TURNS[0] && v < .004) { best = t; break; } } }
+    m.aim = best; turn(m.wrist); m.wrist.slerp(best.q, this.first ? 1 : (1 - exp(-dt * 7)) * much); turn(m.wrist);
+  }
+  // Points a weapon somewhere. dir: along the shaft, seen from the body. side: where its flat side or its hook looks. w: how much.
+  aim(s, { dir, side = [1, 0, 0], w = 1 }, dt) {
+    const h = ARM[s][3], m = this.hand[s]; Y.set(...dir).normalize(); X.set(...side); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); Q.setFromRotationMatrix(M.makeBasis(X, Y, Z)); if (!m.aimed || this.first) m.aimed = m.aimed ? m.aimed.copy(Q) : Q.clone(); else m.aimed.slerp(Q, 1 - exp(-dt * 16));
+    const slot = this.now[h + 1][0]; QA.setFromRotationMatrix(this.world[UP[h]]).invert().multiply(QB.copy(m.aimed)).multiply(QB.copy(slot).invert()); this.now[h][0].slerp(QA, w); this.join(h); this.join(h + 1);
+  }
+  // Lifts the end of a weapon out of the ground by turning the wrist, and what is left by lifting the arm.
+  clear(s) {
+    const h = ARM[s][3], W = this.world; for (let n = 0; n < 5; n++) { TOOL.multiplyMatrices(W[h + 1], BACK[h + 1]); let low = null, y = 9; for (const q of this.shape.ends[s]) { B1.copy(q).applyMatrix4(TOOL); if (B1.y < y) { y = B1.y; (low ||= new T.Vector3()).copy(B1); } } const need = this.floor + .035 - y; if (need < .004) return; W1.setFromMatrixPosition(W[h]); low.sub(W1); const flat = hypot(low.x, low.z); if (flat < .05) return; X.set(-low.z / flat, 0, low.x / flat); QA.setFromAxisAngle(X, min(.5, need / flat)); QB.setFromRotationMatrix(W[UP[h]]); this.now[h][0].premultiply(QB.clone().invert().multiply(QA).multiply(QB)); this.join(h); this.join(h + 1); }
+  }
+  // Somebody on the ground: the head bends forward until it lies on the ground instead of in it, and the body lies on its coat.
+  rest(k) {
+    const W = this.world, low = head => { let y = 9; for (const q of this.shape.hull) if ((q.j === HEAD) === head) { B1.copy(q).applyMatrix4(M.multiplyMatrices(W[q.j], BACK[q.j])); y = min(y, B1.y); } return y; }, up = v => { for (let j = 0; j < N; j++) W[j].elements[13] += v; };
+    up(max(0, this.floor + .02 - low(false)) * k); let y = low(true); if (y < this.floor + .02) { const base = this.now[HEAD][0].clone(); let best = 0, top = y; for (const x of [-.7, -.55, -.4, -.25, -.12, .12, .25, .4, .55, .7]) { this.now[HEAD][0].copy(base).multiply(QA.setFromAxisAngle(X.set(1, 0, 0), x)); this.join(HEAD); const v = low(true); if (v > top + .01) { top = v; best = x; } if (v > this.floor + .02) break; } this.lean = (this.lean ?? best) + (best - (this.lean ?? best)) * .2; this.now[HEAD][0].copy(base).multiply(QA.setFromAxisAngle(X.set(1, 0, 0), this.lean * k)); this.join(HEAD); up(max(0, this.floor + .01 - low(true)) * k); } else this.lean = 0;
+  }
+  // Bends shoulder and elbow so that the hand gets to a place. The place moves out of the body if it is inside, and the elbow turns to where the arm touches nothing.
+  reach(s, at, w, near = 0, guard = 0) {
+    const [a, e, r, h] = ARM[s], k = s === 'L' ? 1 : -1, W = this.world, m = this.hand[s]; this.collar(C); S.setFromMatrixPosition(W[a]); const l1 = this.now[e][1].length(), l2 = this.now[r][1].length() + this.now[h][1].length(); E1.setFromMatrixPosition(W[e]); W1.setFromMatrixPosition(W[h]);
+    const H = H1.copy(W1).lerp(B1.copy(C).add(at), w); for (let n = 0; n < 4; n++) { PUSH.set(0, 0, 0); if (this.inside(H, .12 - near, PUSH) < .01) break; H.addScaledVector(PUSH, .8); D.copy(H).sub(S); if (D.length() > l1 + l2) H.copy(S).addScaledVector(D.normalize(), l1 + l2); }
+    D.copy(H).sub(S); const d = max(.12, min(l1 + l2 - .012, D.length())); D.normalize(); const x = (l1 * l1 + d * d - l2 * l2) / (2 * d), y = sqrt(max(0, l1 * l1 - x * x));
+    U.set(k * .75, -.8, -.35); E1.sub(S); E1.addScaledVector(D, -E1.dot(D)); if (E1.lengthSq() > .0009) U.normalize().lerp(E1.normalize(), 1 - w); U.addScaledVector(D, -U.dot(D)); if (U.lengthSq() < .001) U.set(k, 0, 0); U.normalize(); Z.crossVectors(D, U);
+    let best = 0, cost = 1e9; for (let n = -7; n <= 7; n++) { const f = n * .26, c = cos(f), i = sin(f); let v = f * f * .012 + (f - m.turn) ** 2 * .01; E1.copy(S).addScaledVector(D, x).addScaledVector(U, y * c).addScaledVector(Z, y * i); W1.copy(S).addScaledVector(D, d); v += this.touch(E1, W1) * 9; if (v < cost) { cost = v; best = f; } }
+    { const f = m.stay ?? best, c = cos(f), i = sin(f); E1.copy(S).addScaledVector(D, x).addScaledVector(U, y * c).addScaledVector(Z, y * i); W1.copy(S).addScaledVector(D, d); const v = f * f * .012 + this.touch(E1, W1) * 9; m.calm = v < cost + .012 ? 0 : (m.calm || 0) + this.dt; m.stay = this.first || m.stay === undefined || v > cost + .05 || m.calm > .12 ? best : f; } // the elbow only looks for a new place when the old one is clearly worse
+    m.turn += (m.stay - m.turn) * (this.first ? 1 : 1 - exp(-this.dt * 9)); const c = cos(m.turn), i = sin(m.turn); B1.copy(U).multiplyScalar(c).addScaledVector(Z, i); U.copy(B1); Y.copy(D).multiplyScalar(x).addScaledVector(U, y); L.copy(D).multiplyScalar(d).sub(Y).normalize(); Y.normalize();
+    Z.crossVectors(Y, L); if (Z.lengthSq() < .0004) Z.crossVectors(Y, U).negate(); Z.normalize().multiplyScalar(-k); // the hinge of the elbow
+    const full = max(min(1, w * 2), guard * guard * (3 - 2 * guard)); for (const [j, dir] of [[a, Y.clone()], [e, L.clone()]]) { X.crossVectors(dir, Z).normalize(); const z = Z.clone().crossVectors(X, dir); M.makeBasis(X, dir, z); Q.setFromRotationMatrix(M); QA.setFromRotationMatrix(W[UP[j]]).invert().multiply(Q); this.now[j][0].slerp(QA, full); this.join(j); }
+    for (const j of [r, h]) { this.now[j][0].slerp(QA.set(0, 0, 0, 1), w * .8); this.join(j); } this.join(h + 1);
+  }
+}
+// The parts of a skeleton: first bone, from, to, where it lies, how it is turned there, when it comes back, how high it is lifted over the others.
+const PARTS = [[15, 15, 18, [-.62, .11, .3], [1.57, .5, 0], 0, .26, .02], [19, 19, 22, [-.2, .11, .66], [1.57, -.9, 0], .08, .34, .02], [1, 0, 3, [.1, .34, -.3], [-1.5, 1.2, 0], .32, .56, .3], [4, 4, 8, [.45, .1, .62], [0, -.5, 0], .54, .72, .1], [9, 9, 13, [-.35, .1, -.5], [0, .7, 0], .62, .8, .1], [14, 14, 14, [.72, .07, .1], [.05, .5, .12], .78, 1, .45]];
+export const JOINS = PARTS.map(q => q[6]);
+// Where an arm is checked: before or behind the elbow, how far along, and which part of the sleeve that is.
+const ELBOW = [[0, .7, 0], [0, 1, 1], [1, .33, 1], [1, .66, 2], [1, 1, 3], [1, 1.3, 3]], PI = Math.PI, clamp = (v, a, b) => max(a, min(b, v));
+const QB = new T.Quaternion(), TOOL = new T.Matrix4(), TURNS = [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4], [.35, .35], [.35, -.35], [-.35, .35], [-.35, -.35], [.8, 0], [-.8, 0], [0, .8], [0, -.8], [.7, .7], [.7, -.7], [-.7, .7], [-.7, -.7], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].map(([x, z]) => ({ q: new T.Quaternion().setFromEuler(new T.Euler(x, 0, z)), a: hypot(x, z) }));
+
+// A lantern that hangs from the tip of a staff. It swings on its own weight: it hangs straight down, lags behind a quick turn, and never touches the coat or the ground.
+export class Hanging {
+  constructor(tip, long) { this.tip = new T.Vector3(...tip); this.long = long; this.at = null; this.last = null; this.bob = new T.Vector3(); }
+  // place: where the figure stands in the world, as a matrix. Bone 0 of the figure carries the lantern.
+  step(p, dt, place) {
+    const L = this.long, tip = V1.copy(this.tip).applyMatrix4(p.world[13]), size = place ? V2.setFromMatrixColumn(place, 1).length() : 1; const root = place ? V3.copy(tip).applyMatrix4(place) : V3.copy(tip), len = L * size;
+    if (!this.at || root.distanceTo(this.at) > len * 6) { this.at = new T.Vector3().copy(root); this.at.y -= len; this.last = this.at.clone(); }
+    const n = max(1, Math.ceil(dt * 90)), h = dt / n; for (let i = 0; i < n && dt > 0; i++) { const vx = this.at.x - this.last.x, vy = this.at.y - this.last.y, vz = this.at.z - this.last.z, f = exp(-h * 3.2); this.last.copy(this.at); this.at.x += vx * f; this.at.y += vy * f - 26 * h * h; this.at.z += vz * f; V2.copy(this.at).sub(root); let d = V2.length(); { const flat = hypot(V2.x, V2.z), most = d * .72; if (flat > most) { V2.x *= most / flat; V2.z *= most / flat; } if (V2.y > -d * .69) V2.y = -d * .69; d = V2.length(); } V2.multiplyScalar(len / d); this.at.copy(root).add(V2); }
+    if (place) V2.copy(this.at).applyMatrix4(M.copy(place).invert()); else V2.copy(this.at); const at = V2;
+    for (let i = 0; i < 2; i++) { PUSH.set(0, 0, 0); if (p.shape && p.inside(at, .2, PUSH) > .005) { PUSH.y = 0; at.add(PUSH); } }
+    // Too low to hang free: the lantern lies down on the ground beside the tip, as far away as its chain is long.
+    const low = (p.floor || 0) + .29, fall = tip.y - low; if (at.y < low && fall < L) { const flat = Math.sqrt(max(0, L * L - fall * fall)), out = hypot(tip.x, tip.z) || 1, x = tip.x / out + (at.x - tip.x) / L * .6, z = tip.z / out + (at.z - tip.z) / L * .6, r = hypot(x, z) || 1; at.set(tip.x + x / r * flat, low, tip.z + z / r * flat); }
+    Y.copy(tip).sub(at); const d = Y.length() || 1; Y.divideScalar(d); X.set(1, 0, 0).addScaledVector(Y, -Y.x); if (X.lengthSq() < .01) X.set(0, 0, 1); X.normalize(); Z.crossVectors(X, Y); p.world[0].makeBasis(X, Y, Z).setPosition(tip);
+  }
+}
+const V1 = new T.Vector3(), V2 = new T.Vector3(), V3 = new T.Vector3();

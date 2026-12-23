@@ -1,6 +1,7 @@
 import { Sim } from './sim.js';
 import { View, TINTS } from './view.js';
-import { T, heroGeo, enemyGeo, folkGeo } from './models.js';
+import { T, enemyGeo, folkGeo } from './models.js';
+import { heroPicture } from './hero.js';
 import { still, posed } from './kit.js';
 import { GUESTS, RUN, TOWERS, TOWER_MAX, PATHS, SKILLS, POWERS, RELICS, BEASTS, LESSONS, OMENS, EVENTS, MEDALS, WEAPONS, PASSIVES, HEROES, CAMP, MODS, TASKS, TASK_REWARD, CHEST, BOOST_WOOD, ENEMIES, ENDS, EVENT_END, FOLK, COATS, THEMES, GUEST_T, SEASONS, setSeason, BONDS, ROADS, CHAMPS, LOCALS, LOOK, TRIP, GIFTS, FINDS, RARE, STONES } from './data.js';
 import { save, store, daily, mergeMods, roll, bank, relicPool, relicProgress, bankStory, nextFolk, guest, hook } from './save.js';
@@ -92,14 +93,14 @@ function dailyInfo(d) {
 // Every rewarded ad outside a fight goes through here. fn runs only if the ad was watched.
 const watch = async fn => { if (adBusy) return; adBusy = true; const ok = await ads.rewarded(); adBusy = false; if (ok) { audio.play('chest'); fn(); } return ok; };
 function sheet(name, body, chip = emberChip()) { state = 'sheet'; screen(`<div class="in"><div class="hd"><h2>${name}</h2><div style="display:flex;gap:10px">${chip}<button class="btn" id="back">Back</button></div></div>${body}</div>`, 'sheet'); on('#back', title); }
-let port; const POSE = { twin: ['idle', .3], grudge: ['idle', .3], queen: ['raise', .5], ash: ['cast', .3], bram: ['idle', .4], wren: ['idle', .9], odile: ['idle', .4], brute: ['idle', .3], matron: ['raise', .5] };
+let port; const POSE = { twin: ['idle', .3], grudge: ['idle', .3], queen: ['raise', .5], brute: ['idle', .3], matron: ['raise', .5] };
 function portrait(id, cv) { // one small renderer draws each hero and monster picture once
   if (!port) { const r = new T.WebGLRenderer({ alpha: true, antialias: true, canvas: document.createElement('canvas') }); r.setSize(320, 280, false); const s = new T.Scene(); s.add(new T.HemisphereLight(0xffffff, 0x95b9bb, 2.2)); const l = new T.DirectionalLight(0xffe0b0, 2.4); l.position.set(3, 5, 5); s.add(l); port = { r, s, m: still(), c: new T.PerspectiveCamera(30, 320 / 280, .1, 80), cache: {} }; }
   if (id === 'otter' && !port.cache.otter) {
     const s = port.s, o = new Otter(s); o.step(.5, 'up', 0); o.g.rotation.y = .45; o.g.updateMatrixWorld(true); const b = new T.Box3(); o.bones.forEach(q => b.expandByPoint(q.getWorldPosition(new T.Vector3()))); const y = (b.min.y + b.max.y) / 2 + .1, d = (b.max.y - b.min.y + .75) * 1.95; port.c.position.set(0, y + d * .14, d); port.c.lookAt(0, y, 0); port.r.render(s, port.c); const k = document.createElement('canvas'); k.width = 320; k.height = 280; k.getContext('2d').drawImage(port.r.domElement, 0, 0); port.cache.otter = k; s.remove(o.g);
   }
   if (!port.cache[id]) {
-    const o = new T.Mesh(FOLK[id] || GUESTS[id] ? posed(folkGeo(id), 'idle', .4) : HEROES[id] ? posed(heroGeo(id), ...POSE[id]) : posed(enemyGeo(id), ...(POSE[id] || ['idle', .4])), port.m);
+    const o = new T.Mesh(FOLK[id] || GUESTS[id] ? posed(folkGeo(id), 'idle', .4) : HEROES[id] ? heroPicture(id) : posed(enemyGeo(id), ...(POSE[id] || ['idle', .4])), port.m);
     o.rotation.y = .45; port.s.add(o); const b = new T.Box3().setFromObject(o), q = b.getCenter(new T.Vector3()), z = b.getSize(new T.Vector3()), d = Math.max(z.y, z.x * .86) * 1.72 + z.z * .5; port.c.position.set(q.x, q.y + d * .16, q.z + d); port.c.lookAt(q);
     port.m.color.setRGB(...(id === 'brood' ? [1.3, .72, .38] : TINTS[id] || [1, 1, 1])); port.r.render(port.s, port.c); const k = document.createElement('canvas'); k.width = 320; k.height = 280; k.getContext('2d').drawImage(port.r.domElement, 0, 0); port.cache[id] = k; port.s.remove(o); o.geometry.dispose();
   }
@@ -155,7 +156,7 @@ function relics() {
 // What a changed setting does. Without a key everything is applied, at the start and after a reset.
 function apply(k = 'all') {
   const is = (...n) => k === 'all' || n.some(x => k.startsWith(x)), B = document.body.style;
-  if (is('vol', 'musicVol', 'sfxVol')) { audio.set(save.vol / 100, save.musicVol / 100, save.sfxVol / 100); if (k === 'sfxVol' || k === 'vol') audio.play('kill', { r: .5 }); }
+  if (is('vol', 'musicVol', 'sfxVol', 'voiceVol')) { audio.set(save.vol / 100, save.musicVol / 100, save.sfxVol / 100, save.voiceVol / 100); if (k === 'voiceVol') audio.speak('kit', 'Hello there, Ash!'); if (k === 'sfxVol' || k === 'vol') audio.play('kill', { r: .5 }); }
   if (is('gq')) save.gq === 'auto' ? view.start(save.gfx, q => { save.gfx = q; store(); }) : (view.keepQ = null, view.fixed = true, view.level(save.gq)); if (save.gq === 'auto' && is('gq')) { view.fixed = false; if (k === 'gq') view.level(3); }
   if (is('fx')) view.gentle = calm || save.fx === 'few'; if (is('shake')) view.sway = calm ? 0 : { off: 0, low: .55, full: 1 }[save.shake]; if (is('nums')) view.showNums = save.nums; if (is('showFps')) $('#fps').hidden = !save.showFps;
   if (is('stick', 'lefty', 'stickSize', 'btnSize')) { B.setProperty('--js', save.stickSize); B.setProperty('--bs', save.btnSize); homeStick(); } if (is('text')) B.setProperty('--tz', save.text); if (k === 'buzz') buzz(40);
@@ -233,10 +234,6 @@ function picture(S, on, late, tag = true) {
   return `<svg viewBox="0 0 200 100" role="img" aria-label="${S.name}, ${on.filter(Boolean).length} of ${on.length} stars">${tag ? dust : ''}${S.line.map(([a, b]) => { const A = S.at[a], B = S.at[b], yes = on[a] && on[b], t = Math.max(late[a], late[b]); return `<path d="M${X(A)} ${Y(A)}L${X(B)} ${Y(B)}" class="${yes ? 'on' : ''} ${yes && t ? 'late' : ''}" style="--t:${t + .5}s"/>`; }).join('')}${S.at.slice(0, on.length).map((p, i) => `<g class="${on[i] ? 'on' : ''} ${late[i] ? 'late' : ''}" style="--t:${late[i]}s"><circle cx="${X(p)}" cy="${Y(p)}" r="4.600" class="halo"/><circle cx="${X(p)}" cy="${Y(p)}" r="${on[i] ? 1.9 : 1.1}"/></g>`).join('')}</svg>`;
 }
 // The end of the story: every picture comes back into the sky, one after another.
-// n: that many single stars over the village. They come and go one by one.
-const LONE = [[50, 34], [27, 56], [74, 60], [60, 78], [14, 30], [87, 26], [38, 80], [8, 70], [93, 74]];
-function heavens(n) { const sky = $('#sky'); if (!n) { sky.className = ''; return; } if (n === 'all') { sky.innerHTML = `<div class="heavens">${SKIES.map((S, c) => picture(S, S.at.map(() => true), S.at.map((_, i) => .3 + c * .8 + i * .08), false)).join('')}</div>`; sky.className = 'all'; return; }
-  if (!sky.querySelector('.lone')) sky.innerHTML = `<div class="lone">${LONE.map(([x, y]) => `<i style="left:${x}%;top:${y}%"></i>`).join('')}</div>`; sky.className = 'few'; [...sky.querySelectorAll('i')].forEach((e, i) => e.classList.toggle('on', i < n)); }
 const starRow = (l, cls = '') => `<span class="st3 ${cls}">${l.map((s, i) => `<i class="${s ? 'on' : ''}" style="--n:${i}">★</i>`).join('')}</span>`, three = id => [0, 1, 2].map(i => !!save.story[id]?.stars[i]);
 function atlas(pick) {
   const at = current(STORY, save); if (pick || page < 0) page = STORY.findIndex(c => c.maps.some(m => m.id === (pick || at.id))); const C = STORY[page], open = id => isOpen(STORY, save, id);
@@ -267,14 +264,14 @@ const veil = $('#veil'), curtain = go => { veil.classList.add('on'); state = 'sc
 function enter(m) { const o = setMap(m), go = () => { view.unstage(); (save.story[m.id] ||= { stars: [], won: false }).seen = true; store(); begin(o, m.name); }; save.story[m.id]?.seen ? go() : act3(m, m.before, m.set, m.start, () => curtain(go)); }
 // A scene: one line at a time, with the face of whoever speaks, while everybody does what the line says. Tap for the next line, or skip them all. mid: the fight waits behind it.
 let tale = { look: null, mid: false, skip() {}, hush: 0 };
-function act3(m, lines, set, start, then) { if (!lines?.length) return then(); view.unstage(); view.stage = new Stage(view, sim, set, start, (k, v) => audio.hit(k, v)); view.stage.onStars = heavens; curtain(() => {}); tell3(lines, () => { heavens(0); then(); }); }
+function act3(m, lines, set, start, then) { if (!lines?.length) return then(); view.unstage(); view.stage = new Stage(view, sim, set, start, (k, v) => audio.hit(k, v)); curtain(() => {}); tell3(lines, then); }
 function tell3(lines, then, mid = false) {
-  if (!lines?.length) return then(); state = 'scene'; drop(); if (mid) ads.play(false); let i = -1, t0 = 0, last = '', side = 1; const end = () => { tale.look = null; tale.hush = 0; ui.innerHTML = ''; then(); };
-  const step = () => { if (++i >= lines.length) return end(); const L = lines[i], id = L.who === 'twin2' ? 'twin' : L.who, name = id === 'otter' ? OTTER_NAME : id === 'twin' ? 'Shield Sister' : HEROES[id]?.name || (FOLK[id] || GUESTS[id])?.name || ENEMIES[id]?.name || ''; if (L.who && L.who !== last) { side = 1 - side; last = L.who; } t0 = performance.now(); if (L.say) audio.play(id === 'otter' ? 'pet' : 'card', { i });
+  if (!lines?.length) return then(); state = 'scene'; drop(); if (mid) ads.play(false); let i = -1, t0 = 0, last = '', side = 1; const end = () => { audio.quiet(); tale.look = null; tale.hush = 0; ui.innerHTML = ''; then(); };
+  const step = () => { if (++i >= lines.length) return end(); const L = lines[i], id = L.who === 'twin2' ? 'twin' : L.who, name = id === 'otter' ? OTTER_NAME : id === 'twin' ? 'Shield Sister' : HEROES[id]?.name || (FOLK[id] || GUESTS[id])?.name || ENEMIES[id]?.name || ''; if (L.who && L.who !== last) { side = 1 - side; last = L.who; } t0 = performance.now(); const spoken = id && id !== 'otter' && L.say ? audio.speak(L.who, L.say) : (audio.quiet(), 0); if (L.say && !spoken) audio.play(id === 'otter' ? 'pet' : 'card', { i });
     tale.look = mid && L.look ? { x: L.look[0], z: L.look[1] } : null; tale.hush = L.say ? 0 : 1;
     screen(`<button class="btn skip" id="skip">Skip</button><button class="say ${L.who === 'twin2' ? 'flip' : ''} ${L.say ? '' : 'hush'} ${id ? side ? 'right' : '' : 'told'}">${id ? '<canvas></canvas>' : ''}<span>${name ? `<strong>${name}</strong>` : ''}<p>${L.say}</p></span><em>${i + 1 < lines.length ? 'Tap to go on' : mid ? 'Tap to fight on' : 'Tap to finish'}</em></button>`, i ? 'low scene still' : 'low scene'); if (id) portrait(id, ui.querySelector('canvas'));
-    const r = ui.querySelector('.say').getBoundingClientRect(), k = ui.querySelector('.skip').getBoundingClientRect(); tale.safe = () => { const wide = innerWidth > innerHeight, sky = $('#sky').className; return { l: wide ? 24 : 10, r: innerWidth - (wide ? 24 : 10), t: Math.max(wide ? 16 : k.bottom + 4, sky === 'all' ? innerHeight * .4 : sky ? innerHeight * (wide ? .3 : .27) : 0), b: Math.min(r.top, innerHeight - 104) - 10 }; };
-    if (!mid) view.stage?.begin(L); on('#skip', end); ui.firstElementChild.addEventListener('click', e => { if (e.target.id !== 'skip' && performance.now() - t0 > 250 && state === 'scene') step(); }); };
+    const r = ui.querySelector('.say').getBoundingClientRect(), k = ui.querySelector('.skip').getBoundingClientRect(); tale.safe = () => { const wide = innerWidth > innerHeight; return { l: wide ? 24 : 10, r: innerWidth - (wide ? 24 : 10), t: wide ? 16 : k.bottom + 4, b: Math.min(r.top, innerHeight - 104) - 10 }; };
+    if (!mid) { view.stage?.begin(L); if (spoken && view.stage) view.stage.speaking = spoken; } on('#skip', end); ui.firstElementChild.addEventListener('click', e => { if (e.target.id !== 'skip' && performance.now() - t0 > 250 && state === 'scene') step(); }); };
   tale.mid = mid; tale.skip = end; tale.step = step; step();
 }
 // Lines in the middle of a fight: at a time, or when a monster first walks into view.

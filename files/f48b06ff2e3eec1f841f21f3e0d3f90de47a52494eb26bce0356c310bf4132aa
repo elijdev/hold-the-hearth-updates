@@ -1,0 +1,46 @@
+// The night sky of the story. Its stars hang far behind the trees, and the camera leans back to see them:
+// people and fire stay small at the bottom, the sky is above the horizon, and nothing of it is ever in front of the ground.
+import { T } from './models.js';
+import { SKIES } from './tale.js';
+const { min, max, abs, sin, tan, atan, PI } = Math, clamp = (v, a, b) => max(a, min(b, v)), ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+const FAR = 120, SPOT = new T.Vector3(0, 2.7, 24), UPW = new T.Vector3(1, 0, 0);
+// Single stars, across and down the free sky.
+const LONE = [[.5, .3], [.2, .56], [.8, .5], [.62, .8], [.1, .2], [.9, .16], [.36, .86], [.06, .84], [.95, .82]];
+const NIGHT = `varying vec3 vDir; uniform vec3 low; uniform float k; void main(){ float h = normalize(vDir).y; vec3 mid = vec3(.03,.075,.105), top = vec3(.008,.022,.045); gl_FragColor = vec4(mix(mix(low, mid, smoothstep(-.02,.2,h)), top, smoothstep(.15,.6,h)), k);
+#include <colorspace_fragment>
+}`;
+const GLOW = `varying vec2 vUv; varying float vOn; varying float vLine; void main(){ float a; vec3 c = vec3(1.,.8,.42); if (vLine > .5) { a = (1. - abs(vUv.y)) * .34; } else { float d = length(vUv); float core = smoothstep(.2,.12,d), halo = pow(max(0., 1. - d), 2.6); a = core + halo * .42; c = mix(vec3(1.,.6,.25), vec3(1.,.9,.66), core * vOn); } a *= vOn; if (a < .004) discard; gl_FragColor = vec4(c, a);
+#include <colorspace_fragment>
+}`;
+
+export class Heaven {
+  constructor(scene) {
+    this.scene = scene; this.k = 0; this.to = 0; this.t = 0; this.stars = []; this.lines = []; this.kind = null; this.group = new T.Group(); this.group.visible = false; this.turn = new T.Quaternion();
+    this.dome = new T.Mesh(new T.SphereGeometry(FAR + 20, 24, 16), new T.ShaderMaterial({ uniforms: { low: { value: new T.Color() }, k: { value: 0 } }, vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: NIGHT, side: T.BackSide, transparent: true, depthWrite: false })); this.dome.renderOrder = -3; this.dome.position.copy(SPOT); this.dome.visible = false; this.dome.frustumCulled = false;
+    this.mat = new T.ShaderMaterial({ vertexShader: 'attribute vec2 aAt; attribute float aOn; attribute float aLine; varying vec2 vUv; varying float vOn; varying float vLine; void main(){ vUv = aAt; vOn = aOn; vLine = aLine; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: GLOW, transparent: true, depthWrite: false, side: T.DoubleSide }); scene.add(this.dome, this.group);
+  }
+  drop() { this.scene.remove(this.dome, this.group); this.dome.geometry.dispose(); this.dome.material.dispose(); this.mesh?.geometry.dispose(); this.mat.dispose(); }
+  // n: how many single stars, 'all' for the five pictures of the story, 0 to look back down.
+  show(n) {
+    if (!n) { this.to = 0; return; } const kind = n === 'all' ? 'all' : 'few', fresh = this.kind !== kind || this.k < .02; this.to = 1;
+    if (this.kind !== kind) { this.kind = kind; this.stars = []; this.lines = []; if (kind === 'few') this.stars = LONE.map(([x, y], i) => ({ x, y, s: 1 + (i * 7 % 5) * .07, on: 0, want: 0, at: 0 })); else SKIES.forEach((S, c) => { const from = this.stars.length; S.at.forEach(([x, y]) => this.stars.push({ c, x: x / 100, y: y / 100, s: .62, on: 0, want: 0, at: 0 })); S.line.forEach(([a, b]) => this.lines.push([from + a, from + b])); }); this.size = ''; }
+    let late = fresh ? 1.1 : .5; for (const [i, q] of this.stars.entries()) { const want = kind === 'all' || i < n ? 1 : 0; if (want !== q.want) { q.want = want; q.at = this.t + (kind === 'all' ? 1.2 + q.c * .75 + (i % 15) * .07 : want ? late : .9); if (want) late += .4; } }
+  }
+  // Puts the stars where the free part of the screen is once the camera has leaned back.
+  place(w, h, safe, fov) {
+    const key = [w, h, safe.t, safe.b, safe.l, safe.r, this.kind].map(v => +v ? Math.round(v / 4) : v).join(); if (key === this.size) return; this.size = key; const half = tan(fov * PI / 360), line = safe.t + (safe.b - safe.t) * .8; // where the ground ends
+    this.lean = atan((line / h * 2 - 1) * half); this.turn.setFromAxisAngle(UPW, this.lean); this.group.position.copy(SPOT); this.group.quaternion.copy(this.turn); const px = 2 * FAR * half / h, X = x => (x - w / 2) * px, Y = y => (h / 2 - y) * px, wide = w > h, free = [wide ? 90 : 18, wide ? 12 : 66, w - (wide ? 90 : 18), line - (wide ? 26 : 60)];
+    const grid = wide ? { n: 5, m: 1 } : { n: 2, m: 3 }, cw = (free[2] - free[0]) / grid.n, ch = (free[3] - free[1]) / grid.m, d = min(cw, ch) * .84, unit = clamp(min(w, h) / 390, .8, 1.7); for (const q of this.stars) { if (q.c === undefined) { q.X = X(free[0] + (free[2] - free[0]) * q.x); q.Y = Y(free[1] + (free[3] - free[1]) * q.y); } else { const col = q.c % grid.n, row = q.c / grid.n | 0, last = !wide && q.c === 4; q.X = X(free[0] + cw * (last ? 1 : col + .5) + (q.x - .5) * d); q.Y = Y(free[1] + ch * (row + .5) + (q.y - .5) * d); } q.R = (q.c === undefined ? 25 : 17) * q.s * unit * px; }
+    const P = [], A = [], Lx = [], I = [], quad = (pts, line) => { const o = P.length / 3; pts.forEach((p, i) => { P.push(...p, -FAR); A.push(i === 0 || i === 3 ? -1 : 1, i < 2 ? -1 : 1); Lx.push(line); }); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+    for (const [a, b] of this.lines) { const p = this.stars[a], q = this.stars[b], l = Math.hypot(q.X - p.X, q.Y - p.Y) || 1, nx = -(q.Y - p.Y) / l * px * 1.3, ny = (q.X - p.X) / l * px * 1.3; quad([[p.X - nx, p.Y - ny], [q.X - nx, q.Y - ny], [q.X + nx, q.Y + ny], [p.X + nx, p.Y + ny]], 1); }
+    for (const q of this.stars) quad([[q.X - q.R, q.Y - q.R], [q.X + q.R, q.Y - q.R], [q.X + q.R, q.Y + q.R], [q.X - q.R, q.Y + q.R]], 0);
+    this.mesh?.geometry.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('aAt', new T.Float32BufferAttribute(A, 2)); g.setAttribute('aLine', new T.Float32BufferAttribute(Lx, 1)); g.setAttribute('aOn', new T.Float32BufferAttribute(new Float32Array(P.length / 3), 1)); g.setIndex(I); if (this.mesh) this.mesh.geometry = g; else { this.mesh = new T.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -2; this.group.add(this.mesh); }
+  }
+  // Turns the camera towards the sky. shift: how far the picture was moved to stay clear of the words.
+  look(cam, dt, w, h, safe, shift, fog) {
+    this.t += dt; this.k = clamp(this.k + clamp(this.to - this.k, -dt / 1.7, dt / 2.1), 0, 1); const seen = this.k > 0; this.dome.visible = this.group.visible = seen; if (!seen) { this.stars.forEach(q => { q.on = q.want = 0; }); return 0; }
+    this.place(w, h, safe, cam.fov); const e = ease(this.k); cam.position.lerp(SPOT, e); cam.quaternion.slerp(this.turn, e); cam.setViewOffset(w, h, -shift[0] * (1 - e), -shift[1] * (1 - e), w, h); this.dome.material.uniforms.k.value = min(1, e * 1.6); this.dome.material.uniforms.low.value.copy(fog);
+    // A star comes on softly. One that goes out sinks slowly, like the last ember of a fire.
+    for (const q of this.stars) if (this.t >= q.at) q.on = clamp(q.on + (q.want ? dt / 1.1 : -dt / 2.4), 0, 1); const a = this.mesh.geometry.attributes.aOn, on = (q, i) => ease(q.on) * (1 - .07 + .07 * sin(this.t * 1.3 + i * 2.1)) * min(1, e * 1.5); let o = 0; for (const [p, q] of this.lines) { const v = min(on(this.stars[p], 0), on(this.stars[q], 0)); for (let i = 0; i < 4; i++) a.array[o++] = v; } this.stars.forEach((q, n) => { const v = on(q, n); for (let i = 0; i < 4; i++) a.array[o++] = v; }); a.needsUpdate = true; return e;
+  }
+}
