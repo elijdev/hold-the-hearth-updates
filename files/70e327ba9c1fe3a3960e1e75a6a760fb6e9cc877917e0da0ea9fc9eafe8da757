@@ -3,11 +3,11 @@ import { save, store, wipe } from './save.js';
 import { SEASONS } from './data.js';
 import { VERSION } from './version.js';
 const canBuzz = () => 'vibrate' in navigator && matchMedia('(pointer: coarse)').matches;
-export const STANDARD = { vol: 100, musicVol: 80, sfxVol: 100, gq: 'auto', fps: 0, fx: 'full', shake: 'low', nums: true, showFps: false, stick: 'locked', lefty: false, stickSize: 1, btnSize: 1, buzz: true, text: 1, season: 'forest' };
+export const STANDARD = { vol: 100, musicVol: 80, sfxVol: 100, voiceVol: 80, gq: 'auto', fps: 0, fx: 'full', shake: 'low', nums: true, showFps: false, stick: 'locked', lefty: false, stickSize: 1, btnSize: 1, buzz: true, text: 1, season: 'forest' };
 const SIZE = [[.85, 'Small'], [1, 'Medium'], [1.2, 'Large']];
 // kind, key, name, choices or a line of help
 const GROUPS = {
-  Sound: [['slide', 'vol', 'Master volume'], ['slide', 'musicVol', 'Music'], ['slide', 'sfxVol', 'Sound effects']],
+  Sound: [['slide', 'vol', 'Master volume'], ['slide', 'musicVol', 'Music'], ['slide', 'sfxVol', 'Sound effects'], ['slide', 'voiceVol', 'Voices']],
   Graphics: [['pick', 'gq', 'Quality', [['auto', 'Auto'], [0, 'Low'], [2, 'Medium'], [3, 'High']], 'Auto lowers it when the game slows down.'], ['pick', 'fps', 'Frame rate', [[30, '30'], [60, '60'], [0, 'Highest']], '30 saves battery.'], ['pick', 'fx', 'Effects', [['few', 'Fewer'], ['full', 'Full']], 'Fewer also removes flashes.'], ['pick', 'shake', 'Camera movement', [['off', 'Off'], ['low', 'Low'], ['full', 'Full']], 'How much heavy blows move the camera.'], ['flip', 'nums', 'Damage numbers'], ['flip', 'showFps', 'Show frame rate']],
   Controls: [['pick', 'stick', 'Joystick', [['locked', 'Locked'], ['floating', 'Floating']], 'Floating appears where you touch.'], ['pick', 'lefty', 'Joystick side', [[false, 'Left'], [true, 'Right']]], ['pick', 'stickSize', 'Joystick size', SIZE], ['pick', 'btnSize', 'Button size', SIZE], ['flip', 'buzz', 'Vibration', 'On heavy blows and when you are hurt.', canBuzz]],
   Display: [['pick', 'text', 'Text size', [[.9, 'Small'], [1, 'Medium'], [1.15, 'Large']]], ['pick', 'season', 'Season', () => Object.keys(SEASONS).map(k => [k, SEASONS[k].name]), 'How the forest looks.']],
@@ -18,6 +18,7 @@ export const CREDITS = [
   ['A game by', 'OtterMeow Games'],
   ['Figures and houses', 'KayKit by Kay Lousberg, reshaped and repainted for this game'],
   ['Instruments', 'MuseScore General by S. Christian Collins, with Fluid by Frank Wen and Michael Cowgill, Temple Blocks by Ethan Winer, Drumline Cymbals by Michael Schorsch and strings by Versilian Studios'],
+  ['Voices', 'The lines of the story, spoken by the Kokoro speech model (hexgrad), then sped up beyond recognition'],
   ['Lettering', 'Grenze Gotisch by Omnibus-Type, Alegreya Sans by Huerta Tipográfica'],
   ['3D engine', 'three.js by its authors'],
 ];
@@ -27,7 +28,7 @@ let gone = 0;
 const about = () => `${creditsHtml()}<div class="set"><div class="st-n"><strong>Licences</strong></div><div class="papers">${PAPERS.map(([n], i) => `<button class="btn" data-paper="${i}">${n}</button>`).join('')}</div><pre id="paper" hidden></pre></div>
   <div class="set"><div class="st-n"><strong>Start over</strong><p>Deletes your heroes, village, stars and achievements for good. Settings stay.</p></div><button class="btn ${gone > Date.now() ? 'hot' : ''}" id="wipe" style="justify-self:start">${gone > Date.now() ? 'Yes, delete everything' : 'Delete my progress'}</button></div>`;
 // Older saves had only on and off for sound, music and effects.
-export function upgrade() { if (save.vol === undefined) { Object.assign(save, { ...STANDARD, stick: save.stick || 'locked', lefty: !!save.lefty, season: save.season || 'forest' }); if (save.sound === false) save.sfxVol = 0; if (save.music === false) save.musicVol = 0; if (save.gentle) { save.fx = 'few'; save.shake = 'off'; } store(); } else for (const k in STANDARD) save[k] ??= STANDARD[k]; }
+export function upgrade() { if (save.vol === undefined) { Object.assign(save, { ...STANDARD, stick: save.stick || 'locked', lefty: !!save.lefty, season: save.season || 'forest' }); if (save.sound === false) save.sfxVol = 0; if (save.music === false) save.musicVol = 0; if (save.gentle) { save.fx = 'few'; save.shake = 'off'; } store(); } else save.voiceVol ??= Math.min(STANDARD.voiceVol, save.sfxVol ?? 100); for (const k in STANDARD) save[k] ??= STANDARD[k]; }
 let tab = 'Sound', sure = 0;
 const row = ([kind, k, name, a, help, when]) => { if (kind === 'flip') { when = help; help = a; } if (when && !when()) return ''; const v = save[k];
   const head = `<div class="st-n"><strong>${name}</strong>${help ? `<p>${help}</p>` : ''}</div>`;

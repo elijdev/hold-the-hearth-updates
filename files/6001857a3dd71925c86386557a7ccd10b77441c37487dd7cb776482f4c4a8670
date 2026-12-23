@@ -156,7 +156,7 @@ function relics() {
 // What a changed setting does. Without a key everything is applied, at the start and after a reset.
 function apply(k = 'all') {
   const is = (...n) => k === 'all' || n.some(x => k.startsWith(x)), B = document.body.style;
-  if (is('vol', 'musicVol', 'sfxVol')) { audio.set(save.vol / 100, save.musicVol / 100, save.sfxVol / 100); if (k === 'sfxVol' || k === 'vol') audio.play('kill', { r: .5 }); }
+  if (is('vol', 'musicVol', 'sfxVol', 'voiceVol')) { audio.set(save.vol / 100, save.musicVol / 100, save.sfxVol / 100, save.voiceVol / 100); if (k === 'voiceVol') audio.speak('kit', 'Hello there, Ash!'); if (k === 'sfxVol' || k === 'vol') audio.play('kill', { r: .5 }); }
   if (is('gq')) save.gq === 'auto' ? view.start(save.gfx, q => { save.gfx = q; store(); }) : (view.keepQ = null, view.fixed = true, view.level(save.gq)); if (save.gq === 'auto' && is('gq')) { view.fixed = false; if (k === 'gq') view.level(3); }
   if (is('fx')) view.gentle = calm || save.fx === 'few'; if (is('shake')) view.sway = calm ? 0 : { off: 0, low: .55, full: 1 }[save.shake]; if (is('nums')) view.showNums = save.nums; if (is('showFps')) $('#fps').hidden = !save.showFps;
   if (is('stick', 'lefty', 'stickSize', 'btnSize')) { B.setProperty('--js', save.stickSize); B.setProperty('--bs', save.btnSize); homeStick(); } if (is('text')) B.setProperty('--tz', save.text); if (k === 'buzz') buzz(40);
@@ -234,10 +234,6 @@ function picture(S, on, late, tag = true) {
   return `<svg viewBox="0 0 200 100" role="img" aria-label="${S.name}, ${on.filter(Boolean).length} of ${on.length} stars">${tag ? dust : ''}${S.line.map(([a, b]) => { const A = S.at[a], B = S.at[b], yes = on[a] && on[b], t = Math.max(late[a], late[b]); return `<path d="M${X(A)} ${Y(A)}L${X(B)} ${Y(B)}" class="${yes ? 'on' : ''} ${yes && t ? 'late' : ''}" style="--t:${t + .5}s"/>`; }).join('')}${S.at.slice(0, on.length).map((p, i) => `<g class="${on[i] ? 'on' : ''} ${late[i] ? 'late' : ''}" style="--t:${late[i]}s"><circle cx="${X(p)}" cy="${Y(p)}" r="4.600" class="halo"/><circle cx="${X(p)}" cy="${Y(p)}" r="${on[i] ? 1.9 : 1.1}"/></g>`).join('')}</svg>`;
 }
 // The end of the story: every picture comes back into the sky, one after another.
-// n: that many single stars over the village. They come and go one by one.
-const LONE = [[50, 34], [27, 56], [74, 60], [60, 78], [14, 30], [87, 26], [38, 80], [8, 70], [93, 74]];
-function heavens(n) { const sky = $('#sky'); if (!n) { sky.className = ''; return; } if (n === 'all') { sky.innerHTML = `<div class="heavens">${SKIES.map((S, c) => picture(S, S.at.map(() => true), S.at.map((_, i) => .3 + c * .8 + i * .08), false)).join('')}</div>`; sky.className = 'all'; return; }
-  if (!sky.querySelector('.lone')) sky.innerHTML = `<div class="lone">${LONE.map(([x, y]) => `<i style="left:${x}%;top:${y}%"></i>`).join('')}</div>`; sky.className = 'few'; [...sky.querySelectorAll('i')].forEach((e, i) => e.classList.toggle('on', i < n)); }
 const starRow = (l, cls = '') => `<span class="st3 ${cls}">${l.map((s, i) => `<i class="${s ? 'on' : ''}" style="--n:${i}">★</i>`).join('')}</span>`, three = id => [0, 1, 2].map(i => !!save.story[id]?.stars[i]);
 function atlas(pick) {
   const at = current(STORY, save); if (pick || page < 0) page = STORY.findIndex(c => c.maps.some(m => m.id === (pick || at.id))); const C = STORY[page], open = id => isOpen(STORY, save, id);
@@ -265,17 +261,17 @@ function setMap(m) {
 }
 // A picture that changes completely does so behind a soft dark curtain.
 const veil = $('#veil'), curtain = go => { veil.classList.add('on'); state = 'scene'; setTimeout(() => { go(); setTimeout(() => veil.classList.remove('on'), 90); }, 330); };
-function enter(m) { const o = setMap(m), go = () => { view.unstage(); (save.story[m.id] ||= { stars: [], won: false }).seen = true; store(); begin(o, m.name); }; save.story[m.id]?.seen ? go() : act3(m, m.before, m.set, m.start, () => curtain(go)); }
+function enter(m) { audio.voices(m.id); const o = setMap(m), go = () => { view.unstage(); (save.story[m.id] ||= { stars: [], won: false }).seen = true; store(); begin(o, m.name); }; save.story[m.id]?.seen ? go() : act3(m, m.before, m.set, m.start, () => curtain(go)); }
 // A scene: one line at a time, with the face of whoever speaks, while everybody does what the line says. Tap for the next line, or skip them all. mid: the fight waits behind it.
 let tale = { look: null, mid: false, skip() {}, hush: 0 };
-function act3(m, lines, set, start, then) { if (!lines?.length) return then(); view.unstage(); view.stage = new Stage(view, sim, set, start, (k, v) => audio.hit(k, v)); view.stage.onStars = heavens; curtain(() => {}); tell3(lines, () => { heavens(0); then(); }); }
+function act3(m, lines, set, start, then) { if (!lines?.length) return then(); view.unstage(); view.stage = new Stage(view, sim, set, start, (k, v) => audio.hit(k, v)); curtain(() => {}); tell3(lines, then); }
 function tell3(lines, then, mid = false) {
-  if (!lines?.length) return then(); state = 'scene'; drop(); if (mid) ads.play(false); let i = -1, t0 = 0, last = '', side = 1; const end = () => { tale.look = null; tale.hush = 0; ui.innerHTML = ''; then(); };
-  const step = () => { if (++i >= lines.length) return end(); const L = lines[i], id = L.who === 'twin2' ? 'twin' : L.who, name = id === 'otter' ? OTTER_NAME : id === 'twin' ? 'Shield Sister' : HEROES[id]?.name || (FOLK[id] || GUESTS[id])?.name || ENEMIES[id]?.name || ''; if (L.who && L.who !== last) { side = 1 - side; last = L.who; } t0 = performance.now(); if (L.say) audio.play(id === 'otter' ? 'pet' : 'card', { i });
+  if (!lines?.length) return then(); state = 'scene'; drop(); if (mid) ads.play(false); let i = -1, t0 = 0, last = '', side = 1; const end = () => { audio.quiet(); tale.look = null; tale.hush = 0; ui.innerHTML = ''; then(); };
+  const step = () => { if (++i >= lines.length) return end(); const L = lines[i], id = L.who === 'twin2' ? 'twin' : L.who, name = id === 'otter' ? OTTER_NAME : id === 'twin' ? 'Shield Sister' : HEROES[id]?.name || (FOLK[id] || GUESTS[id])?.name || ENEMIES[id]?.name || ''; if (L.who && L.who !== last) { side = 1 - side; last = L.who; } t0 = performance.now(); const spoken = id && id !== 'otter' && L.say ? audio.speak(L.who, L.say) : (audio.quiet(), 0); if (L.say && !spoken) audio.play(id === 'otter' ? 'pet' : 'card', { i });
     tale.look = mid && L.look ? { x: L.look[0], z: L.look[1] } : null; tale.hush = L.say ? 0 : 1;
     screen(`<button class="btn skip" id="skip">Skip</button><button class="say ${L.who === 'twin2' ? 'flip' : ''} ${L.say ? '' : 'hush'} ${id ? side ? 'right' : '' : 'told'}">${id ? '<canvas></canvas>' : ''}<span>${name ? `<strong>${name}</strong>` : ''}<p>${L.say}</p></span><em>${i + 1 < lines.length ? 'Tap to go on' : mid ? 'Tap to fight on' : 'Tap to finish'}</em></button>`, i ? 'low scene still' : 'low scene'); if (id) portrait(id, ui.querySelector('canvas'));
-    const r = ui.querySelector('.say').getBoundingClientRect(), k = ui.querySelector('.skip').getBoundingClientRect(); tale.safe = () => { const wide = innerWidth > innerHeight, sky = $('#sky').className; return { l: wide ? 24 : 10, r: innerWidth - (wide ? 24 : 10), t: Math.max(wide ? 16 : k.bottom + 4, sky === 'all' ? innerHeight * .4 : sky ? innerHeight * (wide ? .3 : .27) : 0), b: Math.min(r.top, innerHeight - 104) - 10 }; };
-    if (!mid) view.stage?.begin(L); on('#skip', end); ui.firstElementChild.addEventListener('click', e => { if (e.target.id !== 'skip' && performance.now() - t0 > 250 && state === 'scene') step(); }); };
+    const r = ui.querySelector('.say').getBoundingClientRect(), k = ui.querySelector('.skip').getBoundingClientRect(); tale.safe = () => { const wide = innerWidth > innerHeight; return { l: wide ? 24 : 10, r: innerWidth - (wide ? 24 : 10), t: wide ? 16 : k.bottom + 4, b: Math.min(r.top, innerHeight - 104) - 10 }; };
+    if (!mid) { view.stage?.begin(L); if (spoken && view.stage) view.stage.speaking = spoken; } on('#skip', end); ui.firstElementChild.addEventListener('click', e => { if (e.target.id !== 'skip' && performance.now() - t0 > 250 && state === 'scene') step(); }); };
   tale.mid = mid; tale.skip = end; tale.step = step; step();
 }
 // Lines in the middle of a fight: at a time, or when a monster first walks into view.

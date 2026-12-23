@@ -1,15 +1,21 @@
 // Sound effects come from one file, made by tools/sfx/make.py. The music is made by tools/music/compose.py.
 import { SFX } from './sfx.js';
+import { speak, ready } from './voices.js';
 const BAR = 6 * 60 / 112 / 3, LEAD = .1;            // one 6/8 bar at 112, and the silence at the start of each file
 const BARS = { title: 72, fight: 32, tune: 32, drums: 16, danger: 16, boss: 32, king: 32, hit: 0, win: 0, lose: 0 }; // loop length, 0 plays once
-let ctx, out, mus, veil, dip, levels = [1, .8, 1], fx = null, hushed = false; const last = {}, turn = {};
+let ctx, out, mus, talk, said, veil, dip, levels = [1, .8, 1, .8], fx = null, hushed = false; const last = {}, turn = {};
 export const audio = {
   unlock() {
-    if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ctx = new A({ sampleRate: 32000 }); } catch { ctx = new A(); } const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -9; comp.knee.value = 8; comp.ratio.value = 8; comp.connect(ctx.destination); out = ctx.createGain(); mus = ctx.createGain(); out.connect(comp); veil = ctx.createBiquadFilter(); veil.type = 'lowpass'; veil.frequency.value = 14000; dip = ctx.createGain(); veil.connect(dip); dip.connect(mus); mus.connect(comp); this.set(...levels); load(); }
+    if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ctx = new A({ sampleRate: 32000 }); } catch { ctx = new A(); } const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -9; comp.knee.value = 8; comp.ratio.value = 8; comp.connect(ctx.destination); out = ctx.createGain(); mus = ctx.createGain(); talk = ctx.createGain(); talk.connect(comp); out.connect(comp); veil = ctx.createBiquadFilter(); veil.type = 'lowpass'; veil.frequency.value = 14000; dip = ctx.createGain(); veil.connect(dip); dip.connect(mus); mus.connect(comp); this.set(...levels); load(); }
     if (ctx.state !== 'running' && !hushed) ctx.resume().catch(() => {});
   },
   // Volumes from 0 to 1. The ear hears loudness as a curve, so half way sounds half as loud.
-  set(all, m, s) { levels = [all, m, s]; if (ctx) { const v = k => (all * k) ** 1.7; out.gain.value = .8 * v(s); mus.gain.value = .905 * v(m); } },
+  set(all, m, s, w = levels[3]) { levels = [all, m, s, w]; if (ctx) { const v = k => (all * k) ** 1.7; out.gain.value = .8 * v(s); mus.gain.value = .905 * v(m); talk.gain.value = .85 * v(w); } },
+  // Somebody says a line. Returns how many seconds it takes, 0 if nothing can be heard.
+  speak(who, text) { this.quiet(); if (!ctx || ctx.state !== 'running' || !levels[0] || !levels[3]) return 0; said = speak(ctx, talk, who, text); this.duck(.7, said.long, .6); return said.long; },
+  // Gets the voices of a story map ready before anybody speaks.
+  voices(map) { if (ctx && levels[3]) ready(ctx, map); },
+  quiet() { said?.stop(); said = null; },
   hush(on) { hushed = on; if (ctx) on ? ctx.suspend() : ctx.resume(); },
   hero: 'ash',
   // One sound from the file. rate shifts its pitch, at delays it.
