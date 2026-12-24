@@ -8,6 +8,7 @@ No Mac is needed. GitHub builds and tests it on its own Macs, free of charge bec
 | --- | --- |
 | `App/GameController.swift` | The web view, vibration, and what the page finds before it starts (`window.HTH_APP`) |
 | `App/GameFiles.swift` | Hands the page its files from inside the app, under `fires://game/`. Never change that address: progress is stored under it |
+| `App/Ads.swift` | The ads |
 | `App/SaveCopy.swift` | A second copy of the progress, put back if iOS clears the web view's storage |
 | `App/Probe.swift` | For the automatic test, only in test builds |
 | `tools/game.mjs` | Puts the published game, checked against its signature, or the source folder into `game/` |
@@ -16,7 +17,7 @@ No Mac is needed. GitHub builds and tests it on its own Macs, free of charge bec
 ## What differs from Android
 
 - **Updates come only through the App Store.** Apple's rule 2.5.2 forbids an app to download code that changes it, so there is no updater here. Each game version needs a new build and a review by Apple.
-- **No ads yet.** Apple turns down placeholder ads, so `tools/game.mjs` sets the provider to `none`, which hides every ad button. A real ad network has to be built into this app, and which ones are allowed depends on the age choice (rules 1.3 and 5.1.4).
+- **Child-safe ads.** `App/Ads.swift` shows Google's ads marked for children, rated for all ages, to every player (Jao's choice: a normal App Store listing, not the Kids category). It shows Google's test ads until `AD_APP`, `AD_UNIT_REWARDED` and `AD_UNIT_BETWEEN` in the project's build settings hold our own numbers. Never send a version with test ads to App Store review; TestFlight is fine. `tools/game.mjs` hides all ads if the game's `js/ads.js` doesn't know the provider `app`.
 - The app's ID is `com.ottermeow.threefiresleft`. It can be changed until the first upload.
 - `window.hthPause()`, if the game has it, is called when a call or Control Centre comes up.
 

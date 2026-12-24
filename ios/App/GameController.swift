@@ -4,6 +4,7 @@ import WebKit
 /// Shows the game in a full-screen web view.
 final class GameController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
     private var web: WKWebView!
+    private let ads = Ads()
     private let light = UIImpactFeedbackGenerator(style: .light)
     private let medium = UIImpactFeedbackGenerator(style: .medium)
     private let heavy = UIImpactFeedbackGenerator(style: .heavy)
@@ -22,6 +23,8 @@ final class GameController: UIViewController, WKNavigationDelegate, WKScriptMess
         config.mediaTypesRequiringUserActionForPlayback = [] // the music starts with the start screen
         config.allowsInlineMediaPlayback = true
         config.userContentController.add(self, name: "app")
+        config.userContentController.addScriptMessageHandler(ads, contentWorld: .page, name: "ads")
+        ads.screen = self
 
         web = WKWebView(frame: view.bounds, configuration: config)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -57,6 +60,8 @@ final class GameController: UIViewController, WKNavigationDelegate, WKScriptMess
           const app = window.webkit.messageHandlers.app, key = \(quoted(SaveCopy.key)), copy = \(quoted(SaveCopy.read()));
           window.HTH_APP = \(quoted(version));
           navigator.vibrate = ms => { app.postMessage({ buzz: Array.isArray(ms) ? Math.max(0, ...ms.filter((_, i) => i % 2 === 0)) : +ms || 0 }); return true; };
+          // js/ads.js uses this when index.html names the provider 'app'.
+          window.hthAds = { init: () => window.webkit.messageHandlers.ads.postMessage('init'), show: kind => window.webkit.messageHandlers.ads.postMessage(kind) };
           const set = Storage.prototype.setItem;
           if (copy !== null && localStorage.getItem(key) === null) set.call(localStorage, key, copy);
           Storage.prototype.setItem = function (k, v) { set.call(this, k, v); if (this === localStorage && k === key) app.postMessage({ save: String(v) }); };

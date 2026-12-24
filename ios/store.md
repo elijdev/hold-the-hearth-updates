@@ -32,9 +32,9 @@ Only the Kids category may use words like "for kids" or "for children", or sugge
 | --- | --- |
 | Cartoon or fantasy violence | Frequent. Fighting is most of the game, even though the monsters run home. Apple's table gives this 13+; "infrequent" would give 9+ |
 | Realistic violence, blood, horror, crude words, gambling, loot boxes for money | None |
-| Advertising | No for now. Yes once an ad network is built in |
+| Advertising | Yes |
 | Messaging, content from other players, social media | None. Check again if the leaderboard shows names that players type |
 
 ## Privacy answers
 
-The app as it is collects nothing and sends nothing: "Data Not Collected". This changes with ads or a leaderboard. A privacy policy with a public address is needed either way (rule 5.1.1).
+Without ads the app collects and sends nothing. With Google's ads the answers have to follow [Google's list](https://developers.google.com/admob/ios/privacy/data-disclosure) for the version of its kit that is built in, with "used for tracking: no", because every request is marked as a child's. A privacy policy with a public address that names Google's ads is needed (rule 5.1.1).

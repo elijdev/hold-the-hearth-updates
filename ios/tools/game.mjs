@@ -31,8 +31,10 @@ if (existsSync(join(from, 'latest.json'))) {
   name = props.match(/^name=(.*)$/m)[1].trim(); code = +props.match(/^code=(.*)$/m)[1];
 }
 
-// Apple turns down apps with placeholder ads, so every ad button is hidden until a real ad network is built into this app.
-const page = join(to, 'index.html'), html = readFileSync(page, 'utf8'), quiet = html.replace("provider: 'demo'", "provider: 'none'");
+// Apple turns down apps with placeholder ads. Games that know the provider 'app' (js/ads.js) show the ads built into this app
+// (App/Ads.swift), older ones none.
+const real = /^  app: /m.test(readFileSync(join(to, 'js/ads.js'), 'utf8')) ? 'app' : 'none';
+const page = join(to, 'index.html'), html = readFileSync(page, 'utf8'), quiet = html.replace("provider: 'demo'", `provider: '${real}'`);
 need(quiet !== html, 'index.html no longer names the demo ads. Check which ads this app would show.');
 writeFileSync(page, quiet);
-console.log(`name=${name}\ncode=${code}`);
+console.log(`name=${name}\ncode=${code}\nads=${real}`);
