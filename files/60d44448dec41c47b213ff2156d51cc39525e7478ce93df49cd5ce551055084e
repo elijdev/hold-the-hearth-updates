@@ -1,0 +1,62 @@
+// What the evenings by the fire (js/evenings.js) leave behind in the village. Home-made and a little crooked, like everything there.
+import { T, G, merge, chairGeo, lampGeo } from './models.js';
+import { PROPS } from './props.js';
+import { P, FRONT } from './evenings.js';
+const PI = Math.PI, WOOD = 0xa4553a, DARK = 0x6e3a2a, PALE = 0xc98a55, IRON = 0x5c6164, GOLD = 0xffb93a, CREAM = 0xf0e4c4, PLUM = 0x7a4a66, ROPE = 0xd9c08a, LEAF = 0x7fa34a, NUT = 0x9a5f2c;
+const wheel = (x, z) => [[new T.TorusGeometry(.42, .055, 6, 16), DARK, [x, .47, z], [0, PI / 2, 0]], ...[0, 1, 2, 3].map(i => [G.box(.05, .8, .06), PALE, [x, .47, z], [i * PI / 4, 0, 0]]), [G.cyl(.09, .09, .16, 8), IRON, [x, .47, z], [0, 0, PI / 2]]];
+// Pell's cart, mended: the second wheel is of newer wood, and slightly bigger than the first.
+const cart = () => merge([[G.box(1.1, .09, 1.8), WOOD, [0, .62, 0]], ...[-1, 1].flatMap(i => [[G.box(.07, .2, 1.8), PALE, [i * .55, .78, 0]], [G.box(.07, .18, 1.8), WOOD, [i * .56, 1, 0], [0, 0, i * -.05]]]), [G.box(1.1, .36, .07), PALE, [0, .86, .9]], [G.cyl(.05, .05, 1.56, 6), IRON, [0, .5, .1], [0, 0, PI / 2]],
+  ...wheel(.72, .1), ...wheel(-.72, .1).map(([g, c, p, r]) => [g, c === DARK ? 0xd9a066 : c, p, r, 1.06]), ...[-.42, .42].map(x => [G.cyl(.045, .05, 1.15, 6), DARK, [x, .72, -1.35], [1.45, 0, 0]]), [G.cyl(.05, .05, .7, 6), DARK, [0, .33, -1.75]], [G.ball(.3, 1), 0xcdb58a, [.18, .84, .45], , [1, .8, 1]], [G.ball(.26, 1), 0xb99f74, [-.2, .82, .1], , [1, .8, 1]]]);
+const acorn = (x, y, z, i = 0) => [[G.ball(.075, 1), NUT, [x, y, z], [i, i * 2, 0], [1, 1.25, 1]], [G.ball(.08, 1), 0x5d3a22, [x + Math.sin(i) * .03, y + .055, z + Math.cos(i) * .03], [i, 0, i], [1, .6, 1]]];
+const acorns = () => merge([[G.cyl(.26, .2, .36, 11), PALE, [0, .18, 0]], [G.cyl(.27, .262, .05, 11), IRON, [0, .3, 0]], [G.cyl(.222, .215, .05, 11), IRON, [0, .07, 0]], ...[[0, .42, 0], [.14, .37, .05], [-.13, .37, .07], [.03, .37, -.15], [.02, .38, .16], [-.12, .36, -.1], [.36, .07, .16], [-.32, .07, .22], [.1, .07, .4]].flatMap((p, i) => acorn(...p, i * 1.3))]);
+const slab = () => merge([[G.box(1.9, .1, 1), WOOD, [0, .72, 0]], [G.box(1.94, .04, .3), 0x2f7d79, [0, .785, 0]], ...[[-.78, -.36], [.78, -.36], [-.78, .36], [.78, .36]].map(([x, z], i) => [G.cyl(.06, .08, .7, 6), DARK, [x, .35, z], [0, 0, i % 2 ? .03 : -.02]]), [G.box(1.5, .08, .08), DARK, [0, .34, 0]]]);
+const bowls = () => merge(Array.from({ length: 11 }, (_, i) => { const x = i === 10 ? .84 : -.7 + (i % 5) * .35, z = i === 10 ? 0 : i < 5 ? -.35 : .35; return [[G.cyl(.12, .07, .1, 9), i === 10 ? 0x5fb8b4 : CREAM, [x, .82, z]], [G.cyl(.1, .1, .012, 9), 0xc98a55, [x, .868, z]]]; }).flat());
+const cake = () => merge([[G.cyl(.3, .3, .05, 14), PALE, [0, .82, 0]], [G.cyl(.25, .26, .2, 14), 0xc98448, [0, .94, 0]], [G.cyl(.262, .25, .07, 14), CREAM, [0, 1.05, 0]], ...Array.from({ length: 7 }, (_, i) => [G.ball(.04, 1), 0xc8452e, [Math.sin(i * .9) * .18, 1.11, Math.cos(i * .9) * .18]]), [G.cyl(.018, .018, .14, 5), CREAM, [0, 1.14, 0]], [G.cone(.03, .09, 6), 0xffc866, [0, 1.25, 0], , 1, 1]]);
+// Ten seats, no two alike.
+const seat = i => { const h = .3 + (i * 7 % 5) * .035; return i % 3 === 0 ? [[G.cyl(.2, .22, h, 8), DARK, [0, h / 2, 0]], [G.cyl(.185, .185, .02, 8), 0xd9a878, [0, h + .005, 0]]] : i % 3 === 1 ? [[G.box(.42, .07, .4), WOOD, [0, h, 0], [0, .1 * i, 0]], ...[[-.14, -.13], [.14, -.13], [0, .15]].map(([x, z]) => [G.cyl(.03, .04, h, 5), DARK, [x, h / 2, z]])] : [[G.cyl(.2, .2, .07, 10), PALE, [0, h, 0]], ...[0, 1, 2].map(k => [G.cyl(.03, .035, h, 5), DARK, [Math.sin(k * 2.1) * .13, h / 2, Math.cos(k * 2.1) * .13]])]; };
+const put = (parts, x, z) => parts.map(([g, c, p, ...more]) => [g, c, [p[0] + x, p[1], p[2] + z], ...more]);
+const seats = () => merge(Array.from({ length: 10 }, (_, i) => put(seat(i), -.72 + (i % 5) * .36, i < 5 ? -.86 : .86)).flat());
+// Wil's signpost: one arrow with a little house on it. It points along x: 1 is to the right of whoever reads it, -1 to the left.
+const sign = d => merge([[G.cyl(.07, .09, 1.7, 6), DARK, [0, .85, 0], [0, 0, .03]], [G.box(1.2, .42, .09), PALE, [.12 * d, 1.42, .06]], [G.cyl(.3, .3, .09, 3), PALE, [.82 * d, 1.42, .06], [PI / 2, PI / 2 * d, 0], [1, 1, .98]], [G.box(.22, .16, .03), 0x7a4334, [.05, 1.38, .115]], [G.cone(.2, .15, 4), 0x7a4334, [.05, 1.53, .115], [0, PI / 4, 0], [1, 1, .2]], ...[-.32, .42].map(x => [G.ball(.03, 0), IRON, [x, 1.42, .115]])]);
+const RED = 0xc8452e, FRAME = 1.05, TOP = 2.12;
+const rack = () => [...[-1, 1].flatMap(x => [-1, 1].map(z => [G.cyl(.06, .08, 2.3, 6), DARK, [x * FRAME, 1.08, z * .34], [z * -.3, 0, 0]])), [G.cyl(.07, .07, 2.4, 7), WOOD, [0, TOP, 0], [0, 0, PI / 2]]];
+// The seat hangs from the origin.
+const hung = () => [...[-.34, .34].flatMap(x => [[G.cyl(.02, .02, 1.5, 5), ROPE, [x, -.75, 0]], [G.ring(.05, .016, 8), IRON, [x, -.03, 0]], [G.ball(.045, 0), ROPE, [x, -1.53, 0]]]), [G.box(.88, .06, .34), RED, [0, -1.48, 0]]];
+const swing = () => merge([...rack(), ...hung().map(([g, c, p, ...m]) => [g, c, [p[0], p[1] + TOP, p[2]], ...m])]);
+// The same thing under an old cloth with patches: whoever knows can see the four feet and the beam.
+const cover = () => {
+  const g = [], N = 12, at = (u, v) => { const x = (u * 2 - 1), y = 1 - Math.abs(v * 2 - 1), z = (v * 2 - 1); return [x * (1.28 - y * .06), .16 + y * 2.12 - Math.sin(PI * u) * .1 * y + Math.sin(u * 19 + v * 7) * .02, z * .95 + Math.sin(u * 14) * .05 * (1 - y)]; }, pos = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = at(i / N, j / N), b = at((i + 1) / N, j / N), c = at((i + 1) / N, (j + 1) / N), d = at(i / N, (j + 1) / N); pos.push(...a, ...c, ...b, ...a, ...d, ...c); }
+  for (const s of [-1, 1]) for (let j = 0; j < N; j++) { const u = s < 0 ? 0 : 1, a = at(u, j / N), b = at(u, (j + 1) / N), p = [a[0], .16, a[2]], q = [b[0], .16, b[2]]; pos.push(...(s > 0 ? [...a, ...b, ...q, ...a, ...q, ...p] : [...a, ...q, ...b, ...a, ...p, ...q])); }
+  const cloth = new T.BufferGeometry(); cloth.setAttribute('position', new T.Float32BufferAttribute(pos.map(v => v), 3)); cloth.computeVertexNormals(); g.push([cloth, PLUM], [G.box(.42, .4, .03), 0xb8733f, [-.45, 1.12, .52], [-.41, 0, .1]], [G.box(.34, .36, .03), 0x2f7d79, [.5, .82, .66], [-.41, 0, -.12]]);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) g.push([G.cyl(.07, .08, .24, 6), DARK, [x * FRAME, .1, z * .72], [z * -.3, 0, 0]]); return merge(g);
+};
+const rope = () => merge([...[0, 1, 2].map(i => [G.ring(.3 - i * .02, .045, 16), ROPE, [0, .05 + i * .08, 0], [PI / 2, 0, i]]), [G.cyl(.035, .035, .5, 5), ROPE, [.4, .04, .12], [PI / 2, 0, 1.1]], ...[-1, 1].map(i => [G.ring(.07, .02, 8), IRON, [.1 * i, .28, 0], [.6, i, 0]])]);
+const oven = () => merge([[G.cyl(.78, .86, .5, 12), 0x8b8f8c, [0, .25, 0]], [G.ball(.72, 2), 0xb9a684, [0, .5, 0], , [1, .92, 1]], [G.box(.62, .5, .3), 0x8b8f8c, [0, .68, .58]], [G.box(.4, .32, .04), 0x2a1c16, [0, .64, .735]], [G.box(.32, .16, .05), 0xff9a3c, [0, .57, .74], , 1, 1], [G.cyl(.12, .15, .5, 7), 0x7c817e, [0, 1.25, -.15]], ...[-.3, 0, .3].map(x => [G.cyl(.08, .09, .62, 6), DARK, [1.05, .1 + (x ? 0 : .15), x * .6], [PI / 2, 0, 0]])]);
+// Two poles and a line with five lanterns. It hangs lower in the middle.
+const LINE = 4.8, hang = u => 2.34 - Math.sin(PI * u) * .42;
+const lanterns = () => { const g = []; for (const x of [-1, 1]) g.push([G.cyl(.06, .085, 2.5, 6), DARK, [x * LINE / 2, 1.25, 0], [0, 0, x * -.03]]); const n = 14; for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, dy = hang(b) - hang(a), dx = LINE / n; g.push([G.cyl(.014, .014, Math.hypot(dx, dy) + .01, 4), 0x3a2a22, [(a + .5 / n - .5) * LINE, (hang(a) + hang(b)) / 2, 0], [0, 0, Math.atan2(dy, dx) - PI / 2]]); } return merge(g); };
+const LAMPS = [.12, .31, .5, .69, .88];
+const sprout = () => merge([[G.ball(.42, 1), 0x5a3d28, [0, 0, 0], , [1, .24, 1]], [G.cyl(.018, .026, .3, 5), 0x6d8a3c, [0, .22, 0], [0, 0, .08]], [G.ball(.11, 1), LEAF, [.1, .38, 0], [0, 0, .5], [1, .3, .6]], [G.ball(.1, 1), 0x93b85a, [-.1, .35, .02], [0, 0, -.5], [1, .3, .6]], ...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * PI * 2; return [G.box(.07, .4 + i % 3 * .05, .035), i % 2 ? PALE : 0xb97a48, [Math.sin(a) * .56, .2, Math.cos(a) * .56], [0, a, (i % 3 - 1) * .06]]; }), new Array(3)].filter(q => q[0]).concat([[G.ring(.56, .018, 20), DARK, [0, .27, 0], [PI / 2, 0, 0]]]));
+Object.assign(PROPS, { acorns: [acorns, .2], cover: [cover, 1], swing: [swing, 1], rope: [rope, .1] }); // these also stand in the scenes of the evenings
+const at = (g, x, y, z, a = 0) => g.rotateY(a).translate(x, y, z);
+const TABLE = P(2.8, 7.1), T0 = FRONT + .12, SWING = P(4.4, -6.3);
+// [seen from, until (evenings that can be seen), shape, place, which way]
+const THINGS = [
+  ['cart1', 0, 0, () => PROPS.cart[0](), P(-3.7, 5.8), FRONT + .5], ['wheel', 0, 0, () => PROPS.wheel[0](), P(-2.4, 7), 0], ['cart', 1, 99, cart, P(-3.7, 5.8), FRONT + .5], ['acorns', 2, 99, acorns, P(1.1, 4.4), FRONT],
+  ['pot', 2, 99, () => PROPS.pot[0](), P(4.7, 4.3), 0], ['table', 3, 99, slab, TABLE, T0], ['bowls', 3, 99, bowls, TABLE, T0], ['seats', 6, 99, seats, TABLE, T0], ['chair', 6, 99, () => at(chairGeo(), 1.5, 0, 0, -PI / 2), TABLE, T0], ['cake', 11, 99, cake, TABLE, T0],
+  ['sign', 4, 7, () => sign(1), P(-2.2, -6.3), FRONT], ['sign', 8, 99, () => sign(-1), P(-2.2, -6.3), FRONT], ['cover', 4, 11, cover, SWING, FRONT], ['rope', 9, 11, rope, P(2.6, -5.5), FRONT], ['oven', 7, 99, oven, P(6.1, 4.1), FRONT - .5], ['lanterns', 8, 99, lanterns, P(.6, -6.6), FRONT], ['sprout', 10, 99, sprout, P(-1.6, 7.3), 0],
+];
+// Puts everything that can be seen after n evenings into the village. without: what a scene brings along itself. Returns where it glows, and what moves.
+export function keepsakes(view, n, without = []) {
+  const g = view.home, glow = [], K = { glow, step() {} }; if (n < 0) return K;
+  const mesh = (geo, [x, z], a) => { const m = new T.Mesh(geo, view.lit); m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); m.rotation.y = a; g.add(m); return m; };
+  for (const [id, from, to, geo, p, a] of THINGS) if (n >= from && n <= to && !without.includes(id)) mesh(geo(), p, a);
+  if (n >= 7) glow.push([...P(6, 4.8), 3.4]);
+  if (n >= 8) { const o = P(.6, -6.6), hangs = LAMPS.map(u => { const m = mesh(lampGeo(.62), o, FRONT); m.position.x += Math.cos(FRONT) * (u - .5) * LINE; m.position.z -= Math.sin(FRONT) * (u - .5) * LINE; m.position.y = hang(u); glow.push([m.position.x, m.position.z, 2.6]); return m; }); K.step = t => hangs.forEach((m, i) => { m.rotation.x = Math.sin(t * 1.1 + i * 1.7) * .05; }); }
+  if (n >= 12 && !without.includes('swing')) {
+    mesh(merge(rack()), SWING, FRONT); const s = mesh(merge(hung()), SWING, FRONT), kit = view.folk.kit, sway = K.step; s.position.y = TOP; s.rotation.order = 'YXZ';
+    K.step = t => { sway(t); const w = Math.sin(t * 1.9) * .3, d = 1.45; s.rotation.x = -w; if (kit) { kit.clip = 'chair'; kit.a = FRONT; const o = Math.sin(w) * d - .02; kit.x = SWING[0] + Math.sin(FRONT) * o; kit.z = SWING[1] + Math.cos(FRONT) * o; kit.y = TOP - Math.cos(w) * d - kit.s * .42; } };
+  }
+  return K;
+}

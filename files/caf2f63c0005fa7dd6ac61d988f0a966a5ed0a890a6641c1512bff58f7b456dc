@@ -94,7 +94,7 @@ h3{font:700 28px/1 "Grenze Gotisch",serif;margin:14px 0 6px}.skills{display:grid
 .sheet.vlist{background:#1f5a58f7}
 /* Big moments. */
 #stamp{position:absolute;left:0;right:0;top:27%;text-align:center;font-family:"Grenze Gotisch",serif;font-weight:700;line-height:.86;opacity:0;pointer-events:none;text-shadow:0 4px 0 var(--ink),0 0 26px var(--ink)}#stamp b,#stamp i{display:block;font-style:normal}
-#stamp.fell{font-size:clamp(56px,15vw,120px);padding:0 14px}#stamp.fell i{font-size:.5em;color:var(--gold);margin-top:.12em}#stamp.fell.on{animation:stamp 2.6s both}
+#stamp.fell{top:50%;font-size:clamp(56px,15vw,120px);padding:0 14px}#stamp.fell i{font-size:.5em;color:var(--gold);margin-top:.12em}#stamp.fell.on{animation:stamp 2.6s both}
 @keyframes stamp{0%{opacity:0;transform:scale(2.6) rotate(-7deg)}14%{opacity:1;transform:scale(.92) rotate(-2deg)}22%{transform:scale(1.06) rotate(-2deg)}30%,80%{opacity:1;transform:scale(1) rotate(-2deg)}100%{opacity:0;transform:scale(1.04) rotate(-2deg)}}
 #flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:#fff3cf}#flash.on{animation:flash .9s ease-in-out}@keyframes flash{35%{opacity:.14}}
 #hud::before,#hud::after{content:'';position:absolute;left:0;right:0;height:9vh;background:var(--ink);transition:transform .22s;z-index:-1}#hud::before{top:0;transform:translateY(-100%)}#hud::after{bottom:0;transform:translateY(100%)}#hud.cine::before,#hud.cine::after{transform:none}#hud.cine :is(#acts,#hint,#beast,#toast,#combo,.top,#lvl){opacity:0}#hud :is(#acts,.top){transition:opacity .2s}body:has(.cine) #stick{opacity:0}
@@ -136,7 +136,7 @@ body:has(.dim) :is(#hint,#toast,#beast){visibility:hidden}.card.road p{text-alig
 .title .play{position:absolute;right:calc(16px + var(--sr));bottom:calc(10px + var(--sb))}.title h1{margin-top:8px}.title .call{max-width:min(46%,340px)}
 #dash{--d:80px;--x:14px;--y:14px}#skill{--d:60px;--x:104px;--y:14px}#power{--d:60px;--x:174px;--y:14px}#build{--d:56px;--x:26px;--y:108px}
 .tw{--d:50px}.tw[data-s="0"]{--x:82px;--y:182px}.tw[data-s="1"]{--x:16px;--y:182px}.tw[data-s="2"]{--x:82px;--y:108px}.tw[data-s="3"]{--x:16px;--y:108px}
-.bars{max-width:min(230px,26vw)}#boss{top:calc(68px + var(--st));width:min(32%,340px)}#combo,#boss:not([hidden])~#combo{right:calc(152px + var(--sr));top:calc(74px + var(--st));font-size:32px}.lefty #combo{right:calc(14px + var(--sr))!important}#stamp{top:20%}#stamp.fell{font-size:72px}
+.bars{max-width:min(230px,26vw)}#boss{top:calc(68px + var(--st));width:min(32%,340px)}#combo,#boss:not([hidden])~#combo{right:calc(152px + var(--sr));top:calc(74px + var(--st));font-size:32px}.lefty #combo{right:calc(14px + var(--sr))!important}#stamp{top:20%}#stamp.fell{top:60%;font-size:72px}
 #hint,#boss:not([hidden])~#hint{top:calc(103px + var(--st));max-width:min(300px,36vw);font-size:14px;line-height:1.15;padding:5px 11px}#beast,#boss:not([hidden])~#beast{top:calc(100px + var(--st))!important;max-width:min(300px,40vw);font-size:14px}#beast canvas{width:46px;height:40px}
 .lefty #hint,.lefty #boss:not([hidden])~#hint,.lefty #beast{left:auto;right:calc(12px + var(--sr))}
 .dim h2{font-size:32px;margin:0}.sub{margin:0 0 6px;font-size:15px;line-height:1.15}.under{margin-top:8px}
@@ -311,3 +311,6 @@ button{transition:transform .13s ease-out}:is(.btn,.big,.st,.sq,.chips button,.t
 .spot.here b{position:relative}.spot.here b::after{content:'';position:absolute;inset:-7px;border-radius:50%;border:3px solid #e9b45c;opacity:.7;animation:ripple 2.6s infinite ease-out}@keyframes ripple{to{transform:scale(1.28);opacity:0}}
 .quiet :is(.card,.card .ic,.tw,#build,#power,#dash .i,#skill .i,#relbar svg,.spot b::after){animation-name:fade!important;animation-iteration-count:1!important}
 @media(prefers-reduced-motion:reduce){button,.spot b{transition:none}.spot.here b::after{animation:none}}
+
+/* Somebody waits by the fire (evenings.js) */
+.call .much{white-space:nowrap}.call.wait{display:grid;grid-template-columns:48px 1fr;gap:10px;align-items:center;text-align:left;border:0;font-family:inherit;color:var(--ink);background:var(--gold);box-shadow:inset 0 0 0 3px var(--ink);padding:6px 14px 6px 8px;cursor:pointer}.call.wait b{display:block;color:var(--ink)}.call.wait canvas{position:static;width:48px;height:42px}

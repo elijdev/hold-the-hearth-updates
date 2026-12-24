@@ -1,0 +1,138 @@
+// Evenings at the fire: once all ten travellers are home, one villager a day needs something small. Any run helps, they talk about it by the fire,
+// and the next day something new stands in the village (js/keepsakes.js). A missed day loses nothing: the evening waits.
+//
+// EVENINGS, one after the other. who: who asks. need: what is missing, ask: what the player does and why. goal: [what is counted, how much] (COUNTS), over as many runs as it takes.
+// set and talk: the scene afterwards, written like those in js/scenes.js. Whoever is not in set is at their usual place by the fire, unless that is between us and the cloth. soon: what the player hears about it the day before.
+// Places are P(left, front): seen from the start screen's camera, with the fire at 0, 0.
+import { save, store } from './save.js';
+import { today } from './rng.js';
+import { FOLK } from './data.js';
+export const TURN = 5.5948; // the first road of the start screen (seed 53), where its camera looks from
+const c = Math.cos(TURN), s = Math.sin(TURN), r2 = v => Math.round(v * 100) / 100;
+export const P = (left, front) => [r2(c * front - s * left), r2(s * front + c * left)];
+export const FRONT = Math.PI / 2 - TURN + Math.PI * 2;
+// Would somebody at x, z stand in the way of a talk at the cloth?
+export const hides = (Q, x, z) => Q.set.hero === FAR && x * c + z * s > -5 && z * c - x * s > .5;
+export const catAt = Q => Q.set.hero === FAR ? P(1.4, -4.1) : P(-2.7, 4.5);
+export const REWARD = 75; // as much as the three tasks it takes the place of
+const COUNTS = { towers: s => s.built, upgrade: s => s.upgraded, power: s => s.powerUses, kills: s => s.kills, time: s => Math.floor(s.clock) };
+const cam = (l, f, zoom = .8) => ['cam', 'to', P(l, f), zoom];
+const CART = cam(-3, 5.6), MID = cam(.2, 5.4), TABLE = cam(.9, 5.6), BACK = cam(3.8, -4.4);
+// Where they stand to talk: in front of the fire, or at the cloth behind it. The hero is on the left or the right of them, never behind.
+const A = P(.1, 4.7), B = P(1.6, 5.5), SIDE = ['hero', ...P(-1.5, 5.7)], FAR = ['hero', ...P(5.5, -3.5)], FAR1 = P(2.7, -4), FAR2 = P(4.1, -4.3);
+export const EVENINGS = [
+  { who: 'pell', soon: 'Pell needs a hand', need: "Pell's cart has one wheel.", ask: 'Build 4 towers, and Pell gets the leftover wood.', goal: ['towers', 4],
+    set: { pell: ['pell', ...P(-2.2, 5.3)], kit: ['kit', ...P(-.6, 5.9)], hero: ['hero', ...P(.6, 4.9)], wood: ['wood', ...P(-1.5, 6.6)] },
+    talk: [
+      { who: 'pell', to: 'hero', say: 'Look at all this wood! That is enough for a whole wheel.', do: [CART, ['pell', 'point', 'wood']] },
+      { who: 'kit', to: 'pell', say: 'A cart with one wheel only goes in circles. I tried it, and I counted nine circles!', do: [CART, ['kit', 'face', 'pell']] },
+      { who: 'pell', to: 'kit', say: 'My grandmother called that a wheelbarrow with big plans.', do: [CART, ['pell', 'face', 'kit'], ['say'], ['wait', 1.4], ['kit', 'nod']] },
+      { who: 'pell', to: 'hero', say: 'Thank you. Tomorrow my cart will stand straight again!', do: [CART, ['say'], ['wait', .8], ['pell', 'wave', 'hero']], hold: .4 },
+    ] },
+  { who: 'kit', soon: 'Kit is counting acorns', need: 'Kit is out of acorns.', ask: 'Send 300 monsters home, so that Kit can look for more.', goal: ['kills', 300],
+    set: { kit: ['kit', ...A], marta: ['marta', ...B], hero: SIDE, acorns: ['acorns', ...P(-.6, 6.1)] },
+    talk: [
+      { who: 'kit', to: 'hero', say: 'The road is free again! I found forty-one acorns!', do: [MID, ['say'], ['kit', 'jump'], ['kit', 'point', 'acorns']] },
+      { who: 'marta', to: 'kit', say: 'Forty-one acorns for one small slingshot?', do: [MID, ['marta', 'face', 'kit'], ['say'], ['marta', 'hips']] },
+      { who: 'kit', to: 'marta', say: 'Forty are for the slingshot. The last one is round and shiny, and I want to plant it.', do: [MID, ['kit', 'face', 'marta'], ['say'], ['wait', 1], ['kit', 'count', 4]] },
+      { who: 'marta', to: 'kit', say: 'Then keep that one safe, Kit. Good things need a little time.', do: [MID, ['say'], ['wait', 1.2], ['kit', 'nod']], hold: .4 },
+    ] },
+  { who: 'marta', soon: 'Marta is cooking for everybody', need: "Marta's stew needs time.", ask: 'Keep the fire lit for 5 minutes, so that it can cook.', goal: ['time', 300],
+    set: { marta: ['marta', ...A], wil: ['wil', ...B], hero: SIDE, pell: ['pell', ...P(3, 4.9)] },
+    talk: [
+      { who: 'marta', to: 'hero', say: 'The fire burned all evening, and the stew is done. Come here, you must be hungry!', do: [MID, ['say'], ['marta', 'wave', 'hero']] },
+      { who: 'wil', to: 'marta', say: 'It smells wonderful! But where do we all sit down?', do: [MID, ['wil', 'face', 'marta']] },
+      { who: 'marta', to: 'wil', say: "On the ground, with a bowl on our knees. That's no way to eat!", do: [MID, ['marta', 'face', 'wil'], ['say'], ['marta', 'hips']] },
+      { who: 'pell', to: 'marta', say: 'I still have some long boards on my cart. Tomorrow you will have a table.', do: [cam(1.2, 5.1, .6), ['pell', 'face', 'marta'], ['say'], ['wait', 1.6], ['marta', 'cheer']], hold: .5 },
+    ] },
+  { who: 'wil', soon: 'Wil wants to show everybody the way', need: 'Wil is making a signpost.', ask: 'Use your power 3 times, to light up the road for Wil.', goal: ['power', 3],
+    set: { wil: ['wil', ...A], kit: ['kit', ...B], hero: SIDE, paper: ['paper', ...A, 'held'] },
+    talk: [
+      { who: 'wil', to: 'hero', say: 'Your light was so bright that I could see the whole road! Now I know where my signpost has to go.', do: [MID] },
+      { who: 'kit', to: 'wil', say: 'Which way will it point?', do: [MID, ['kit', 'face', 'wil']] },
+      { who: 'wil', to: 'kit', say: "To our village, of course! I'm completely sure.", do: [MID, ['wil', 'face', 'kit'], ['say'], ['wil', 'nod']] },
+      { who: 'kit', to: 'hero', say: 'Wil was completely sure about the pond, too.', do: [MID, ['kit', 'face', 'hero']], hold: .6 },
+    ] },
+  { who: 'pell', soon: 'Pell is coming back with something big', need: 'Pell is building a surprise.', ask: 'Upgrade towers 4 times, and Osk makes nails for Pell, too.', goal: ['upgrade', 4],
+    set: { pell: ['pell', ...FAR1], kit: ['kit', ...FAR2], hero: FAR },
+    talk: [
+      { who: 'kit', to: 'pell', say: "What's under the cloth? It has four corners. I counted them!", do: [BACK, ['kit', 'face', 'pell'], ['say'], ['wait', .4], ['kit', 'point', P(4.4, -6.3)]] },
+      { who: 'pell', to: 'kit', say: "I won't tell you yet. First I want everybody to sit at one table.", do: [BACK, ['pell', 'face', 'kit'], ['say'], ['pell', 'shake']] },
+      { who: 'kit', to: 'pell', say: 'Is it a cow?', do: [BACK] },
+      { who: 'pell', to: 'kit', say: 'My grandmother always said: a surprise is like bread. If you look too early, it goes flat.', do: [BACK, ['say'], ['wait', 3], ['kit', 'slump']], hold: .5 },
+    ] },
+  { who: 'kit', soon: 'Kit is counting friends', need: 'Ten friends have no seats.', ask: 'Build 5 towers, and Kit makes seats from the leftover wood.', goal: ['towers', 5],
+    set: { kit: ['kit', ...A], marta: ['marta', ...B], hero: SIDE, wood: ['wood', ...P(-.6, 6.1)] },
+    talk: [
+      { who: 'kit', to: 'marta', say: 'This is enough wood for ten seats. And for one chair more!', do: [TABLE, ['kit', 'face', 'marta'], ['say'], ['kit', 'point', 'wood']] },
+      { who: 'marta', to: 'kit', say: 'But there are ten of us, Kit. Who is the chair for?', do: [TABLE, ['marta', 'face', 'kit']] },
+      { who: 'kit', to: 'marta', say: "It's for anyone who comes late. There always has to be one.", do: [TABLE] },
+      { who: 'marta', to: 'kit', say: 'Then I will put one more bowl on the table.', do: [TABLE, ['say'], ['marta', 'nod']], hold: .6 },
+    ] },
+  { who: 'marta', soon: 'Marta wants to bake', need: 'Marta wants to bake bread.', ask: 'Send 400 monsters home, so that it gets quiet for the dough.', goal: ['kills', 400],
+    set: { marta: ['marta', ...A], wil: ['wil', ...B], hero: SIDE },
+    talk: [
+      { who: 'marta', to: 'hero', say: "It's so quiet now! I can almost hear my dough grow.", do: [MID] },
+      { who: 'wil', to: 'marta', say: "I'll build you an oven for it. I know everything about ovens!", do: [MID, ['wil', 'face', 'marta']] },
+      { who: 'marta', to: 'wil', say: 'Do you really, Wil?', do: [MID, ['marta', 'face', 'wil'], ['say'], ['marta', 'hips']] },
+      { who: 'wil', to: 'marta', say: 'Almost everything. Which side is the top?', do: [MID], hold: .6 },
+    ] },
+  { who: 'wil', soon: 'Wil is following the signpost', need: "Wil isn't back yet.", ask: 'Keep the fire lit for 6 minutes, so that Wil can see it.', goal: ['time', 360],
+    set: { wil: ['wil', ...A], kit: ['kit', ...B], hero: SIDE, pell: ['pell', ...P(3, 4.9)] },
+    talk: [
+      { who: 'wil', to: 'hero', say: 'I followed my own signpost, and it led me into the forest. Then I saw our fire!', do: [MID] },
+      { who: 'kit', to: 'wil', say: 'So the signpost was wrong?', do: [MID, ['kit', 'face', 'wil']] },
+      { who: 'wil', to: 'kit', say: 'Yes, Kit. That was wrong. Tomorrow I will turn it around.', do: [MID, ['wil', 'face', 'kit'], ['say'], ['wil', 'nod']] },
+      { who: 'pell', to: 'wil', say: 'My grandmother hung up lanterns for my grandfather. He was always sure, too. Let me hang some up for you.', do: [cam(1.2, 5.1, .6), ['pell', 'face', 'wil']], hold: .5 },
+    ] },
+  { who: 'pell', soon: 'Pell is working under the cloth', need: 'Pell needs two iron hooks.', ask: 'Upgrade towers 6 times, and Osk makes the hooks, too.', goal: ['upgrade', 6],
+    set: { pell: ['pell', ...FAR1], kit: ['kit', ...FAR2], hero: FAR, rope: ['rope', ...P(3.4, -3.1)] },
+    talk: [
+      { who: 'pell', to: 'hero', say: 'These hooks are just right. And I found a good, long rope.', do: [BACK, ['say'], ['pell', 'point', 'rope']] },
+      { who: 'kit', to: 'pell', say: 'Hooks and a rope! Is it a fishing boat?', do: [BACK, ['kit', 'face', 'pell']] },
+      { who: 'pell', to: 'kit', say: 'No, Kit. But a fishing boat would be nice, too.', do: [BACK, ['pell', 'face', 'kit'], ['say'], ['pell', 'shake']] },
+      { who: 'kit', to: 'hero', say: 'Do you know what it is? Please nod if you know!', do: [BACK, ['kit', 'face', 'hero'], ['say'], ['wait', 2.4], ['hero', 'nod'], ['wait', 1], ['kit', 'jump']], hold: .5 },
+    ] },
+  { who: 'kit', soon: 'Kit still has one shiny acorn', need: 'Kit wants to plant an acorn.', ask: 'Use your power 5 times, to warm up the ground.', goal: ['power', 5],
+    set: { kit: ['kit', ...P(-.5, 5.2)], marta: ['marta', ...P(1, 5.8)], hero: ['hero', ...P(-2.1, 5.7)] },
+    talk: [
+      { who: 'kit', to: 'hero', say: 'The ground is warm now, and my acorn is in it. Good night, little acorn!', do: [cam(-.6, 6), ['kit', 'point', P(-1.6, 7.3)]] },
+      { who: 'marta', to: 'kit', say: 'You will have to wait a long time until it is a tree.', do: [cam(-.6, 6), ['marta', 'face', 'kit']] },
+      { who: 'kit', to: 'marta', say: 'How long? I can count very far!', do: [cam(-.6, 6), ['kit', 'face', 'marta']] },
+      { who: 'marta', to: 'kit', say: 'Until you are as old as I am. Then you can sit under it, and tell somebody small about tonight.', do: [cam(-.6, 6), ['say'], ['wait', 3.4], ['kit', 'nod']], hold: .8 },
+    ] },
+  { who: 'marta', soon: 'something smells very good', need: 'Marta is baking a cake.', ask: 'Build 5 towers, so that no monster comes near the oven.', goal: ['towers', 5],
+    set: { marta: ['marta', ...A], wil: ['wil', ...B], hero: SIDE },
+    talk: [
+      { who: 'marta', to: 'hero', say: 'No monster came near my oven. The cake is safe!', do: [MID] },
+      { who: 'wil', to: 'marta', say: 'May I try a little piece? Only to make sure that it is good.', do: [MID, ['wil', 'face', 'marta']] },
+      { who: 'marta', to: 'wil', say: 'Tomorrow, when everybody sits at the table.', do: [MID, ['marta', 'face', 'wil'], ['say'], ['marta', 'shake']] },
+      { who: 'marta', to: 'wil', say: 'And Wil? I have counted the pieces.', do: [MID, ['say'], ['marta', 'hips'], ['wait', .8], ['wil', 'slump']], hold: .6 },
+    ] },
+  { who: 'pell', soon: 'tonight the cloth comes off', need: 'Tonight the cloth comes off.', ask: 'Keep the fire lit for 7 minutes, until everybody sits down.', goal: ['time', 420], now: true,
+    set: { pell: ['pell', ...FAR1], kit: ['kit', ...FAR2], hero: FAR, marta: ['marta', ...P(1.7, -3.1)], otter: ['otter', ...P(.2, -4.3)], cover: ['cover', ...P(4.4, -6.3), 129], swing: ['swing', ...P(4.4, -6.3), 129] },
+    talk: [
+      { who: 'pell', to: 'kit', say: 'Now everybody is here. Kit, you may pull off the cloth!', do: [BACK, ['pell', 'face', 'kit'], ['say'], ['wait', .6], ['kit', 'cheer']] },
+      { who: '', say: '', do: [cam(4, -5, .6), ['kit', 'walk', P(4.2, -4.9)], ['kit', 'reach', P(4.4, -6.3), 1.2], ['after', 'kit'], ['cover', 'hide'], ['wait', .8], ['kit', 'jump']], hold: .5 },
+      { who: 'kit', to: 'pell', say: "It's a swing! It was a swing the whole time!", do: [BACK, ['kit', 'walk', P(4.2, -3.9)], ['kit', 'face', 'pell'], ['say'], ['kit', 'cheer']] },
+      { who: 'pell', to: 'kit', say: 'My grandmother built one for me when I was as small as you. Now it is your turn.', do: [BACK, ['pell', 'face', 'kit']] },
+      { who: 'marta', to: 'kit', say: 'But first there is cake. Come to the table, everybody! One chair is still free, for anyone who comes late.', do: [cam(3.4, -4, .6), ['marta', 'face', 'kit'], ['say'], ['wait', 3], ['marta', 'wave', 'kit']], hold: 1 },
+    ] },
+];
+
+// ---- where the player is ----
+// save.eve: n: evenings done, p: how far the one after them is, on: the day of the last one, talk: its scene has not been watched yet.
+const E = () => save.eve ||= { n: 0, p: 0, on: '', talk: false }, home = () => save.folk.length >= Object.keys(FOLK).length;
+// What there is to say today. at: 'talk' (somebody waits by the fire), 'need' (a request is open), 'done' (come back tomorrow), or nothing, before all are home and after the last evening.
+export function evening() {
+  if (!home()) return null; const e = E(), last = EVENINGS[e.n - 1], next = EVENINGS[e.n];
+  if (e.talk && last) return { at: 'talk', E: last }; if (e.on === today() || !e.n && save.came === today()) return last || next ? { at: 'done', E: last, soon: next?.soon } : null; return next ? { at: 'need', E: next, p: Math.min(e.p, next.goal[1]) } : null;
+}
+// Do the evenings take the place of the tasks today? On the day the last traveller comes home the tasks still count.
+export const busy = () => { const v = evening(); return !!v && (v.at !== 'done' || !!v.E); };
+// Adds a finished run, and pays when the request is fulfilled. Whoever has just waited for a talk gets it first.
+export function helped(sim, pay) { const v = evening(); if (v?.at !== 'need') return ''; const e = E(), [k, n] = v.E.goal; e.p += Math.max(0, COUNTS[k](sim) || 0); if (e.p < n) return ''; Object.assign(e, { n: e.n + 1, p: 0, on: today(), talk: true }); pay(`${FOLK[v.E.who].name}'s thanks`, REWARD); return v.E.who; }
+export function heard() { E().talk = false; store(); }
+// How many evenings can be seen in the village. The newest one shows on the day after, except when the scene itself has brought it (now).
+export function built() { if (!home()) return -1; const e = E(); return !e.n ? 0 : e.talk || e.on === today() && !EVENINGS[e.n - 1].now ? e.n - 1 : e.n; }
+export const amount = v => { const [k, n] = v.E.goal, t = q => `${Math.floor(q / 60)}:${String(Math.floor(q % 60)).padStart(2, '0')}`; return k === 'time' ? `${t(v.p)} of ${t(n)}` : `${v.p} of ${n}`; };
