@@ -1,0 +1,143 @@
+// The homes of the people: which door leads where, who is at home when, and what the things in there tell about whoever lives there.
+// What a room looks like is in rooms.js. Lines have the form of people.js: [who, words, more stage directions]. No graphics in here.
+import { PLACES, HOUSES, HOMES } from './data.js';
+
+const done = (s, k) => s.task[k]?.n || 0, told = (s, p) => s.told[p] || 0, known = (s, k) => s.moments[k]?.n || 0;
+// door: where one goes in, as seen from the fire of its village. who: the people who live there, the owner first. n: which days they stay in.
+export const ROOMS = {
+  marta: { town: 'lt', name: 'Marta’s house', text: 'It smells of cinnamon in here.', door: PLACES.marta.door, who: ['marta'] },
+  osk: { town: 'lt', name: 'Osk’s forge', text: 'There are a lot of nails.', door: PLACES.osk.door, who: ['osk', 'joss'] },
+  agnes: { town: 'lt', name: 'Agnes’s house', text: 'Everything is in its place.', door: PLACES.agnes.door, who: ['agnes'] },
+  me: { town: 'lt', name: 'Your house', text: 'It is small, and it is yours.', door: PLACES.mine.door, who: [] },
+  nell: { town: 'sw', name: 'Nell’s house', text: 'Wipe your feet.', door: HOUSES.nell.door.map((v, i) => v - (i ? HOMES.sw.z : HOMES.sw.x)), who: ['nell', 'pim', 'tam'] },
+  corin: { town: 'sw', name: 'The inn', text: 'Rooms for one night, or for nine years.', door: HOUSES.inn.door.map((v, i) => v - (i ? HOMES.sw.z : HOMES.sw.x)), who: ['corin'] },
+};
+export const LIVES = Object.fromEntries(Object.entries(ROOMS).flatMap(([k, r]) => r.who.map(w => [w, k])));
+// Nobody closes a door in these villages, once there is somebody who keeps the fire.
+export const open = (s, k) => k === 'me' ? !!s.flags.mine : ROOMS[k].town === 'sw' ? !!s.flags.sw : !!s.flags.gone && s.day >= s.flags.gone;
+// Everybody spends some mornings and some afternoons at home. Pim stays with Nell. later: the second half of the day.
+const TURN = { marta: 0, osk: 1, agnes: 2, nell: 0, pim: 0, corin: 1, tam: 2, joss: 0 };
+export function athome(s, k, later = s.sun < 50) { const r = LIVES[k]; if (!r || !open(s, r)) return false; if (ROOMS[r].town === 'lt' && s.day <= s.flags.gone + 1) return false; return (s.day + TURN[k]) % 3 === (later ? 0 : 1); }
+
+// The things in a room. at: where one stands to look at it, look: where it is, home: said when the owner is there, alone: when nobody is. when: is it there at all?
+// Each entry gives its lines for the state of the game.
+export const THINGS = {
+  marta: [
+    { id: 'oven', at: [-2.9, -.9], look: [-3, -2.4], text: 'Look into the oven',
+      alone: () => [['', 'The fire in the oven is small, but it has not been out for a single day.'], ['me', 'Even in the nine bad years? Marta, you never told anybody that.']],
+      home: () => [['me', 'Your oven is warm all the time.'], ['marta', 'It was never big enough for the village, dear. Only for a bread.'], ['marta', 'I kept it going under the ashes, like a secret. I was ashamed that I still had one, and nobody else did.'], ['me', 'You could have told them.'], ['marta', 'Yes. That is the part that I was ashamed of.']] },
+    { id: 'apple', at: [.45, -2.5], look: [.45, -3.5], text: 'Look at the window',
+      alone: () => [['', 'There is an apple on the window sill, right at the front, where somebody could reach it from outside.'], ['me', 'The best one. For a thief who never came back.']],
+      home: s => s.flags.home ? [['me', 'The best apple is gone!'], ['marta', 'Isn’t it wonderful? He is twenty-nine years old, and he still climbs over my fence for it.'], ['marta', 'I pretended to be very angry. He pretended to be very sorry.']] : [['me', 'Why is there only one apple on the sill?'], ['marta', 'It is a habit. You put the best one at the front, and in the evening you eat it yourself.'], ['me', 'Every evening?'], ['marta', 'For nine years. I do not even like apples that much.']] },
+    { id: 'bowls', at: [3.1, -2.4], look: [3.1, -3.3], text: 'Look at the cupboard',
+      alone: () => [['', 'Bowls in every colour. They are all clean, but only one of them has scratches from a spoon.'], ['me', 'She cooks for ten people, and then she eats alone.']],
+      home: () => [['me', 'You have so many bowls, Marta.'], ['marta', 'Each one belongs to somebody. The blue one is Agnes’s. The yellow one with the chip is Osk’s, he bit it. Do not ask.'], ['me', 'And this one?'], ['marta', 'That one is new. I thought that you might like orange.']] },
+    { id: 'quilt', at: [2.6, 1.3], look: [4, 1.2], text: 'Look at the quilt',
+      alone: () => [['', 'The quilt is made of old clothes. One piece still has a button on it.'], ['me', 'Somebody’s Sunday shirt. Now it keeps somebody warm.']],
+      home: () => [['marta', 'Do you like it? Every piece was a shirt or an apron of somebody who lived here.'], ['me', 'Where are they now?'], ['marta', 'By the sea, most of them. When I cannot sleep, I say good night to each piece. It takes a while. That is the good thing about a big quilt.']] },
+    { id: 'basket', at: [3.5, -.9], look: [4.7, -1.3], text: 'Look at the basket', when: s => !!s.keep.basket,
+      alone: () => [['', 'The basket from the Old Wood hangs on its hook again. There are fresh crumbs in it.']], home: () => [['marta', 'I washed it three times. It still smells of the forest. I think I will leave it like that.'], ['me', 'It has earned it.']] },
+  ],
+  osk: [
+    { id: 'nails', at: [-2.6, 1.5], look: [-4, .9], text: 'Look at the nails',
+      alone: () => [['', 'Five tubs, and all of them are full of nails. Every nail is straight, and every one is the same length.'], ['me', 'How many nights do you need for that? I think I know.']],
+      home: () => [['me', 'What are all these nails for?'], ['osk', 'For nothing.'], ['me', 'That is a lot of nails for nothing.'], ['osk', 'When you hit iron, you cannot hear if somebody knocks. Or if nobody does.'], ['osk', 'Take a handful, if you like. Take a tub.']] },
+    { id: 'horse', at: [2.7, 1.5], look: [4.1, 1.4], text: 'Look at the small bed',
+      alone: s => s.flags.home ? [['', 'The bed is a mess. The blanket lies half on the floor.'], ['me', 'That is the most beautiful bed that I have ever seen.']] : [['', 'The bed is made, and there is no dust on it. A little wooden horse stands on the blanket and looks at the door.'], ['me', 'I should not touch that.']],
+      home: s => s.flags.home ? [['osk', 'He does not make his bed.'], ['me', 'Does that make you angry?'], ['osk', 'I go in every morning and look at it. Then I go out again, and I am happy the whole day.']] : [['osk', 'Do not sit on that one.'], ['me', 'I won’t. Is it his?'], ['osk', 'I make it every morning. I do not know why. A bed that nobody sleeps in does not get untidy.'], ['me', 'I burned my sister’s bed in the third winter. I would have liked to keep it.'], ['osk', '... You can sit on it. If you are careful with the horse.']] },
+    { id: 'marks', at: [3.7, -.45], look: [4.8, -.4], text: 'Look at the marks on the post',
+      alone: () => [['', 'Somebody has cut a line into the wood for every year. The last one is almost as high as Osk.'], ['me', 'There is room for more above it.']],
+      home: s => s.flags.home ? [['me', 'There is a new line up here!'], ['osk', 'I measured him. He said: Father, I am twenty-nine. I said: Stand still.'], ['me', 'Did he grow?'], ['osk', 'A thumb. Somewhere out there, all alone, he grew a thumb.']] : [['osk', 'He always stood on his toes. I always saw it. I never said anything.'], ['me', 'Then the lines are all too high?'], ['osk', 'All of them. That boy was never as tall as this post says.']] },
+    { id: 'chair', at: [1.2, .4], look: [1.3, -.7], text: 'Look at the armchair',
+      alone: () => [['', 'There is a blanket on the armchair, and the cushion has the shape of somebody who sits there every night.'], ['me', 'There is only one bed in this house, and it isn’t his.']],
+      home: s => s.flags.home ? [['me', 'Do you still sleep in the chair?'], ['osk', 'Joss wants to build me a bed. He has made a drawing. It has two legs too many.'], ['me', 'What did you say?'], ['osk', 'I said that I have enough nails.']] : [['me', 'You sleep in this?'], ['osk', 'You do not need to lie down when you only want to wait.'], ['me', 'I know. I had one like that. It leaned to the left.'], ['osk', 'Hm. This one, too.']] },
+    { id: 'lanterns', at: [2.75, -2], look: [2, -3], text: 'Look at the workbench', 
+      alone: s => done(s, 'osk') >= 2 ? [['', 'New lanterns hang over the workbench. Each one has a little moon in its door.'], ['me', 'He makes other things than nails now.']] : [['', 'The hammers hang in a row, from small to big. One hook at the end is empty, and it is much lower than the others.'], ['me', 'A hook for a child.']],
+      home: s => done(s, 'osk') >= 2 ? [['me', 'So many lanterns! Who are they for?'], ['osk', 'One for every house. Two for the empty ones. Somebody could come.'], ['me', 'You sound like Kit.'], ['osk', 'Hm. There are worse things to sound like.']] : [['me', 'Why is this hook so low?'], ['osk', 'He was four. He wanted a hammer like mine, on a hook like mine.'], ['osk', 'He could reach the high ones later. He still used that one.']] },
+  ],
+  agnes: [
+    { id: 'board', at: [-2.5, -2.5], look: [-2.6, -3.5], text: 'Read the board',
+      alone: s => [['', '“Who watches the fire.” There are five names on the board, and a mark for every night. The last name has a circle around it: Joss.'], ['me', s.flags.home ? 'And under it, in new chalk: Joss. Joss. Joss. {me}. Joss.' : 'Nobody has wiped it for nine years.']],
+      home: s => s.flags.home ? [['agnes', 'I wrote a new list yesterday. It took me an hour to find the chalk.'], ['me', 'Joss is on it every night!'], ['agnes', 'He asked for that. I gave him Sundays off. Somebody has to be strict with him.']] : [['agnes', 'That was my work. I wrote down whose turn it was, and I rang when it was time.'], ['me', 'His name is still on it.'], ['agnes', 'As long as it stands there, it is still his turn. Do you understand? It is a foolish thought.'], ['me', 'It isn’t. I kept two cups on the table for three years.']] },
+    { id: 'candle', at: [-3.3, -1.7], look: [-4.7, -.4], text: 'Look out of the window',
+      alone: () => [['', 'From the chair, you can see the bell, the fire, and the door of the forge. The candle is burned down almost to the end.'], ['me', 'So this is where the light in the night comes from.']],
+      home: s => told(s, 'osk_agnes') >= 2 ? [['agnes', 'Look. If I move the candle to the left, he puts his lamp on the anvil.'], ['me', 'And what does that mean?'], ['agnes', 'It means: I am awake, too. We have not found a sign for anything else yet. It is enough.']] : [['me', 'Is this where you sit at night?'], ['agnes', 'You can hear better at a window. Snow makes a sound when somebody walks on it.'], ['me', 'And what do you hear?'], ['agnes', 'Mostly Osk. He is very bad at being quiet.']] },
+    { id: 'bells', at: [.7, -2.4], look: [.7, -3.4], text: 'Look at the little bells',
+      alone: () => [['', 'Seven bells, from big to small. The smallest one is not bigger than a thumb.'], ['me', 'I won’t touch them. I won’t. ... Ding. Sorry.'], ['otter', 'Mrrp!']],
+      home: () => [['agnes', 'My mother rang the big bell before me, and her mother before that. Each of them had a small one for practice.'], ['me', 'Which one is yours?'], ['agnes', 'The third one. The smallest one was for my daughter. She said that it was a silly job, and she was right. I still miss her ringing it at five in the morning.']] },
+    { id: 'cups', at: [.5, 1.5], look: [.5, .1], text: 'Look at the table',
+      alone: s => told(s, 'osk_agnes') >= 2 ? [['', 'Two cups. The second one stands exactly where Osk would sit, and the handle points to the left.'], ['me', 'Osk is left-handed. She has noticed.']] : [['', 'One cup, one pot, and a cloth without a single stain on it.'], ['me', 'You could draw a line around everything here.']],
+      home: s => told(s, 'osk_agnes') >= 2 ? [['me', 'Does Osk come over for tea?'], ['agnes', 'Every third night. He says it smells like medicine, and then he drinks three cups.'], ['agnes', 'He broke a stool the first time. He was so sorry that he repaired two.']] : [['agnes', 'Please sit down. Not there. There is fine.'], ['me', 'It is very tidy here.'], ['agnes', 'When you cannot put one big thing in order, you put the small things in order. It does not help. But it looks nice.']] },
+    { id: 'daughter', at: [3.4, -.6], look: [4.7, -.6], text: 'Look at the letter',
+      alone: s => known(s, 'agnes') >= 4 ? [['', 'A letter with a stamp from the sea lies here. Somebody has drawn seven bells in the corner, all of them very loud.'], ['me', 'She has answered! And I think I know who drew that.']] : s.flags.lene ? [['', 'The letter is gone. There is only a drop of ink left on the wood.'], ['me', 'She has really sent it.']] : [['', '“Dear Lene,” it says. The rest of the paper is empty. The ink is old.'], ['me', 'The first two words are the easy ones.']],
+      home: s => known(s, 'agnes') >= 4 ? [['agnes', 'Lene has written back. She asks if I still ring so terribly early.'], ['me', 'What will you answer?'], ['agnes', 'That I do. And that there is a bed here, and a fire, and that the road is bright now.']] : s.flags.lene ? [['me', 'You have sent the letter!'], ['agnes', 'Yes. Now I look out of the window every morning, like a child. It is ridiculous.'], ['me', 'It is not ridiculous at all.']] : [['agnes', 'That is for my daughter. I began it in the spring.'], ['me', 'It only says: Dear Lene.'], ['agnes', 'I know what it says. I do not know what comes after that. We did not say goodbye very well.']] },
+  ],
+  me: [
+    { id: 'bed', at: [-2.5, 1.2], look: [-3.9, 1], text: 'Look at your bed',
+      alone: s => s.flags.slept ? [['me', 'I still wake up at night to look after the fire. Then I remember that somebody else is doing it.'], ['otter', 'Mrrp.'], ['me', 'And that there is a cat on my feet.']] : [['', 'There are three blankets on the bed. One smells of cinnamon, one is folded very exactly, and one has a nail in it.'], ['me', 'Nobody said a word about this. All three of them.'], ['otter', 'Mrrp!'], ['me', 'Yes. We will take the nail out.']], after: s => { s.flags.slept = 1; } },
+    { id: 'key', at: [-1.9, -2.4], look: [-1.85, -3.4], text: 'Look at the key',
+      alone: s => s.nights >= 4 ? [['me', 'The key hangs on a nail now. It was in my pocket for so long that there is a hole in the shape of it.'], ['me', 'If Edda comes, she can have it. She will know which door it is for.']] : [['me', 'The key of my old house. I took it out of my pocket last night, for the first time in weeks.'], ['me', 'Osk gave me a nail for it. He gave me eleven, to be exact.']] },
+    { id: 'bench', bench: true, at: [3.45, -.35], look: [4.4, -.35], text: 'Make something', alone: () => [] },
+    { id: 'letters', at: [3.3, -2.2], look: [3.3, -3.4], text: 'Look at Kit’s letters', when: s => s.mail > 0,
+      alone: s => [['', s.mail === 1 ? 'One letter hangs on the wall, with a drop of green wax on it.' : `${['', 'One', 'Two', 'Three', 'Four', 'Five'][Math.min(5, s.mail)]} letters hang on the wall, each with a drop of green wax on it.`], ['me', 'Kit writes the way Kit talks. You have to breathe in first.']] },
+    { id: 'stones', at: [2.6, -2.1], look: [3, -3.3], text: 'Look at the stones', when: s => s.cairns.length > 0,
+      alone: s => [['', `A small stone from every tower that you have found. ${s.cairns.length} of 9.`], ['me', s.flags.home ? 'Joss saw them here. He counted them, and then he had to go outside for a moment.' : 'Whoever built them wanted to be found. So I keep them where I can see them.']] },
+    { id: 'hearth', at: [0, -1.4], look: [0, -3], text: 'Look into the fire',
+      alone: s => s.stories >= 6 ? [['me', 'I was afraid of this, you know. A fire of my own.'], ['me', 'But when I am tired, I can let it go out. In the morning I walk twenty steps and get a new one. That is what the others are for.']] : [['me', 'It is so small. You only have to look after it a little.'], ['otter', 'Mrrp.'], ['me', 'No, I don’t have to stay awake. I know. I only want to look at it for one more minute.']] },
+    { id: 'picture', at: [-3.6, -1.35], look: [-4.9, -1.35], text: 'Look at the picture', when: s => told(s, 'nell_pim') > 0,
+      alone: () => [['', 'Pim has drawn a fire, and somebody next to it with very long arms.'], ['me', 'I think that is me. I look very ready to hug somebody.']] },
+  ],
+  nell: [
+    { id: 'floor', at: [.7, 2.5], look: [.8, .9], text: 'Look at the floor', when: s => !s.flags.still,
+      alone: () => [['', 'In the middle of the room, the boards are much lighter than everywhere else, in the shape of a table.'], ['me', 'We had a spot like that, too. You still walk around it, even when the table is gone.']],
+      home: () => [['me', 'Is this where the table was?'], ['nell', 'Six people could sit at it. It burned for two nights.'], ['nell', 'When I turned it around, there were drawings on the underside. My children must have made them, when they were small enough to sit there.'], ['me', 'What did they show?'], ['nell', 'Us. Eating.']] },
+    { id: 'table', at: [.7, 2.9], look: [.7, .9], text: 'Look at the new table', when: s => !!s.flags.still,
+      alone: () => [['', 'A new table, and it wobbles. When you look underneath, there is already a drawing: four people, and one of them has a rope for a belt.'], ['me', 'Nobody tells Nell.']],
+      home: () => [['nell', 'Tam built it. It wobbles.'], ['me', 'Shall I ask Osk for a nail?'], ['nell', 'Leave it alone. When it wobbles, I know that somebody is sitting on the other side.']] },
+    { id: 'coat', at: [1.9, -1.95], look: [1.8, -3.4], text: 'Look at the hooks',
+      alone: s => s.flags.still ? [['', 'The hook is empty. There are wet footprints that lead from the door to the fire, and from there to the pot.'], ['me', 'Somebody is wearing his own coat again.']] : [['', 'A big coat hangs here, and a pair of boots stands below it. The boots are polished.'], ['me', 'They are ready to go. They only need somebody who does.']],
+      home: s => s.flags.still ? [['nell', 'He puts his wet boots on my clean floor. Every day.'], ['me', 'That is terrible.'], ['nell', 'Yes. If he ever stops, I will throw him out.']] : [['me', 'Is this Tam’s coat?'], ['nell', 'He went out without it. He said: It is only for a minute.'], ['nell', 'I brush it on Sundays. Somebody could need it. It is a good coat.']] },
+    { id: 'boat', at: [-1.9, 3.05], look: [-1.75, 2], text: 'Look at the little boat',
+      alone: () => [['', 'Somebody has turned a rowing boat into a bed. There are seven stones under the pillow, and one of them has a face.'], ['me', 'Good night, stone.']],
+      home: () => [['me', 'Pim sleeps in a boat?'], ['nell', 'I had no wood left for a bed, and no water for a boat. So.'], ['pim', 'It is a real one! When I dream, I am the captain!'], ['nell', 'And who snores in it?'], ['pim', 'The captain.']] },
+    { id: 'oars', at: [3.3, -1.6], look: [3.2, -3.4], text: 'Look at the oars',
+      alone: s => done(s, 'nell') >= 2 ? [['', 'Two oars are crossed on the wall. One of them is grey from the ice.']] : [['', 'One oar hangs on the wall. The second hook is empty.'], ['me', 'With one oar, you only go around in circles.']],
+      home: s => done(s, 'nell') >= 2 ? [['nell', 'I could row across tomorrow. If there was water. If there was somebody over there.'], ['me', 'That is only two ifs.'], ['nell', 'You are very annoying, {me}. Stay for supper.']] : [['nell', 'My father made them. One for him, one for my mother. They could only go somewhere when they agreed.'], ['me', 'Did they get far?'], ['nell', 'They got four children. And once as far as the pass.']] },
+    { id: 'drawings', at: [-3.4, 1.9], look: [-4.8, 1.4], text: 'Look at the drawings',
+      alone: () => [['', 'A sun with teeth, a mountain with a door in it, and a house with a lot of smoke.'], ['me', 'The mountain has a door. That is an interesting idea, Pim.']],
+      home: () => [['pim', 'That is the pass! Mum and Dad are behind it. I drew a door, because there has to be one.'], ['me', 'There is a gate. I have seen it.'], ['pim', 'I knew it! Is it red?'], ['me', 'Not yet.']] },
+  ],
+  corin: [
+    { id: 'bag', when: s => !s.flags.still, at: [1.3, 2], look: [1.9, 2.6], text: 'Look at the bag',
+      alone: s => told(s, 'corin_nell') >= 1 ? [['', 'The bag is next to the bed now, and it is open. One shirt has made it into the chest.'], ['me', 'One shirt. That is how it starts.']] : [['', 'A travelling bag, packed and buckled. There is dust on it, and a spider lives between the straps.'], ['me', 'The spider doesn’t believe him, either.']],
+      home: s => told(s, 'corin_nell') >= 1 ? [['me', 'You are unpacking!'], ['corin', 'No, no. I am only letting the shirts breathe. A shirt needs air.'], ['me', 'And the socks over the fire?'], ['corin', 'The socks have made up their own minds.']] : [['me', 'Are you leaving?'], ['corin', 'Tomorrow! Or the day after tomorrow. When the weather is better.'], ['me', 'The weather has been the same for nine years.'], ['corin', 'Then you see my problem.']] },
+    { id: 'tally', at: [3.5, -.6], look: [4.8, -.6], text: 'Look at the marks on the wall',
+      alone: s => s.flags.still ? [['', 'Behind the last line, somebody has written one more word: “Today.”'], ['me', 'Good for you, Corin.']] : [['', 'Somebody has made a line for each day, always four and then one across. Under it stands: “Leaving tomorrow.”'], ['me', 'He has run out of wall.']],
+      home: () => [['corin', 'I wanted to count how long I stay. After the first wall, I began to count how often I count.'], ['me', 'Why don’t you just stay, Corin?'], ['corin', 'Because then I would have decided it. When you only never leave, it is nobody’s fault.']] },
+    { id: 'book', at: [-1.3, -.9], look: [-1.3, -1.9], text: 'Read the guest book',
+      alone: s => s.flags.still ? [['', 'The last line says: “Corin, one night. Thank you.” And next to it, in another handwriting: “Paid. Come back.”']] : [['', 'The last page has only one name on it, again and again: “Corin, one night.” “Corin, one night.” “Corin, one night.”'], ['me', 'And next to each one, in another handwriting: “Paid with a song.”']],
+      home: () => [['me', 'Who writes “Paid with a song”?'], ['corin', 'Nell. She has the key of the inn. She said: Rules are rules, a guest has to pay.'], ['corin', 'So I play one song every evening. She listens behind the door. She thinks that I don’t know it.']] },
+    { id: 'fiddle', when: s => !s.flags.still, at: [1.3, -2.4], look: [1.55, -3.4], text: 'Look at the fiddle',
+      alone: s => done(s, 'corin') >= 1 ? [['', 'The fiddle has new strings, and there is no dust on it any more.']] : [['', 'A fiddle without strings hangs on the wall. The wood is dark where a chin has been.'], ['me', 'It looks as if it is holding its breath.']],
+      home: s => done(s, 'corin') >= 1 ? [['corin', 'Listen, this is the one that I am working on. It has a beginning and a middle.'], ['me', 'And the end?'], ['corin', 'I am not good at ends. You have seen my bag.']] : [['corin', 'The strings broke in the third winter, one after the other. I still practise. Nobody complains now.'], ['me', 'You practise without strings?'], ['corin', 'I play very softly.']] },
+    { id: 'bun', when: s => !s.flags.still, at: [-3.4, -.9], look: [-3.7, -1.9], text: 'Look at the honey bun',
+      alone: s => [['', 'There is a honey bun on a plate. It is as hard as a stone.'], ['me', done(s, 'corin') >= 2 ? 'So he really bought it for her.' : 'You could build a house with this.']],
+      home: s => done(s, 'corin') >= 2 ? [['me', 'You still have the honey bun.'], ['corin', 'I bought it on that day, for Wren. It is the only thing that I ever finished.'], ['me', 'It’s hard as a stone, Corin.'], ['corin', 'Then it will keep until I am brave enough.']] : [['me', 'Is that a honey bun? It looks old.'], ['corin', 'Please don’t eat it! It is ... a souvenir. I will tell you one day.'], ['me', 'Tomorrow?'], ['corin', 'Very funny.']] },
+  ],
+};
+
+// How the player gets a house of their own, on the second morning after Kit has left.
+export const A_HOUSE = [
+  { who: 'marta', say: '{me}, did you sleep on that chair again?', do: [['cam', 'to', [-.2, 5], .4], ['marta', 'walk', [-1.6, 5]], ['marta', 'face', 'me'], ['me', 'face', 'marta']] },
+  { who: 'me', say: "It's a good chair.", do: [['cam', 'to', 'me', .5]] },
+  { who: 'osk', say: "It's a chair.", do: [['cam', 'to', [-1.6, 4.6], .3], ['osk', 'walk', [-3, 4]], ['osk', 'face', 'me']] },
+  { who: 'osk', say: "There's an empty house behind the garden. I looked at the roof yesterday. It's fine now.", do: [['cam', 'to', [-1.6, 4.6], .3], ['osk', 'point', [-12, 2]]] },
+  { who: 'marta', say: 'He was up there with a lantern until midnight.', do: [['cam', 'to', [-1.6, 4.6], .3], ['marta', 'face', 'osk']] },
+  { who: 'osk', say: 'I had some nails left.', do: [['cam', 'to', 'osk', .6]] },
+  { who: 'me', say: 'Who does it belong to?', do: [['cam', 'to', 'me', .5]] },
+  { who: 'marta', say: 'A family with four children lived there. They went to the sea in the second winter. They left the key in the door and said: For somebody.', do: [['cam', 'to', [-.2, 5], .4], ['marta', 'face', 'me']] },
+  { who: 'me', say: 'When I left, I locked our door and took the key with me. I never thought of that.', do: [['cam', 'to', 'me', .8]] },
+  { who: 'osk', say: "Then you're the somebody. Go in. It isn't locked.", do: [['cam', 'to', [-1.6, 4.6], .3], ['osk', 'nod']] },
+  { who: 'me', say: 'Thank you. But only until my feet are warm.', do: [['cam', 'to', [-.2, 5], .4]] },
+  { who: 'marta', say: 'Of course, dear. I have put an extra blanket on the bed, in case your feet are slow.', do: [['cam', 'to', 'marta', .6]] },
+];

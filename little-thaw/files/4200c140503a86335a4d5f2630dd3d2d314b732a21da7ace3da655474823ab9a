@@ -16,6 +16,9 @@ import { VERSION } from './version.js';
 import { pack, unpack } from './carry.js';
 import * as NEW from './newcomer.js';
 import * as ME from './me.js';
+import * as BOND from './bonds.js';
+import * as IN from './homes.js';
+import { SIZE as ROOM } from './rooms.js';
 const TALE = { ...STORY, STORIES: { ...STORY.STORIES, ...LAKE.STORIES2 }, QUIET: { ...STORY.QUIET, ...LAKE.QUIET2 }, TALK: { ...STORY.TALK, ...LIFE.TALK2, kit: NEW.KIT_TALK } };
 
 const { sin, cos, PI, min, max, hypot, atan2, abs, exp, round, random, floor } = Math, $ = q => document.querySelector(q), clamp = (v, a, b) => max(a, min(b, v)), turn = (a, b) => atan2(sin(b - a), cos(b - a));
@@ -24,7 +27,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const set = { music: .7, sound: .8, letters: .8, fixed: false, ...load(SETKEY, {}) };
 const COAT = k => '#' + ({ cold: 0x4c7f96, button: 0x9c8358, far: 0x5a7f8a }[k] ?? D.FOLK[k]?.coat ?? 0x6b5a49).toString(16).padStart(6, '0');
 
-let here = 'lt', spot = null, s = R.fresh(), mode = 'load', dead = false, slow = false, snap = true, torch = 0, cold = 0, busy = false, fish = null, dusk = 0, target = null, scene = null, homes = {}, halfDay = false, cut = false;
+let here = 'lt', spot = null, s = R.fresh(), mode = 'load', dead = false, slow = false, snap = true, torch = 0, cold = 0, busy = false, fish = null, dusk = 0, target = null, scene = null, homes = {}, halfDay = false, cut = false, room = null, out = null; // room: whose house the player is in, out: where the player stood before
 const view = new View($('#view')), ui = $('#ui'), hud = $('#hud');
 const sim = { trails: [], trailsOn: [], trailAt: () => ({ x: 0, z: -14 }), heroId: 'kit', boulders: [], barrels: [], cat: {} };
 const seatWay = ([x, z]) => turn(0, atan2(-x, -z)) * .75 * 180 / PI;
@@ -35,7 +38,7 @@ view.thud = () => audio.play('fell');
 const dressed = () => { ME.dress(s.me); audio.mine(s.me?.tap); };
 // ---- the village and its people ----
 function build() {
-  dressed(); stage?.close();
+  dressed(); leaveRoom(); stage?.close();
   stage = view.stage = new Stage(view, sim, {
     ...Object.fromEntries(D.SEATS.map((q, i) => ['stool' + i, ['stool', ...q, seatWay(q)]])), late: ['chair', ...D.LATE, seatWay(D.LATE)], next: ['chair', 7.4, 5.2, -40],
     kit: ['kit', 0, 5.4, 0], me: ['me', 0, 5.4, 0], marta: ['marta', ...D.PLACES.marta.door, 0], osk: ['osk', ...D.PLACES.osk.door, 0], agnes: ['agnes', ...D.PLACES.agnes.door, 0], joss: ['joss', 0, -24], cold: ['snuffer', 0, -26, 'bare'], button: ['imp', -5.4, 7, 'bare'],
@@ -63,16 +66,51 @@ Object.assign(DAYS, { nell: [[-4.6, 7.6, -60], [-6, -2.2, 160]], pim: [[-1.5, -1
 const ALL = [...D.TOWN, 'joss', 'button', ...D.TOWN2, 'tam', 'kit'];
 // Puts everybody of the place where the player is to their work, and hides everybody else.
 function morningPlaces() {
-  halfDay = false; const who = R.people(s, here); for (const k of ALL) { if (k === hero('me')) continue; if (!who.includes(k) || !D.HOMES[here]) { A(k).shown = false; continue; } const [x, z, a, act] = DAYS[k][0]; place(k, x, z, a); if (act) stage.perform([k, act]); } A('cold').shown = false; farHand(); lampsIn(); stoolsIn();
+  halfDay = false; const who = R.people(s, here).filter(k => !IN.athome(s, k, false)); for (const k of ALL) { if (k === hero('me')) continue; if (!who.includes(k) || !D.HOMES[here]) { A(k).shown = false; continue; } const [x, z, a, act] = DAYS[k][0]; place(k, x, z, a); if (act) stage.perform([k, act]); } A('cold').shown = false; farHand(); lampsIn(); stoolsIn();
 }
 // The one with the rope stands on the far shore, day and night.
 function farHand() { const on = here === 'sw' && !s.flags.still, a = A('far'); if (!on) { a.shown = false; return; } place('far', D.FAR.x - D.HOMES.sw.x, D.FAR.z - D.HOMES.sw.z, 8); a.hands = { kind: 'push', t: 0, dur: 0, stay: true }; }
 const stoolsIn = () => { const on = !!D.HOMES[here] && (here === 'lt' || !!s.flags.sw); for (const k in stage.props) if (/^stool|^late$/.test(k)) stage.props[k].shown = on; stage.props.next.shown = on && here === 'lt' && !!s.flags.home; };
-function secondHalf() { halfDay = true; for (const k of R.people(s, here)) if (there(k) && DAYS[k]) { if (A(k).hands?.kind === 'work') drop(A(k)); A(k).hands = null; const [x, z, a, act] = DAYS[k][1]; stage.perform([k, 'walk', [x, z]]); stage.perform([k, 'turn', a]); if (act) stage.perform([k, act]); } }
-const placesNow = () => { morningPlaces(); if (s.sun < 50) { halfDay = true; for (const k of R.people(s, here)) if (there(k) && DAYS[k]) { const [x, z, a] = DAYS[k][1]; place(k, x, z, a); } } };
+function secondHalf() { halfDay = true; for (const k of R.people(s, here)) if (DAYS[k]) {
+  const door = IN.LIVES[k] && IN.ROOMS[IN.LIVES[k]].door; if (IN.athome(s, k, true)) { if (there(k)) { drop(A(k)); A(k).hands = null; stage.perform([k, 'walk', door]); stage.perform([k, 'hide', .6]); } continue; } if (!there(k)) { if (!IN.athome(s, k, false)) continue; place(k, ...door); A(k).shown = false; stage.perform([k, 'show']); } // in and out through the own door
+  if (A(k).hands?.kind === 'work') drop(A(k)); A(k).hands = null; const [x, z, a, act] = DAYS[k][1]; stage.perform([k, 'walk', [x, z]]); stage.perform([k, 'turn', a]); if (act) stage.perform([k, act]); } }
+const placesNow = () => { morningPlaces(); if (s.sun < 50) { halfDay = true; for (const k of R.people(s, here)) if (DAYS[k]) { if (IN.athome(s, k, true)) { A(k).shown = false; continue; } if (!there(k) && !IN.athome(s, k, false)) continue; const [x, z, a] = DAYS[k][1]; place(k, x, z, a); } } };
 // ---- the open land ---- Everything on the stage is measured from one fire. When the player walks from one village to the other, that fire changes, and nobody sees it: both villages are out of sight then.
-const X = x => x - view.o.x, Z = z => z - view.o.z, wx = () => me.x + view.o.x, wz = () => me.z + view.o.z, warmHere = (x, z) => R.lit(s, x + view.o.x, z + view.o.z), hearth = id => D.HOMES[id] || D.CAMPS[id];
-function moveTo(id) { const q = hearth(id), dx = q.x - view.o.x, dz = q.z - view.o.z; if (here === id && !dx && !dz) return; for (const a of [me, stage.cat]) { a.x -= dx; a.z -= dz; } if (me.held) { me.held.x -= dx; me.held.z -= dz; } view.home(q.x, q.z); here = id; }
+const X = x => x - view.o.x, Z = z => z - view.o.z, wx = () => room ? out.x : me.x + view.o.x, wz = () => room ? out.z : me.z + view.o.z, warmHere = (x, z) => R.lit(s, x + view.o.x, z + view.o.z), hearth = id => D.HOMES[id] || D.CAMPS[id];
+function moveTo(id) { leaveRoom(); const q = hearth(id), dx = q.x - view.o.x, dz = q.z - view.o.z; if (here === id && !dx && !dz) return; for (const a of [me, stage.cat]) { a.x -= dx; a.z -= dz; } if (me.held) { me.held.x -= dx; me.held.z -= dz; } view.home(q.x, q.z); here = id; }
+// ---- inside the houses ---- While the player is in a room, the land is far away, and everything is measured from the middle of the floor. Behind the curtain everybody changes places.
+const residents = () => IN.ROOMS[room].who.filter(k => R.people(s, here).includes(k) && IN.athome(s, k));
+// What the people of the house do when nobody talks to them.
+function chores(k) {
+  const a = A(k), r = view.room; a.hands = null; if (k === 'marta') { a.a = a.a0 = 0; a.hands = { kind: 'knead', t: 0, dur: 0, stay: true, to: [-.8, .42, 1.12] }; } else if (k === 'osk') { a.a = a.a0 = 0; stage.perform([k, 'work']); } else if (k === 'tam' || k === 'joss') stage.perform([k, 'warm']); else if (k === 'nell') { a.a = a.a0 = PI / 2; a.hands = { kind: 'knead', t: 0, dur: 0, stay: true, to: [4.1, .9, .62] }; }
+}
+function leaveRoom() { if (!room) return; room = null; view.enter(null); const q = D.HOMES[here]; view.home(q.x, q.z); me.x = out.x - q.x; me.z = out.z - q.z; for (const k in stage.props) if (/^in /.test(k)) { view.scene.remove(stage.props[k].m); delete stage.props[k]; } }
+async function enter(k) {
+  if (busy) return; busy = true; const [dx, dz] = IN.ROOMS[k].door, h = k === 'me' ? D.PLACES.mine : D.PLACES[k] || D.HOUSES[{ corin: 'inn' }[k] || k]; target = null; draw(); mode = 'wait'; const px = D.PLACES[k] || k === 'me' ? h.x : X(h.x), pz = D.PLACES[k] || k === 'me' ? h.z : Z(h.z);
+  if (hypot(me.x - dx, me.z - dz) > .4) await did(['walk', [dx, dz]]); await did(['turn', facing(px, pz)]); audio.play('door'); await curtain(true); drop(me); me.hands = null;
+  out = { x: wx(), z: wz() }; room = k; for (const q of ALL) if (q !== hero('me')) A(q).shown = false; A('cold').shown = A('far').shown = false; for (const q in stage.props) if (!stage.props[q].by) stage.props[q].shown = false; stage.lampsOn = {}; view.home(1000, 0); const r = view.enter(k, s);
+  for (const n in r.seats) { const [kind, x, z, a] = r.seats[n], q = stage.lay('in ' + n, kind, x, z); q.a = a * PI / 180; }
+  for (const w of residents()) { const own = w === r.k || k === 'osk' && w === 'osk'; if (typeof r.owner === 'string' && own) sit(w, 'in ' + r.owner); else { const [x, z, a = 0] = own ? r.owner : w === 'pim' ? r.child : w === 'tam' ? r.third : [-2.9, -.95, 180]; place(w, x, z, a); if (w === 'pim') stage.perform([w, 'sit', 'ground', a], true); } if (w === 'corin' && !s.flags.still) hold(A(w), 'fiddle'); chores(w); }
+  place('me', 0, ROOM.d / 2 - .9, 180); Object.assign(stage.cat, { x: .9, z: ROOM.d / 2 - .8, a: PI, v: 0, pose: 'stand', shown: true }); still = 0; cold = 0; view.focus.set(0, 0, .7); snap = cut = true; drawn = ''; await curtain(false); busy = false; free(); if (!s.flags['in_' + k]) { s.flags['in_' + k] = 1; stamp(IN.ROOMS[k].name, IN.ROOMS[k].text); save(); }
+}
+async function goOut() { if (busy || !room) return; busy = true; target = null; mode = 'wait'; const [dx, dz] = IN.ROOMS[room].door; audio.play('door'); await curtain(true); leaveRoom(); placesNow(); place('me', dx, dz, 10); Object.assign(stage.cat, { x: dx + .9, z: dz + .5, a: 0, v: 0, pose: 'stand', shown: true }); if (torch > 0) hold(me, flameKind()); view.focus.set(dx, 0, dz); snap = cut = true; drawn = ''; await curtain(false); busy = false; free(); save(); }
+// Something in the room that tells about whoever lives there. When the owner is there, they say something about it themselves.
+const things = () => IN.THINGS[room].filter(q => !q.when || q.when(s));
+const wonder = q => job(async () => {
+  const here = residents(), k = here.includes(IN.ROOMS[room].who[0]) && q.home ? IN.ROOMS[room].who[0] : null, words = (k ? q.home : q.alone)(s), only = ['me', 'otter', ...here]; if (hypot(me.x - q.at[0], me.z - q.at[1]) > .3) await did(['walk', q.at]); await did(['turn', facing(...q.look)]);
+  if (k) { const a = A(k); if (a.hands?.kind === 'work') drop(a); a.hands = null; } const mid = [(q.at[0] + q.look[0]) / 2, (q.at[1] + q.look[1]) / 2], a = k && A(k), two = a && [(me.x + a.x) / 2, (me.z + a.z) / 2]; stage.lean = abs(q.look[0]) > 4.6 && !a ? q.look[0] > 0 ? -.4 : .4 : 0;
+  await tell(words.map(([who, say, more = []], i) => ({ who, say, do: [['cam', 'to', !who || !a && !i ? mid : a && who !== 'otter' ? two : who === 'otter' ? 'otter' : 'me', .5], ...(a && who === 'me' && i ? [['me', 'face', k]] : a && who !== '' ? [] : [['me', 'face', q.look]]), ...(a && who === k ? [[k, 'face', 'me'], ['me', 'face', k]] : []), ...more] })), { only }); stage.lean = 0; q.after?.(s); s.seen[room + ' ' + q.id] = 1; if (k) chores(k); free();
+});
+function clearIn(x, z, body = .34) {
+  const w = ROOM.w / 2 - body - .08, d = ROOM.d / 2; for (let n = 0; n < 3; n++) { for (const [a, b, hw, hd] of view.room.solid) { const dx = x - a, dz = z - b, w1 = hw + body, d1 = hd + body; if (abs(dx) < w1 && abs(dz) < d1) { if (w1 - abs(dx) < d1 - abs(dz)) x = a + Math.sign(dx || 1) * w1; else z = b + Math.sign(dz || 1) * d1; } } const push = (a, b, r) => { const e = hypot(x - a, z - b); if (e < r && e > .001) { x = a + (x - a) / e * r; z = b + (z - b) / e * r; } }; for (const k in stage.props) { const q = stage.props[k]; if (q.shown && !q.by && q.kind === 'chair') push(q.x, q.z, .45 + body); } for (const k in stage.actors) { const a = stage.actors[k]; if (a !== me && a.shown) push(a.x, a.z, .38 + body); } x = clamp(x, -w, w); z = clamp(z, -d + body + .1, d - .3); } return [x, z];
+}
+const present = k => R.mayGive(s, k) && !R.brought(s, k) ? [{ text: 'Give a present', ic: 'gift', go: () => giving(k) }] : [];
+function lookIn() {
+  const list = [], add = (x, z, far, o) => { const e = hypot(me.x - x, me.z - z) - far; if (e < .5) list.push({ x, z, d: e, ...o }); };
+  for (const k of residents()) { const a = A(k); if (!stage.acts(k) || a.hands?.kind) add(a.x, a.z, 1, { r: .6, text: R.brought(s, k) ? `Give it to ${D.NAMES[k]}` : `Talk to ${D.NAMES[k]}`, ic: 'talk', go: () => chat(k), d2: R.brought(s, k) || R.opens(s, k) || R.moment(s, k) ? -.9 : -.25, more: present(k) }); }
+  for (const q of things()) add(...q.at, .55, { r: .45, text: q.text, ic: q.bench ? 'bench' : 'look', go: q.bench ? bench : () => wonder(q), d2: s.seen[room + ' ' + q.id] ? .1 : 0 }); add(0, ROOM.d / 2 - .5, .7, { r: .6, text: 'Go outside', ic: 'door', go: goOut, d2: .05 });
+  return list.sort((a, b) => a.d + (a.d2 || 0) - b.d - (b.d2 || 0))[0] || null;
+}
 function border() { const d = k => hypot(wx() - D.HOMES[k].x, wz() - D.HOMES[k].z), other = here === 'sw' ? 'lt' : 'sw'; if (!D.HOMES[here] || d(other) < d(here) - 4) { moveTo(D.HOMES[here] ? other : d('lt') < d('sw') ? 'lt' : 'sw'); placesNow(); } }
 // The name of a place, the first time somebody comes there.
 function explore() { const k = R.whereIs(s, wx(), wz()); if (k && !s.found[k]) { s.found[k] = 1; stamp(D.REGIONS[k].name, D.REGIONS[k].text); audio.play('find', .7); save(); } }
@@ -121,21 +159,52 @@ function tell(lines, { only = null } = {}) {
 const free = () => { mode = 'play'; hud.hidden = false; me.fixed = true; draw(); };
 
 // ---- a talk during the day ----
-const REC = { marta: 'cake', marta2: 'baked', agnes: 'tea' };
+const REC = { marta: 'cake', marta2: 'baked', agnes: 'tea', agnes2: 'rosetea', osk2: 'rolls', joss: 'nuts', pim: 'orange', nell: 'feast' };
 async function chat(k) {
-  if (busy) return; busy = true; let q = null, words, after = null;
+  if (busy) return; busy = true; let q = null, words, after = null, after0 = null;
   if (k === 'nell' && !s.flags.sw) words = LIFE.STILL_DARK;
-  else if (R.brought(s, k)) { const t = R.task(s, k); words = LIFE.WISHES[k][t.id].thanks; const thing = t.want.keep || (t.want.wood ? 'log' : t.want.bag ? { apples: 'basket', reeds: '', strings: '' }[t.id] ?? 'sack' : null), own = { reeds: 'rope', strings: 'fiddle' }[t.id]; if (own) hold(A(k), own); if (thing) { hold(me, thing); words = words.map((l, i) => i ? l : [l[0], l[1], [['me', 'give', k]]]); } after = () => { R.settle(s, k); reward(t); }; }
+  else if (R.brought(s, k)) { const t = R.task(s, k); words = LIFE.WISHES[k][t.id].thanks; const was = R.level(s, k); after0 = () => { if (R.level(s, k) > was) news = k; }; const thing = t.want.keep || (t.want.wood ? 'log' : t.want.bag ? { apples: 'basket', reeds: '', strings: '' }[t.id] ?? 'sack' : null), own = { reeds: 'rope', strings: 'fiddle' }[t.id]; if (own) hold(A(k), own); if (thing) { hold(me, thing); words = words.map((l, i) => i ? l : [l[0], l[1], [['me', 'give', k]]]); } after = () => { R.settle(s, k); reward(t); }; }
   else if (R.opens(s, k)) { const t = R.task(s, k); words = LIFE.WISHES[k][t.id].ask; after = () => { R.ask(s, k); if (!t.want) reward(t); else toast('Written in your journal.', 'note'); }; }
+  else if (R.moment(s, k) && !(room && R.moment(s, k).set)) return await together(k);
   else { const list = TALE.TALK[k], fresh = list.find((q, i) => !q.last && !s.seen[k + i] && q.when(s)), again = list.map((q, i) => [q, i]).filter(([q]) => q.last && q.when(s)); q = fresh; if (fresh) s.seen[k + list.indexOf(fresh)] = 1; else { const n = s.seen[k + 'n'] = (s.seen[k + 'n'] || 0) + 1; q = again[n % again.length][0]; } words = q.say; }
-  await talkWith(k, words); tidy(); back(); after?.(); if (q?.gift) for (const c in q.gift) { s.seeds[c] += q.gift[c]; toast(`${q.gift[c]} ${c} seeds`, 'seed'); audio.play('got'); }
+  await talkWith(k, words); tidy(); back(); after?.(); after0?.(); tellNews(); if (q?.gift) for (const c in q.gift) { s.seeds[c] += q.gift[c]; toast(`${q.gift[c]} ${c} seeds`, 'seed'); audio.play('got'); }
   busy = false; free(); view.sync(s); save();
 }
 // The camera goes down to the two of them. Whoever was working puts their work aside and goes on with it afterwards.
 async function talkWith(k, words) {
   const a = A(k), working = a.hands?.kind; if (working && k !== 'far') { a.hands = null; drop(a); } const d = hypot(me.x - a.x, me.z - a.z) || 1; if (d < 1.1) { me.x = a.x + (me.x - a.x) / d * 1.1; me.z = a.z + (me.z - a.z) / d * 1.1; }
   const lines = words.map(([who, say, more = []], i) => ({ who, say, do: [['cam', 'to', [(me.x + a.x) / 2, (me.z + a.z) / 2], .5], ...(i ? [] : [['me', 'face', k], ...(k === 'far' ? [] : [[k, 'face', 'me']])]), ...more] }));
-  if (!s.talked[k]) { s.talked[k] = 1; R.spend(s, 'talk'); } await tell(lines, { only: ['me', k] }); if (working === 'work' && !halfDay) stage.perform([k, 'work']); else if (working === 'warm') stage.perform([k, 'warm']); if (k === 'far') farHand();
+  if (!s.talked[k]) { s.talked[k] = 1; R.spend(s, 'talk'); closer(k, 1); } await tell(lines, { only: ['me', k] }); if (room); else if (working === 'work' && !halfDay) stage.perform([k, 'work']); else if (working === 'warm') stage.perform([k, 'warm']); if (room) { a.hands = null; if (a.held) drop(a); if (k === 'corin') hold(a, 'fiddle'); chores(k); } if (k === 'far') farHand();
+}
+// Points with somebody. When that makes a step, the player is told once the talk is over.
+let news = null; const closer = (k, n) => { const was = R.level(s, k); R.grow(s, k, n); if (R.level(s, k) > was) news = k; };
+const tellNews = () => { if (!news) return; const k = news; news = null; toast(`${D.NAMES[k]} and you: ${R.KNOWN[R.level(s, k)].toLowerCase()}`, 'warm'); };
+// A moment that only the two of them share. If it has a place of its own, the curtain takes them there, and brings them back to their day.
+async function together(k) {
+  const q = R.moment(s, k), a = A(k), set = q.set, from = { x: me.x, z: me.z };
+  if (set) { hud.hidden = true; mode = 'wait'; await curtain(true); drop(me); drop(a); place('me', ...set.me); place(k, ...set.who); a.fixed = true; Object.assign(stage.cat, { x: set.me[0] + .9, z: set.me[1] + 1.1, pose: 'stand', v: 0 }); { const cx = (set.me[0] + set.who[0]) / 2, cz = (set.me[1] + set.who[1]) / 2, l = hypot(set.me[0] - cx, set.me[1] - cz) || 1; stage.cat.x = set.me[0] + (set.me[0] - cx) / l * 1.25; stage.cat.z = set.me[1] + (set.me[1] - cz) / l * 1.25 + .35; for (const w of ALL) if (w !== k && w !== hero('me') && there(w) && hypot(A(w).x - cx, A(w).z - cz) < 5) A(w).shown = false; } if (set.ground) for (const [w, d] of [['me', set.me[2]], [k, set.who[2]]]) stage.perform([hero(w), 'sit', 'ground', d], true); cut = snap = true; const mid = view.at((set.me[0] + set.who[0]) / 2, 0, (set.me[1] + set.who[1]) / 2); view.focus.copy(mid); await curtain(false); }
+  else { drop(me); if (a.hands?.kind === 'work') drop(a); a.hands = null; }
+  const two = [(me.x + a.x) / 2, (me.z + a.z) / 2]; await tell(q.say.map(([who, say, more = []], i) => ({ who, say, do: [['cam', 'to', two, i % 3 === 2 ? .7 : .5], ...(i || set?.ground ? [] : [['me', 'face', k], [k, 'face', 'me']]), ...more] })), { only: ['me', k, 'otter'] });
+  tidy(); if (!s.talked[k]) { s.talked[k] = 1; R.spend(s, 'talk'); } R.shared(s, k); closer(k, 2); audio.play('find');
+  if (set) { mode = 'wait'; await curtain(true); placesNow(); place('me', from.x, from.z, 0); cut = snap = true; await curtain(false); } else if (room) { a.hands = null; chores(k); } else placesBack(k);
+  back(); const g = q.gives || {}; busy = false; free(); if (g.know) stamp(D.DISHES[REC[g.know]].name, 'You know how to cook this now.'); else if (q.keep) stamp(...BOND.TOKENS[q.keep]); for (const c in g.seeds || {}) toast(`${g.seeds[c]} ${D.ITEMS[c].name.toLowerCase()} seeds`, 'seed'); for (const i in g.bag || {}) toast(plural(i, g.bag[i]), i); tellNews(); view.sync(s); save();
+}
+// Whoever stood still for a talk goes on with what they did.
+const placesBack = k => { const act = DAYS[k]?.[halfDay ? 1 : 0][3]; if (act && !halfDay) stage.perform([k, act]); };
+// ---- presents ---- One a day for each person. What the player already knows about their taste is written under the thing.
+function giving(k) {
+  const known = s.tastes[k] || {}, W = { love: 'loves it', like: 'likes it', ok: 'all right', no: 'not this' }, list = R.gifts(s).sort((a, b) => 'loveliok no'.indexOf(known[a] || 'ok') - 'loveliok no'.indexOf(known[b] || 'ok'));
+  const p = sheet(`${X_}<h2>Something for ${D.NAMES[k]}</h2><div class="grid">${list.map(i => `<button class="cell${known[i] === 'love' ? ' loved' : ''}" data-k="${i}">${icon(i, 34)}<b>${s.bag[i]}</b>${esc(D.ITEMS[i].name)}${known[i] ? `<small>${W[known[i]]}</small>` : ''}</button>`).join('')}</div>`); p.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { closeSheet(); hand(k, b.dataset.k); }));
+}
+async function hand(k, item) {
+  if (busy) return; busy = true; const a = A(k), working = a.hands?.kind, n = s.gifts[k] || 0, was = R.level(s, k), q = R.present(s, k, item); if (R.level(s, k) > was) news = k; a.hands = null; drop(a); drop(me); hold(me, item); const d = hypot(me.x - a.x, me.z - a.z) || 1; if (d < 1.1) { me.x = a.x + (me.x - a.x) / d * 1.1; me.z = a.z + (me.z - a.z) / d * 1.1; }
+  const two = [(me.x + a.x) / 2, (me.z + a.z) / 2], more = { love: [[k, 'cheer']], like: [[k, 'nod']], ok: [], no: [[k, 'shake']] }[q]; audio.play('got', .7);
+  await tell([{ who: '', say: '', do: [['cam', 'to', two, .5], ['me', 'face', k], [k, 'face', 'me'], ['me', 'give', k]] }, { who: k, say: BOND.thanks(k, item, n), do: [['cam', 'to', q === 'love' ? k : two, .6], ...(q === 'love' && A(k).held ? [] : more)] }], { only: ['me', k] });
+  tidy(); back(); if (room) chores(k); else if (working === 'work' || working === 'warm') placesBack(k); busy = false; free(); if (q === 'love') toast(`${D.NAMES[k]} loves this`, 'warm'); tellNews(); view.sync(s); save();
+}
+// The workbench at home.
+function bench() {
+  const p = sheet(`${X_}<h2>What do you want to make?</h2><div class="list">${Object.entries(D.CRAFTS).map(([k, of]) => `<button class="row" data-k="${k}" ${R.makes(s, k) ? '' : 'disabled'}>${icon(k, 32)}<div><b>${D.ITEMS[k].name}</b><small>${needs(of)}</small></div></button>`).join('')}</div>`); p.querySelectorAll('.row').forEach(b => b.addEventListener('click', () => does.craft(b.dataset.k)));
 }
 // Whatever changed hands during a talk is put away afterwards.
 function tidy() { for (const a of Object.values(stage.actors)) if (a.key !== 'cold' && a.hands?.kind !== 'work') drop(a); for (const k in stage.props) { const q = stage.props[k]; if (!/^(stool|late|next|lantern|log$)/.test(k) && !q.by) q.shown = false; } }
@@ -149,7 +218,7 @@ const stand = (x, z, r) => { const d = hypot(me.x - x, me.z - z) || 1; return [x
 // Kneels down, works with both hands, and comes up with what was there. kind: what is then seen in the hands for a moment.
 const bend = async (x, z, mid, kind, y = .25) => { await did(['turn', facing(x, z)], ['kneel']); me.hands = { kind: 'dig', t: 0, dur: .9, to: [x, z, y] }; await wait(.55); mid?.(); if (kind) hold(me, kind); await wait(.3); me.hands = null; await did(['stand']); if (kind) await stow(.5); };
 const stow = async t => { await wait(t); if (me.held) me.held.to = 0; await wait(.25); drop(me); };
-const flameKind = () => s.tools.lantern ? 'lamp' : 'taper', back = () => { if (torch > 0) hold(me, flameKind()); else drop(me); }; // the burning stick comes back into the hand after other work
+const flameKind = () => s.tools.lantern ? 'lamp' : 'taper', back = () => { if (torch > 0 && !room) hold(me, flameKind()); else drop(me); }; // the burning stick comes back into the hand after other work
 async function job(f) { if (busy) return; busy = true; if (me.hands?.cold) me.hands = null; target = null; draw(); try { await f(); } finally { if (mode === 'play') back(); busy = false; view.sync(s); save(); draw(); } }
 const tired = () => { toast('It is getting dark. Sit down by the fire.', 'sun'); audio.play('no'); };
 const does = {
@@ -167,9 +236,12 @@ const does = {
   dig: k => job(async () => { const w = D.HIDDEN[k], h = { x: X(w.x), z: Z(w.z) }; if (!(torch > 0) && !R.lit(s, w.x, w.z)) { audio.play('no'); return toast('The snow is frozen hard. A burning stick would melt it.', 'torch'); } await did(['walk', stand(h.x, h.z, 1)]); await bend(h.x, h.z, () => { view.fx.puffs(h.x, .3, h.z, 8, [0xe4eef0, 0xc9dbe0], 1, .7, .8, 0, .7); s.keep[k] = 1; R.spend(s, 'dig'); view.sync(s); }); audio.play('find'); drop(me); const q = hold(me, k); await wait(.2); stamp(D.KEEP[k].name, { wrap: 'The fire book is not here. Somebody has taken it.', jar: 'If you turn it a little, the water moves.', rope: 'One end has been cut with a knife. There is no clapper here.', parcel: 'It is for Pim.' }[k] || 'You found it under the snow.'); await wait(2.4); drop(me); }),
   lamp: i => job(async () => { if (!(torch > 0)) { audio.play('no'); return toast('Bring a burning stick from the fire.', 'torch'); } await did(['light', 'post' + i]); s.lamps[i] = true; R.spend(s, 'light'); view.sync(s); audio.play('light'); const ice = i > 3, n = (ice ? s.lamps.slice(4) : s.lamps.slice(0, 4)).filter(Boolean).length, all = ice ? 3 : 4; toast(n < all ? `${n} of ${all} lamps are lit` : ice ? 'There is light all the way across!' : 'The whole road is bright!', 'lamp'); }),
   fish: (pond, r) => job(async () => {
-    drop(me); const px = X(pond.x), pz = Z(pond.z), a = atan2(me.x - px, me.z - pz), x = px + sin(a) * r, z = pz + cos(a) * r; await did(['turn', facing(x, z)]); const rod = hold(me, 'rod'); await wait(.35); me.hands = { kind: 'cast', t: 0, dur: 1.1 }; await wait(.6); audio.play('cast'); await wait(.15); fish = { x, z, rod, bite: false }; await wait(.3); audio.play('splash', .6); let got = false;
+    drop(me); const px = X(pond.x), pz = Z(pond.z), a = atan2(me.x - px, me.z - pz), x = px + sin(a) * r, z = pz + cos(a) * r; await did(['turn', facing(x, z)]); const rod = hold(me, 'rod'); await wait(.35); me.hands = { kind: 'cast', t: 0, dur: 1.1 }; await wait(.6); audio.play('cast'); await wait(.15); fish = { x, z, rod, bite: false }; await wait(.3); audio.play('splash', .6); let got = false, caught = 'fish';
     for (let n = 0; n < 4 && !got && fish; n++) { await wait(1.4 + random() * 2.4); if (fish?.stop) break; fish.pull = false; fish.bite = true; draw(); audio.play('bite'); const t = view.time + 1.5; await until(() => fish.pull || fish.stop || view.time > t); got = fish.pull; fish.bite = false; draw(); if (fish.stop) break; if (!got) toast('It got away. Wait for the next one.'); }
-    const stopped = fish.stop; fish = null; if (got) { me.hands = { kind: 'cast', up: 1, t: 0, dur: 1 }; audio.play('splash'); view.fx.puffs(x, .2, z, 5, [0xdff2f4], .8, 1, .5, 0, .7); R.give(s, 'fish'); toast('A fish!', 'fish'); } if (got || !stopped) R.spend(s, 'fish'); await wait(.45); me.hands = null; drop(me); if (got) { hold(me, 'fish'); await stow(1); }
+    const stopped = fish.stop; fish = null; if (got) { me.hands = { kind: 'cast', up: 1, t: 0, dur: 1 }; audio.play('splash'); view.fx.puffs(x, .2, z, 5, [0xdff2f4], .8, 1, .5, 0, .7); caught = R.bites(pond !== D.POND, random()); R.give(s, caught); toast({ fish: 'A fish!', perch: 'A perch! Look at the stripes.', char: 'A lake char, from deep down!', pike: 'The old pike! What teeth!' }[caught], caught); if (caught === 'pike') audio.play('find'); } if (got || !stopped) R.spend(s, 'fish'); await wait(.45); me.hands = null; drop(me); if (got) { hold(me, caught); await stow(1); }
+  }),
+  craft: k => job(async () => {
+    closeSheet(); drop(me); await did(['walk', [3.45, -.35]]); await did(['turn', 90]); me.hands = { kind: 'knead', t: 0, dur: 0, stay: true, to: [4.25, 1.02, -.3] }; audio.play('build', .5); await wait(1); audio.play('build', .4); await wait(.9); R.craft(s, k); me.hands = null; hold(me, k); audio.play('got'); toast(D.ITEMS[k].name, k); await stow(1.3);
   }),
   cook: d => job(async () => {
     closeSheet(); drop(me); const P = D.POT; await did(['walk', stand(P.x, P.z, 1.35)]); await did(['turn', facing(P.x, P.z)]); hold(me, 'ladle'); const cup = view.at(P.x, 1.02, P.z); me.hands = { kind: 'ladle', t: 0, dur: 0, stay: true, cup, far: .6 }; me.held.aim = cup; me.held.much = 1; audio.play('cook');
@@ -181,14 +253,15 @@ const toBed = async b => { const x = clamp(me.x, b.x - 1.45, b.x + 1.45), z = cl
 
 // The nearest thing the player can do something with. main: the big button, more: a second, smaller one.
 function look() {
-  if (busy || mode !== 'play') return null; const out = [], add = (x, z, far, o) => { const d = hypot(me.x - x, me.z - z) - far; if (d < .75) out.push({ x, z, d, ...o }); }, ok = (what, f) => R.can(s, what) ? f : tired;
+  if (busy || mode !== 'play') return null; if (room) return lookIn(); const out = [], add = (x, z, far, o) => { const d = hypot(me.x - x, me.z - z) - far; if (d < .75) out.push({ x, z, d, ...o }); }, ok = (what, f) => R.can(s, what) ? f : tired;
   const addW = (x, z, far, o) => add(X(x), Z(z), far, o), town = D.HOMES[here] && hypot(me.x, me.z) < 40 ? here : null;
-  for (const k of D.HOMES[here] ? R.people(s, here) : []) { const a = A(k); if (a?.shown && !stage.acts(k)) add(a.x, a.z, .75, { r: .6, text: R.brought(s, k) ? `Give it to ${D.NAMES[k]}` : `Talk to ${D.NAMES[k]}`, ic: 'talk', go: () => chat(k), d2: -.2 }); }
+  for (const k of D.HOMES[here] ? R.people(s, here) : []) { const a = A(k); if (a?.shown && !stage.acts(k)) add(a.x, a.z, .75, { r: .6, text: R.brought(s, k) ? `Give it to ${D.NAMES[k]}` : `Talk to ${D.NAMES[k]}`, ic: 'talk', go: () => chat(k), d2: -.2, more: present(k) }); }
+  for (const k in IN.ROOMS) { const r = IN.ROOMS[k]; if (r.town !== town) continue; const ok2 = IN.open(s, k), own = r.who[0], in_ = ok2 && r.who.find(w => R.people(s, here).includes(w) && IN.athome(s, w)); add(...r.door, .5, { r: .8, ic: 'door', off: !ok2, text: ok2 ? in_ ? `Visit ${D.NAMES[in_]}` : k === 'me' ? 'Go into your house' : k === 'corin' ? 'Go into the inn' : `Go into ${D.NAMES[own]}’s house` : k === 'me' ? 'An empty house' : 'The door is shut', go: ok2 ? () => enter(k) : () => {} }); }
   if (town === 'sw' && !s.flags.sw) add(0, 0, 3.1, { r: 3.2, text: s.flags.go ? 'Light the fire of Stillwater' : 'Cold ashes', ic: 'fire', off: !s.flags.go, go: s.flags.go ? arrive2 : () => {} });
   else if (town) { const w = R.heat(s, here), low = s.wood && w < D.FIRE.max, late = s.sun < 1, eve = { text: 'Sit down for the evening', ic: 'chair', go: askEvening }, day = low ? { text: 'Put wood on the fire', ic: 'fire', go: does.feed } : eve;
     const o = { r: 3.2, ...(late ? eve : day) }, more = []; if (o.ic === 'fire') more.push(eve); else if (low) more.push({ text: 'Put wood on the fire', ic: 'fire', go: does.feed }); if (!(torch > 0) && s.wood) more.push({ text: s.tools.lantern ? 'Light the lantern' : 'Take a burning stick', ic: 'torch', go: () => does.torch() }); add(0, 0, 3.1, { ...o, more }); }
   for (const k in D.CAMPS) { const c = D.CAMPS[k], more = []; if (!s.camps[k]) { addW(c.x, c.z, 1.7, { r: 1.7, text: 'Light this fire', ic: 'fire', go: ok('camp', () => does.kindle(k)) }); continue; } const rest = { text: 'Spend the night here', ic: 'moonlit', go: () => askNight(k) }, stick = { text: s.tools.lantern ? 'Light the lantern' : 'Take a burning stick', ic: 'torch', go: () => does.torch(X(c.x), Z(c.z)) }; if (s.day <= 1) continue; if (!(torch > 0) && s.wood && s.sun >= 1) { more.push(rest); addW(c.x, c.z, 1.7, { r: 1.7, ...stick, more }); } else addW(c.x, c.z, 1.7, { r: 1.7, ...rest }); }
-  for (const q of D.SPOTS) if (near2(q) && R.grown(s, q)) addW(q.x, q.z, .85, { r: .9, text: { apple: 'Pick apples', honey: 'Take a honeycomb', iron: 'Take the old iron', herb: 'Pick mint', reed: 'Cut reeds' }[q.kind], ic: q.kind, go: ok('pick', () => does.pick(q)) });
+  for (const q of D.SPOTS) if (near2(q) && R.grown(s, q)) addW(q.x, q.z, .85, { r: .9, text: { apple: 'Pick apples', honey: 'Take a honeycomb', iron: 'Take the old iron', herb: 'Pick mint', reed: 'Cut reeds', snowdrop: 'Pick snowdrops', rosehip: 'Pick rose hips', chestnut: 'Pick up chestnuts', cone: 'Pick up pine cones', feather: 'Pick up the feather', shell: 'Pick up shells', amber: 'Take the amber' }[q.kind], ic: q.kind, go: ok('pick', () => does.pick(q)) });
   D.CAIRNS.forEach((c, i) => { if (!s.cairns.includes(i)) addW(c.x, c.z, 1, { r: .9, text: 'Read the note', ic: 'note', go: () => does.cairn(i) }); });
   for (const k in D.ERRANDS) if (R.errand(s, k)) addW(D.ERRANDS[k].x, D.ERRANDS[k].z, 1, { r: .8, text: D.ERRANDS[k].text, ic: 'keep', go: () => does.errand(k), d2: -.5 });
   if (here === 'sw' && s.flags.sw && A('far').shown) add(A('far').x, A('far').z + 1, 1, { r: .9, text: s.flags.tam ? 'Talk to the one with the rope' : 'Say hello', ic: 'talk', go: does.rope });
@@ -199,8 +272,11 @@ function look() {
   D.BUSHES.forEach((b, i) => { if (s.bushes[i]) addW(b.x, b.z, .8, { r: .9, text: b.kind === 'berry' ? 'Pick berries' : 'Pick mushrooms', ic: 'hand', go: ok('forage', () => does.forage(i)) }); });
   for (const k in D.HIDDEN) if (R.hinted(s, k)) addW(D.HIDDEN[k].x, D.HIDDEN[k].z, .9, { r: .9, text: k === 'jar' ? 'Fill a jar with water' : 'Dig in the snow', ic: 'dig', go: ok('dig', () => does.dig(k)) });
   D.LAMPS.forEach((_, i) => { if (!s.lamps[i] && (i < 4 ? s.told.osk_agnes : s.flags.tam)) { const q = view.nearLamp(i); add(q.x, q.z, 1, { r: .8, text: 'Light the lamp', ic: 'lamp', go: ok('light', () => does.lamp(i)) }); } });
-  for (const [q, r, far, melted, cast] of [[D.POND, 3, D.POND.r + 1.2, R.lit(s, D.POND.x - 2.4, D.POND.z - 1.5), 1.3], [D.HOLE, .7, D.HOLE.r + 1.3, true, .2]]) { const px = X(q.x), pz = Z(q.z); if (hypot(me.x - px, me.z - pz) > far) continue; const a = atan2(me.x - px, me.z - pz); out.push({ x: px + sin(a) * r, z: pz + cos(a) * r, r: .8, d: .1, text: melted ? 'Fish' : 'Frozen. Make the fire bigger', ic: 'rod', off: !melted, go: melted ? ok('fish', () => does.fish(q, cast)) : () => {} }); }
-  return out.sort((a, b) => a.d + (a.d2 || 0) + (a.off ? .3 : 0) - b.d - (b.d2 || 0) - (b.off ? .3 : 0))[0] || null;
+  for (const [q, r, far, melted, cast] of [[D.POND, 3, D.POND.r + 1.2, R.lit(s, D.POND.x - 2.4, D.POND.z - 1.5), 1.3], s.flags.still ? [D.DEEP, .7, 2.6, true, .2] /* from the end of the jetty, once the lake moves again */ : [D.HOLE, .7, D.HOLE.r + 1.3, true, .2]]) { const px = X(q.x), pz = Z(q.z); if (hypot(me.x - px, me.z - pz) > far) continue; const a = atan2(me.x - px, me.z - pz); out.push({ x: px + sin(a) * r, z: pz + cos(a) * r, r: .8, d: .1, text: melted ? 'Fish' : 'Frozen. Make the fire bigger', ic: 'rod', off: !melted, go: melted ? ok('fish', () => does.fish(q, cast)) : () => {} }); }
+  out.sort((a, b) => a.d + (a.d2 || 0) + (a.off ? .3 : 0) - b.d - (b.d2 || 0) - (b.off ? .3 : 0));
+  // Somebody who stands in front of a door doesn't take its button away.
+  const first = out[0], door = out.find(o => o.ic === 'door' && !o.off && o !== first); if (first && door) first.more = [...(first.more || []), { text: door.text, ic: 'door', go: door.go }];
+  return first || null;
 }
 const near2 = q => abs(q.x - wx()) < 4 && abs(q.z - wz()) < 4, nights = i => { const k = R.soak(s, i), b = s.beds[i], n = k ? Math.ceil((D.CROPS[b.crop].need - b.got) / k) : 0; return n === 1 ? 'one more night' : `${n} more nights`; };
 
@@ -215,7 +291,7 @@ let drawn = ''; function draw() {
 let shown = ''; function signs(anew) {
   const box = $('#signs'); if (!box) return; const L = [], full = s.tools.lantern ? D.LANTERN : D.TORCH, left = torch / full;
   if (cold > .04) L.push(chilly ? cold > .6 ? ['ice', 'snow', 'Freezing! Find a fire', 1 - cold] : ['cold', 'snow', 'Getting cold', 1 - cold] : ['thaw', 'fire', 'Warming up', 1 - cold]);
-  if (torch > 0) L.push([left < .25 ? 'flame low' : 'flame', s.tools.lantern ? 'lamp' : 'torch', left < .25 ? 'Almost burnt out' : s.tools.lantern ? 'Lantern' : 'Burning stick', left]);
+  if (torch > 0 && !room) L.push([left < .25 ? 'flame low' : 'flame', s.tools.lantern ? 'lamp' : 'torch', left < .25 ? 'Almost burnt out' : s.tools.lantern ? 'Lantern' : 'Burning stick', left]);
   if (R.fed(s)) L.push(['fed bare', 'bowl', 'Well fed']);
   const key = L.map(q => q[1] + ' ' + q[2]).join(); if (key !== shown || anew) { box.innerHTML = L.map(([c, ic, text, v]) => `<div class="sign ${c}"${shown.includes(ic) ? ' style="animation:none"' : ''}>${icon(ic, 22)}<em>${text}</em>${v === undefined ? '' : '<u><b></b></u>'}</div>`).join(''); shown = key; }
   const bars = box.querySelectorAll('b'); L.filter(q => q[3] !== undefined).forEach((q, i) => { bars[i].style.width = `${round(clamp(q[3], 0, 1) * 100)}%`; });
@@ -224,7 +300,7 @@ let shown = ''; function signs(anew) {
 let breath = 0, chilly = false; const shiver = dt => {
   const c = mode === 'play' ? cold : 0, u = clamp((c - .25) / .75, 0, 1); me.hue = u > .01 ? [1 - .42 * u, 1 - .16 * u, 1 - .02 * u] : undefined;
   const on = c > .4 && chilly && !me.held && !busy; if (on && !me.hands) me.hands = { kind: 'shiver', t: 0, dur: 0, cold: true }; else if (!on && me.hands?.cold) me.hands = null;
-  if (mode === 'play' && !R.lit(s, wx(), wz()) && (breath -= dt * (1 + c)) < 0) { breath = 2.3; const q = me.a, f = .5; view.fx.puffs(me.x + sin(q) * f, 1.25 + me.y, me.z + cos(q) * f, 2, [0xf2f8fa], .3 + c * .15, .35, .9, 0, .5); }
+  if (mode === 'play' && !room && !R.lit(s, wx(), wz()) && (breath -= dt * (1 + c)) < 0) { breath = 2.3; const q = me.a, f = .5; view.fx.puffs(me.x + sin(q) * f, 1.25 + me.y, me.z + cos(q) * f, 2, [0xf2f8fa], .3 + c * .15, .35, .9, 0, .5); }
 };
 // Ice flowers that grow from the edges of the screen. Drawn once for the size of the screen.
 function frost() {
@@ -238,7 +314,7 @@ function frost() {
 // ---- panels ----
 function sheet(html, cls = '') { mode = 'menu'; document.querySelectorAll('.stamp').forEach(e => e.remove()); stick = null; $('#stick').hidden = true; ui.innerHTML = `<div class="sheet${ui.querySelector('.sheet') ? ' still' : ''}"><div class="panel ${cls}">${html}</div></div>`; const p = ui.querySelector('.panel'); p.querySelector('.x')?.addEventListener('click', closeSheet); return p; }
 function closeSheet() { ui.innerHTML = ''; free(); }
-const X_ = `<button class="x" aria-label="Close">${icon('close', 20)}</button>`, needs = of => Object.entries(of).map(([k, n]) => `<span class="need${(s.bag[k] || 0) < n ? ' bad' : ''}">${icon(k, 20)}${s.bag[k] || 0}/${n}</span>`).join('');
+const X_ = `<button class="x" aria-label="Close">${icon('close', 20)}</button>`, needs = of => Object.entries(of).map(([k, n]) => `<span class="need${R.stock(s, k) < n ? ' bad' : ''}">${icon(k, 20)}${R.stock(s, k)}/${n}</span>`).join('');
 // Who is waiting for this dish in particular.
 const wish = d => R.pairsOf(here).find(p => R.missing(s, p).join() === 'dish ' + d);
 function pots() { const p = sheet(`${X_}<h2>What shall we eat tonight?</h2><p>One dish is enough for everybody.</p><div class="list">${Object.entries(D.DISHES).filter(([k]) => R.knows(s, k)).map(([k, q]) => { const who = wish(k); return `<button class="row${R.enough(s, k) && who ? ' hot' : ''}" data-k="${k}" ${R.enough(s, k) ? '' : 'disabled'}>${icon('pot', 28)}<div><b>${q.name}</b><small>${needs(q.of)}</small></div>${who ? faces(who) : ''}</button>`; }).join('')}</div>`); p.querySelectorAll('.row').forEach(b => b.addEventListener('click', () => does.cook(b.dataset.k))); }
@@ -264,12 +340,15 @@ function carryIn(back) {
   });
 }
 let tab = 'journal'; function bag() {
-  const items = Object.keys(D.ITEMS).filter(k => k !== 'wood' && s.bag[k]), sd = Object.keys(D.CROPS).filter(k => s.seeds[k]), kept = Object.keys(D.KEEP).filter(k => s.keep[k]), cell = (ic, n, t) => `<div class="cell">${icon(ic, 32)}<b>${n}</b>${esc(t)}</div>`, tools = [['axe', 'axe', 'A sharp axe'], ['lantern', 'lamp', 'A storm lantern'], ['bell', 'keep', 'Agnes rings for you']].filter(([k]) => s.tools[k]);
+  const athome = R.people(s, here).filter(k => IN.athome(s, k));
+  const items = Object.keys(D.ITEMS).filter(k => k !== 'wood' && s.bag[k]), sd = Object.keys(D.CROPS).filter(k => s.seeds[k]), kept = Object.keys(D.KEEP).filter(k => s.keep[k]), tokens = Object.keys(BOND.TOKENS).filter(k => s.tokens[k]), cell = (ic, n, t) => `<div class="cell">${icon(ic, 32)}<b>${n}</b>${esc(t)}</div>`, tools = [['axe', 'axe', 'A sharp axe'], ['lantern', 'lamp', 'A storm lantern'], ['bell', 'keep', 'Agnes rings for you']].filter(([k]) => s.tools[k]);
+  // Four small flames for each person, and what the player has found out about their taste.
+  const friends = [...new Set([...R.people(s, 'lt'), ...(s.flags.sw ? R.people(s, 'sw') : [])])].filter(k => BOND.MOMENTS[k] && s.me), friend = k => { const n = R.level(s, k), loves = Object.keys(s.tastes[k] || {}).filter(i => s.tastes[k][i] === 'love').map(i => D.ITEMS[i].many), a = R.LEVELS[n - 1] || 0, b = R.LEVELS[n]; return `<div class="row">${face(k)}<div><b>${D.NAMES[k]}</b><small>${R.KNOWN[n]}${s.gave[k] ? '. Had a present today' : ''}</small>${loves.length ? `<small>Loves ${esc(loves.join(', '))}</small>` : ''}</div><div class="warmth" title="${n} of 4">${[0, 1, 2, 3].map(i => `<i class="${i < n ? 'on' : ''}"${i === n && b ? ` style="opacity:${(.28 + .4 * (R.bond(s, k) - a) / (b - a)).toFixed(2)}"` : ''}>${icon('warm', 17)}</i>`).join('')}</div></div>`; };
   const pairs = t => R.pairsOf(t).map(p => `<div class="row">${faces(p)}<div><b>${both(p)}</b><small>${esc(why(p))}</small></div>${dots(p)}</div>`).join(''), log = R.journal(s), read = [...s.cairns].sort();
-  const body = tab === 'bag' ? `<div class="grid">${cell('wood', s.wood, 'wood')}${items.map(k => cell(k, s.bag[k], s.bag[k] === 1 ? D.ITEMS[k].name.toLowerCase() : D.ITEMS[k].many)).join('')}</div>${sd.length ? `<h3>Seeds</h3><div class="grid">${sd.map(k => cell(k, s.seeds[k], D.ITEMS[k].name.toLowerCase())).join('')}</div>` : ''}${tools.length || kept.length ? `<h3>Kept for good</h3><div class="list">${tools.map(([, ic, t]) => `<div class="row">${icon(ic, 24)}<div><b>${t}</b></div></div>`).join('')}${kept.map(k => `<div class="row">${icon('keep', 24)}<div><b>${esc(D.KEEP[k].name)}</b></div></div>`).join('')}</div>` : ''}`
+  const body = tab === 'bag' ? `<div class="grid">${cell('wood', s.wood, 'wood')}${items.map(k => cell(k, s.bag[k], s.bag[k] === 1 ? D.ITEMS[k].name.toLowerCase() : D.ITEMS[k].many)).join('')}</div>${sd.length ? `<h3>Seeds</h3><div class="grid">${sd.map(k => cell(k, s.seeds[k], D.ITEMS[k].name.toLowerCase())).join('')}</div>` : ''}${tools.length || kept.length || tokens.length ? `<h3>Kept for good</h3><div class="list">${tokens.map(k => `<div class="row">${icon('warm', 24)}<div><b>${esc(BOND.TOKENS[k][0])}</b><small>${esc(BOND.TOKENS[k][1])}</small></div></div>`).join('')}${tools.map(([, ic, t]) => `<div class="row">${icon(ic, 24)}<div><b>${t}</b></div></div>`).join('')}${kept.map(k => `<div class="row">${icon('keep', 24)}<div><b>${esc(D.KEEP[k].name)}</b></div></div>`).join('')}</div>` : ''}`
     : tab === 'map' ? `<div class="land">${drawMap(s, wx(), wz(), me.a)}</div><p id="travel">${travelHint()}</p>`
     : tab === 'journal' ? `<div class="list">${log.map(([k, t]) => `<div class="row">${face(k)}<div><small>${esc(t)}</small></div></div>`).join('') || '<p>Nothing to do right now. Look around, or talk to somebody.</p>'}</div>${read.length ? `<h3>Stone towers, ${read.length} of 9</h3><div class="list notes">${read.map(i => `<p>${esc(LIFE.NOTES[i])}</p>`).join('')}</div>` : ''}`
-    : tab === 'people' ? `<p>In the evening, two people sit side by side. That is when they talk.</p><div class="list">${pairs('lt')}</div>${s.flags.sw ? `<h3>Stillwater</h3><div class="list">${pairs('sw')}</div>` : ''}`
+    : tab === 'people' ? `<h3>You and them</h3><div class="list">${friends.map(friend).join('')}</div><h3>Little Thaw</h3><p>In the evening, two people sit side by side. That is when they talk.</p><div class="list">${pairs('lt')}</div>${s.flags.sw ? `<h3>Stillwater</h3><div class="list">${pairs('sw')}</div>` : ''}${athome.length ? `<h3>At home right now</h3><div class="list">${athome.map(k => `<div class="row">${face(k)}<div><b>${D.NAMES[k]}</b><small>${IN.ROOMS[IN.LIVES[k]].name}</small></div></div>`).join('')}</div>` : ''}`
     : `${[['music', 'Music'], ['sound', 'Sounds'], ['letters', 'Letters']].map(([k, t]) => `<label class="set">${t}<input type="range" id="v-${k}" min="0" max="1" step=".05" value="${set[k]}"></label>`).join('')}<label class="set">Keep the joystick in one place<input type="checkbox" id="fixed" ${set.fixed ? 'checked' : ''}></label><div class="list">${s.me ? '<button class="row" id="mirror"><div>Change how you look<small>Your clothes, your hair and your name</small></div></button>' : ''}<button class="row" id="out"><div>Copy my village<small>As a code, to carry on in the app or on another phone</small></div></button><button class="row" id="in">Bring in a village</button><button class="row" id="home">Back to the start screen</button></div><div class="credits"><p>Little Thaw ${VERSION}, a prototype by OtterMeow, set in the world of Three Fires Left.</p><p>Figures and buildings: KayKit by Kay Lousberg (CC0). three.js (MIT). Fonts Caprasimo and Alegreya Sans (SIL Open Font License). Instruments: MuseScore General (MIT). The licences are in the game’s folder.</p></div>`;
   const p = sheet(`${X_}<div class="tabs">${[['journal', 'Journal'], ['map', 'Map'], ['bag', 'Bag'], ['people', 'People'], ['set', icon('gear', 22)]].map(([k, t]) => `<button data-t="${k}" ${k === 'set' ? 'aria-label="Settings"' : ''} class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>${body}`, tab === 'map' ? 'wide' : ''); p.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; audio.play('tap'); bag(); })); p.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => travel(b.dataset.go)));
   for (const k of ['music', 'sound', 'letters']) p.querySelector('#v-' + k)?.addEventListener('input', e => { set[k] = +e.target.value; audio.set(set.music, set.sound, set.letters); store(SETKEY, set); }); p.querySelector('#fixed')?.addEventListener('change', e => { set.fixed = e.target.checked; store(SETKEY, set); }); p.querySelector('#out')?.addEventListener('click', carryOut); p.querySelector('#mirror')?.addEventListener('click', async () => { audio.play('tap'); await maker(); free(); view.sync(s); save(); }); p.querySelector('#in')?.addEventListener('click', () => carryIn(bag)); p.querySelector('#home')?.addEventListener('click', () => { save(); goTitle(); });
@@ -307,7 +386,7 @@ async function evening() {
     const first2 = here === 'sw' ? ['nell', 'pim'] : ['marta', 'osk']; gather(first2); mode = 'menu'; await curtain(false); const p = await pickPair(); mode = 'wait'; const n = R.step(s, p), ok = R.ready(s, p), has = ok && TALE.STORIES[p][n][0].with; if (has || R.PAIRS[p].who.join() !== first2.join()) { await curtain(true); gather(R.PAIRS[p].who); for (const k in has || {}) hold(A(k), has[k]); cut = true; await curtain(false); }
     const ate = (here === 'sw' ? 'ate2 ' : 'ate ') + s.dish, first = s.dish && !s.flags[ate], taste = first ? (here === 'sw' ? LAKE.TASTE2 : TALE.TASTE)[s.dish] : null; if (s.dish) { s.flags[ate] = 1; s.close[p] = R.close(s, p) + 1; } const lines = taste ? [{ who: taste[0], say: taste[1], do: [['cam', 'to', [0, 1.6]]] }] : [];
     if (ok) { lines.push(...TALE.STORIES[p][n]); if (p === 'agnes_marta' && n > 1 && R.roadLit(s)) lines[lines.length - 1] = TALE.ALREADY; } else { const q = TALE.QUIET[p], i = s.seen['quiet ' + p] = (s.seen['quiet ' + p] || 0) + 1; lines.push(...q[(i - 1) % q.length]); }
-    await tell(lines); if (ok) { s.told[p] = n + 1; s.stories++; } if (here === 'lt' && R.visit(s)) { const v = s.visits++; { await curtain(true); view.sync(s); for (const k of [...D.TOWN, 'button']) A(k).shown = false; place('me', 1.6, 4.4, 180); Object.assign(stage.cat, { x: 2.7, z: 4.9, pose: 'up' }); place('cold', 0, -17); lantern(A('cold')); A('cold').shown = false; cut = true; await curtain(false); await tell(TALE.VISITS[v]); } }
+    await tell(lines); if (ok) { s.told[p] = n + 1; s.stories++; for (const k of R.PAIRS[p].who) R.grow(s, k, 2); } if (here === 'lt' && R.visit(s)) { const v = s.visits++; { await curtain(true); view.sync(s); for (const k of [...D.TOWN, 'button']) A(k).shown = false; place('me', 1.6, 4.4, 180); Object.assign(stage.cat, { x: 2.7, z: 4.9, pose: 'up' }); place('cold', 0, -17); lantern(A('cold')); A('cold').shown = false; cut = true; await curtain(false); await tell(TALE.VISITS[v]); } }
   }
   await curtain(true); for (const a of Object.values(stage.actors)) if (a.key !== 'cold') drop(a); await morning(R.sleep(s, here)); busy = false;
 }
@@ -317,7 +396,8 @@ async function morning(night) {
   if (here === 'lt' && s.me && !s.flags.gone) {
     const stay = !s.flags.met, words = stay ? NEW.SECOND_MORNING : NEW.DEPART; place('me', 1.5, 5.2, -80); place('kit', -.5, 5.3, 80); place('marta', ...(stay ? [-4.6, 4.4, 90] : [-2.3, 4.6, 80])); if (!stay) { place('osk', -2.6, 2.9, 60); place('agnes', 3.6, 3.4, -80); } Object.assign(stage.cat, { x: 2.7, z: 6.1 }); await curtain(false); await tell(words); tidy(); if (stay) s.flags.met = s.day; else { s.flags.gone = s.day; A('kit').shown = false; } const go = ['marta', 'osk', 'agnes']; if (stay) go.splice(1, 2, 'kit'); go.forEach(morningOne); stamp(`Day ${s.day}`, stay ? 'Kit is still here today.' : 'Kit has left you the fire.'); free(); save(); return;
   }
-  if (here === 'lt' && s.day >= 5 && !s.flags.button) { s.flags.button = 1; place('button', -6.7, 7.05, 80); stage.perform(['button', 'sit', 'ground', 60], true); place('me', -.6, 6.4, -80); Object.assign(stage.cat, { x: .6, z: 7 }); await curtain(false); await tell(TALE.BUTTON); morningOne('button'); }
+  if (here === 'lt' && s.me && s.flags.gone && s.day > s.flags.gone && !s.flags.mine) { s.flags.mine = 1; place('me', .6, 5.2, -80); place('marta', -4.6, 5.2, 90); place('osk', -5.4, 3, 80); Object.assign(stage.cat, { x: 1.9, z: 5.8 }); await curtain(false); await tell(IN.A_HOUSE, { only: ['me', 'marta', 'osk', 'otter'] }); tidy(); for (const k of ['marta', 'osk']) if (IN.athome(s, k, false)) { stage.perform([k, 'walk', IN.ROOMS[k].door]); stage.perform([k, 'hide', .6]); } else morningOne(k); }
+  else if (here === 'lt' && s.day >= 5 && !s.flags.button) { s.flags.button = 1; place('button', -6.7, 7.05, 80); stage.perform(['button', 'sit', 'ground', 60], true); place('me', -.6, 6.4, -80); Object.assign(stage.cat, { x: .6, z: 7 }); await curtain(false); await tell(TALE.BUTTON); morningOne('button'); }
   else { const mail = letterDue(), q = mail && (stage.props.letter || stage.lay('letter', 'letter', 0, 0)); if (mail) { const c = stage.props.late; Object.assign(q, { x: c.x, z: c.z, y: .66, a: c.a + .3, by: null, shown: true, seen: 1, to: 1 }); } await curtain(false); if (mail) { s.mail++; s.flags.mailDay = s.day; await tell(mail.say, { only: ['me', 'otter'] }); tidy(); } }
   stamp(`Day ${s.day}`, night.grew ? 'Something in the garden is ready.' : night.extra ? 'Button brought you 2 wood.' : R.heat(s, here) <= D.FIRE.low + 2 ? 'The fire is very small this morning.' : 'The fire burned all night.'); free(); save();
 }
@@ -385,6 +465,7 @@ addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) 
 document.addEventListener('visibilitychange', () => { audio.hush(document.hidden); if (document.hidden && mode === 'play') save(); }); addEventListener('contextmenu', e => { if (e.target.tagName !== 'TEXTAREA') e.preventDefault(); });
 const want = () => { if (TEST && LT.go) return LT.go; let x = 0, z = 0; if (stick) { x = stick.dx / 46; z = stick.dy / 46; } const on = (...k) => k.some(q => keys.has(q)); if (on('a', 'arrowleft')) x--; if (on('d', 'arrowright')) x++; if (on('w', 'arrowup')) z--; if (on('s', 'arrowdown')) z++; const d = hypot(x, z); return d > 1 ? [x / d, z / d] : [x, z]; };
 function clear(x, z) { // pushes the player out of everything solid
+  if (room) return clearIn(x, z);
   const push = (a, b, r) => { const d = hypot(x - a, z - b); if (d < r && d > .001) { x = a + (x - a) / d * r; z = b + (z - b) / d * r; } }, body = .34;
   for (let n = 0; n < 2; n++) { for (const [a, b, r] of view.solid(x, z)) push(a, b, r + body); D.TREES.forEach((t, i) => push(X(t.x), Z(t.z), (s.cut[i] ? .35 : .45) + body)); D.BUSHES.forEach(b => push(X(b.x), Z(b.z), .6 + body)); for (const q of Object.values(stage.props)) if (q.shown && !q.by && (q.kind === 'stool' || q.kind === 'chair')) push(q.x, q.z, q.kind === 'chair' ? .85 : .72); for (const k in stage.actors) { const a = stage.actors[k]; if (a !== me && a.shown) push(a.x, a.z, .4 + body); } if (here === 'lt') for (const b of D.BEDS) { const dx = x - b.x, dz = z - b.z, w = 1.15 + .2, h = 1.08 + .2; if (abs(dx) < w && abs(dz) < h) { if (w - abs(dx) < h - abs(dz)) x = b.x + Math.sign(dx || 1) * w; else z = b.z + Math.sign(dz || 1) * h; } } }
   // The railings of the bridge: nobody walks through them, whether there is ice below or water.
@@ -399,17 +480,23 @@ function clear(x, z) { // pushes the player out of everything solid
 let foot = 0; function walk(dt) {
   const [wx, wz] = mode === 'play' ? want() : [0, 0], m = hypot(wx, wz); if (fish && m > .4) fish.stop = true; if (stage.acts(hero('me'))) return; if (busy || m < .14) { if (me.moving) { me.moving = false; me.idle(); } return; }
   const v = (m > .62 ? 5.2 : 2.4) * (1 - .32 * clamp((cold - .4) / .5, 0, 1)), clip = m > .62 ? 'run' : 'walk', to = atan2(wx, wz); me.fixed = true; me.moving = true; me.a += clamp(turn(me.a, to), -dt * 11, dt * 11); me.p.play(clip, { speed: v / (stride(clip) * me.s), melt: .16 }); const [x, z] = clear(me.x + wx / m * v * dt, me.z + wz / m * v * dt), gone = hypot(x - me.x, z - me.z); me.x = x; me.z = z;
-  if ((foot += gone) > 1.25) { foot = 0; const snow = !warmHere(x, z); audio.play(D.planks(x + view.o.x, z + view.o.z) ? 'planks' : snow ? 'snow' : 'step'); if (snow) view.fx.puffs(x, .08, z, 1, [0xe2ecee], .4, .3, .45, 0, .6); }
+  if ((foot += gone) > 1.25) { foot = 0; const snow = !room && !warmHere(x, z); audio.play(room ? room === 'osk' ? 'step' : 'planks' : D.planks(x + view.o.x, z + view.o.z) ? 'planks' : snow ? 'snow' : 'step'); if (snow) view.fx.puffs(x, .08, z, 1, [0xe2ecee], .4, .3, .45, 0, .6); }
 }
 // The otter cat trots along behind the player and sits down when the player stops for a while.
+// In a house it walks straight to the fire, lies down there, and gets up only when it is time to go.
+function catIn(c, dt) {
+  const H = view.room.hearth, going = me.z > ROOM.d / 2 - 1.3 && still > 4, tx = going ? me.x + 1 : clamp(H.x + (H.x > 2 ? -1.6 : 1.5), -3.6, 3.6), tz = going ? me.z - .1 : clamp(H.z + 1.6, -1.6, 0), d = hypot(tx - c.x, tz - c.z);
+  if (d > .35 && !(c.lost > 1)) { const v = 2.6, a = atan2(tx - c.x, tz - c.z); c.a += turn(c.a, a) * min(1, dt * 8); const [x, z] = clearIn(c.x + sin(c.a) * v * dt, c.z + cos(c.a) * v * dt, .26), gone = hypot(x - c.x, z - c.z); c.lost = gone < v * dt * .4 ? (c.lost || 0) + dt : 0; c.x = x; c.z = z; c.v = v; c.pose = 'run'; if (!going) still = 0; } else { c.v = 0; still += dt; c.lost = still > 5 && going ? 0 : c.lost; c.pose = still < 1.5 ? 'stand' : still < 4 ? 'up' : 'sleep'; }
+}
 let still = 0; function follow(dt) {
-  const c = stage.cat; if (mode !== 'play' || !c.shown || stage.acts('otter')) return; const d = hypot(me.x - c.x, me.z - c.z), far = c.v ? 1.5 : 2.6; if (d > 14) { c.x = me.x - sin(me.a) * 3; c.z = me.z - cos(me.a) * 3; }
+  const c = stage.cat; if (mode !== 'play' || !c.shown || stage.acts('otter')) return; if (room) return catIn(c, dt); const d = hypot(me.x - c.x, me.z - c.z), far = c.v ? 1.5 : 2.6; if (d > 14) { c.x = me.x - sin(me.a) * 3; c.z = me.z - cos(me.a) * 3; }
   if (d > far) { const v = clamp((d - 1) * 3, 2.4, 6.4), a = atan2(me.x - c.x, me.z - c.z); c.a += turn(c.a, a) * min(1, dt * 9); let x = c.x + sin(c.a) * v * dt, z = c.z + cos(c.a) * v * dt; for (const [p, q, r] of view.solid(x, z)) { const e = hypot(x - p, z - q); if (e < r + .35) { x = p + (x - p) / e * (r + .35); z = q + (z - q) / e * (r + .35); } } for (const q of Object.values(stage.props)) if (q.shown && !q.by && ['chair', 'stool'].includes(q.kind)) { const e = hypot(x - q.x, z - q.z); if (e < .85) { x = q.x + (x - q.x) / e * .85; z = q.z + (z - q.z) / e * .85; } } c.x = x; c.z = z; c.v = v; c.pose = 'run'; still = 0; }
   else { c.v = 0; still += dt; c.pose = still < 3 ? 'stand' : still < 24 ? 'up' : 'sleep'; if (still < 3) c.a += turn(c.a, atan2(me.x - c.x, me.z - c.z)) * min(1, dt * 4); else if (still < 24) c.a += turn(c.a, clamp(turn(0, atan2(me.x - c.x, me.z - c.z)), -.9, .9)) * min(1, dt * 3); }
 }
 
 // What there is to hear at this place: how far away the fire is, the wind out in the snow, and water that runs.
 function listen() {
+  if (room) { audio.ear = { x: view.focus.x, z: view.focus.z }; return audio.tick(dusk ? 'evening' : 'day', 0, { fire: .55 * clamp(view.room.hearth.big + .3, 0, 1), wind: .05, water: 0 }); }
   const x = view.focus.x + view.o.x, z = view.focus.z + view.o.z, far = clamp((-R.inside(s, x, z) - 1) / 11, 0, 1), dim = (a, b, r) => 1 / (1 + (hypot(x - a, z - b) / r) ** 2), night = dusk || mode === 'title' || mode === 'load'; let fire = 0, water = 0;
   for (const b of view.blazes) if (!b.dead) fire = max(fire, dim(b.x, b.z, b.big === 1 ? 6 : 4) * (.45 + .55 * b.burn));
   if (R.inside(s, D.POND.x - 2.4, D.POND.z - 1.5) > 0) water = max(water, .45 * dim(D.POND.x, D.POND.z, 3.5)); const q = D.toRiver(x, z); if (R.inside(s, q.x, q.z) > 0) water = max(water, dim(q.x, q.z, 5)); if (s.flags.still) water = max(water, .7 * (D.onLake(x, z) ? 1 : dim(D.JETTY.x, D.JETTY.z, 9)));
@@ -420,20 +507,20 @@ frost(); { let t = 0; addEventListener('resize', () => { clearTimeout(t); t = se
 let was = 0, frame = 0, lastSafe = { l: 0, r: innerWidth, t: 0, b: innerHeight }; const lead = { x: 0, z: 0 };
 function step(dt) {
   if (mode === 'play') {
-    if (torch > 0 && !fish && !busy) { torch -= dt; if (torch <= 0) { torch = 0; if (me.held?.kind === flameKind()) drop(me); audio.play('out'); toast(s.tools.lantern ? 'The lantern has gone out.' : 'The burning stick has gone out.', 'torch'); } }
-    border(); if (!(frame % 20)) explore(); const chill = chilly = !R.lit(s, wx(), wz()) && !(torch > 0), was = cold; cold = clamp(cold + (chill ? dt / R.bears(s) : -dt / 4), 0, 1); if (was < .6 && cold >= .6) audio.play('cold', .4); if (cold > .2 && !s.flags.chill) { s.flags.chill = 1; toast('It is cold away from the fire. Go back to the light, or carry a flame.', 'snow'); } if (cold >= 1 && !busy) freeze(); if (!halfDay && s.sun < 50 && !busy) secondHalf();
+    if (torch > 0 && !fish && !busy && !room) { torch -= dt; if (torch <= 0) { torch = 0; if (me.held?.kind === flameKind()) drop(me); audio.play('out'); toast(s.tools.lantern ? 'The lantern has gone out.' : 'The burning stick has gone out.', 'torch'); } }
+    if (!room) border(); if (!room && !(frame % 20)) explore(); const chill = chilly = !room && !R.lit(s, wx(), wz()) && !(torch > 0), was = cold; cold = clamp(cold + (chill ? dt / R.bears(s) : -dt / 4), 0, 1); if (was < .6 && cold >= .6) audio.play('cold', .4); if (cold > .2 && !s.flags.chill) { s.flags.chill = 1; toast('It is cold away from the fire. Go back to the light, or carry a flame.', 'snow'); } if (cold >= 1 && !busy) freeze(); if (!halfDay && s.sun < 50 && !busy && !room) secondHalf();
     walk(dt); follow(dt); if (!(frame++ % 6)) { target = look(); draw(); signs(); }
   }
-  for (const q of [me, stage.cat]) { const y = D.planks(q.x + view.o.x, q.z + view.o.z); if (mode === 'play' || y || q.y) q.y += clamp(y - q.y, -dt * 3, dt * 3); }
+  if (!room) for (const q of [me, stage.cat]) { const y = D.planks(q.x + view.o.x, q.z + view.o.z); if (mode === 'play' || y || q.y) q.y += clamp(y - q.y, -dt * 3, dt * 3); }
   scene?.tick(dt); shiver(dt); const f = 1 - exp(-dt * 2.5); lead.x += ((me.moving ? sin(me.a) * 1.6 : 0) - lead.x) * f; lead.z += ((me.moving ? cos(me.a) * 1.2 : 0) - lead.z) * f; $('#frost').style.opacity = mode === 'play' ? clamp((cold - .12) * 1.1, 0, .95).toFixed(2) : 0; listen();
-  view.render(dt, { stage, scene: mode === 'scene', safe: lastSafe = scene?.safe() || lastSafe, at: mode === 'title' ? { x: 0, z: 1.2 } : me, lead: mode === 'title' ? null : lead, near: target, sky: dusk ? 130 : 100 - s.sun, dead: dead ? 'lt' : null, slow, snap, cut, far: hypot(me.x, me.z) > 24 || !D.HOMES[here], title: mode === 'title' || mode === 'load', torch: mode === 'scene' && !me.held ? 0 : torch, mirror: scene?.mirror, fish }); snap = cut = false;
+  view.render(dt, { stage, scene: mode === 'scene', safe: lastSafe = scene?.safe() || lastSafe, at: mode === 'title' ? { x: 0, z: 1.2 } : me, lead: mode === 'title' ? null : lead, near: target, sky: dusk ? 130 : 100 - s.sun, dead: dead ? 'lt' : null, slow, snap, cut, far: hypot(me.x, me.z) > 24 || !D.HOMES[here], title: mode === 'title' || mode === 'load', torch: room || mode === 'scene' && !me.held ? 0 : torch, mirror: scene?.mirror, fish }); snap = cut = false;
   for (let i = waits.length; i--;) if (waits[i][0]()) waits.splice(i, 1)[0][1]();
 }
 async function freeze() { busy = true; mode = 'wait'; toast('You are too cold. Back to the nearest fire!'); audio.play('cold'); await wait(.9); await curtain(true); cold = 0; torch = 0; drop(me); s.sun = max(0, s.sun - 10); const list = ['lt', ...(s.flags.sw ? ['sw'] : []), ...Object.keys(s.camps)].sort((a, b) => hypot(hearth(a).x - wx(), hearth(a).z - wz()) - hypot(hearth(b).x - wx(), hearth(b).z - wz())); arriveAt(list[0]); await curtain(false); busy = false; free(); save(); }
 function loop(t) { requestAnimationFrame(loop); const ms = min(100, t - was); was = t; if (document.hidden) return; if (mode === 'menu' && !dusk && frame > 5 && !waits.length) { listen(); return; } step(min(.05, ms / 1000)); if (ms < 100) view.quality(ms); }
 
 audio.set(set.music, set.sound, set.letters); title();
-globalThis.LT = { hold, clear, get s() { return s; }, set s(v) { s = v; if (LT.who && !v.me) { v.me = LT.who; v.flags.gone ??= 1; } dressed(); me = A('me'); stage.actors.me.wear(); stage.actors[s.me ? 'kit' : 'me'].shown = false; me.shown = true; }, view, get stage() { return stage; }, get kit() { return me; }, get mode() { return mode; }, get busy() { return busy; }, get target() { return target; }, get scene() { return scene; }, get fish() { return fish; }, step, does, look, begin, evening, chat, place, sit, tell, build, gather, TALE, R, D, free, morning, title, sync: () => { view.sync(s); draw(); }, setDusk(v) { dusk = v; snap = cut = true; }, setTorch(v) { torch = v; if (v) hold(me, flameKind()); }, get here() { return here; }, get torch() { return torch; }, moveTo, arriveAt, alone, travel, arrive2, placesNow, morningPlaces, wx, wz, LAKE, LIFE, NEW, maker, newcomer, go: null, who: null };
+globalThis.LT = { BOND, giving, hand, bench, together, bag, set tab(v) { tab = v; }, hold, clear, get s() { return s; }, set s(v) { s = v; if (LT.who && !v.me) { v.me = LT.who; v.flags.gone ??= 1; } dressed(); me = A('me'); stage.actors.me.wear(); stage.actors[s.me ? 'kit' : 'me'].shown = false; me.shown = true; }, view, get stage() { return stage; }, get kit() { return me; }, get mode() { return mode; }, get busy() { return busy; }, get target() { return target; }, get scene() { return scene; }, get fish() { return fish; }, step, does, look, begin, evening, chat, place, sit, tell, build, gather, TALE, R, D, free, morning, title, sync: () => { view.sync(s); draw(); }, setDusk(v) { dusk = v; snap = cut = true; }, setTorch(v) { torch = v; if (v) hold(me, flameKind()); }, get here() { return here; }, get torch() { return torch; }, moveTo, arriveAt, alone, travel, arrive2, placesNow, morningPlaces, wx, wz, LAKE, LIFE, NEW, maker, newcomer, IN, enter, goOut, get room() { return room; }, go: null, who: null };
 if (TEST) { step(.016); window.ok = true; $('#curtain').classList.remove('shut'); } else { step(.016); setTimeout(() => $('#curtain').classList.remove('shut'), 700); requestAnimationFrame(t => { was = t; loop(t); }); }
 // The Android app's back button. Returns false on the start screen, where back leaves the game. In a scene it does nothing, so that nobody loses a story by accident.
 // It has to stay the last thing here: the app takes it as the sign that this version has started well.
