@@ -1,0 +1,592 @@
+import { Sim } from './sim.js';
+import { View, TINTS } from './view.js';
+import { SPOOKS, spookStill } from './spook.js';
+import { T, enemyGeo, folkGeo } from './models.js';
+import { heroPicture } from './hero.js';
+import { still, posed } from './kit.js';
+import * as motion from './motion.js';
+import { GUESTS, RUN, TOWERS, TOWER_MAX, PATHS, SKILLS, POWERS, RELICS, BEASTS, LESSONS, OMENS, EVENTS, MEDALS, WEAPONS, PASSIVES, HEROES, CAMP, MODS, TASKS, TASK_REWARD, CHEST, BOOST_WOOD, ENEMIES, ENDS, EVENT_END, FOLK, COATS, THEMES, GUEST_T, SEASONS, setSeason, BONDS, ROADS, CHAMPS, LOCALS, LOOK, TRIP, GIFTS, FINDS, RARE, STONES } from './data.js';
+import { save, store, daily, mergeMods, roll, bank, relicPool, relicProgress, bankStory, nextFolk, guest, hook } from './save.js';
+import { DEEDS, STARS, stars, rank, nextRank, settle, count } from './deeds.js';
+import { today } from './rng.js';
+import { evening, busy, helped, heard, amount, hides, catAt, REWARD, FRONT } from './evenings.js';
+import { audio } from './audio.js';
+import { ads } from './ads.js';
+import { icon } from './icons.js';
+import { Otter } from './otter.js';
+import { STORY } from './story.js';
+import { Stage } from './stage.js';
+import { goalText, earned, starsAt, starSum, castOf, SKIES, isOpen, nextMap, current, mapsOf } from './tale.js';
+
+const $ = s => document.querySelector(s), ui = $('#ui'), hud = $('#hud'), stick = $('#stick');
+const REVIVE_COST = 60, clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, num = n => Math.round(n).toLocaleString('en');
+import { STEPS, guard } from './teach.js';
+import { light } from './glow.js';
+import { settingsHtml, bindOptions, upgrade, buzz, creditsHtml } from './options.js';
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let view, sim, state = 'boot', run = {}, night = save.night, waveArrows = 0, toastT = 0, adBusy = false;
+
+// ---- input ----
+// The joystick is locked in a corner by default; "Floating" makes it appear under the thumb.
+const keys = new Set(), joy = { id: null, x: 0, y: 0, ix: 0, iz: 0 }, big = () => innerWidth >= 700 && innerHeight >= 600; let REACH = 46;
+const field = $('#gl'), nub = stick.firstElementChild;
+function placeStick(x, y) { joy.x = x; joy.y = y; stick.style.left = x + 'px'; stick.style.top = y + 'px'; }
+let edge = 0; // how far a camera hole or a round corner reaches into the screen
+function homeStick() {
+  document.body.classList.toggle('lefty', !!save.lefty); const cs = getComputedStyle(document.body), px = v => parseFloat(cs.getPropertyValue(v)) || 0, _ = edge = Math.max(px('--sl'), px('--sr')), land = innerHeight < 520, tab = big(), side = (tab ? 124 : land ? 82 : 78) + px(save.lefty ? '--sr' : '--sl'), y = innerHeight - (tab ? 176 : land ? 78 : 112) - px('padding-bottom');
+  REACH = (tab ? 58 : 46) * (save.stickSize || 1); if (joy.id === null) { placeStick(save.lefty ? innerWidth - side : side, y); nub.style.transform = ''; } stick.hidden = hud.hidden || (save.stick === 'floating' && joy.id === null) || !touchy();
+}
+const touchy = () => matchMedia('(pointer: coarse)').matches || joy.id !== null;
+function steer(x, y) { let dx = x - joy.x, dy = y - joy.y; const d = Math.hypot(dx, dy); if (d > REACH) { if (save.stick === 'floating') placeStick(joy.x + dx * (1 - REACH / d), joy.y + dy * (1 - REACH / d)); dx *= REACH / d; dy *= REACH / d; } if (d < 7) joy.ix = joy.iz = 0; else { const k = Math.min(1, d / 24), l = d > REACH ? REACH : d; joy.ix = dx / l * k; joy.iz = dy / l * k; } nub.style.transform = `translate(${dx / (save.stickSize || 1)}px,${dy / (save.stickSize || 1)}px)`; }
+field.addEventListener('pointerdown', e => {
+  audio.unlock(); if (state !== 'play' || joy.id !== null) return; const locked = save.stick !== 'floating';
+  // A locked stick answers to its whole corner of the screen, so the thumb needn't be exact.
+  if (locked && e.pointerType !== 'mouse') { const own = save.lefty ? e.clientX > innerWidth * .4 : e.clientX < innerWidth * .6; if (!own || e.clientY < innerHeight * .4) return; }
+  joy.id = e.pointerId; try { field.setPointerCapture(e.pointerId); } catch {} if (!locked) placeStick(e.clientX, e.clientY); stick.hidden = false; stick.classList.add('on'); steer(e.clientX, e.clientY);
+});
+field.addEventListener('pointermove', e => { if (e.pointerId === joy.id) steer(e.clientX, e.clientY); });
+const drop = e => { if (!e || e.pointerId === joy.id) { joy.id = null; joy.ix = joy.iz = 0; stick.classList.remove('on'); homeStick(); } };
+field.addEventListener('pointerup', drop); field.addEventListener('pointercancel', drop); field.addEventListener('lostpointercapture', drop); addEventListener('contextmenu', e => e.preventDefault()); 
+// Turning the phone in a run pauses it, so nothing is lost while the screen moves around.
+let wide = innerWidth > innerHeight, redraw = false;
+addEventListener('resize', () => { redraw = true; setTimeout(homeStick, 60); const w = innerWidth > innerHeight; if (w === wide) return; wide = w; if (ui.querySelector('.path')) atlas(); if (state === 'play' && !sim.over) pause(); });
+// In-game buttons act on touch, not on release: browsers send no click for a second finger while the first is steering.
+const press = (b, fn) => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.unlock(); fn(); });
+for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => audio.unlock(), true); addEventListener('blur', () => keys.clear());
+// The otter cat by the fire can be petted.
+addEventListener('pointerdown', e => { if (state === 'title' && !e.target.closest('button, canvas.face, .panel') && view.onCat(e.clientX, e.clientY) && view.pet()) audio.play('pet'); });
+addEventListener('keydown', e => {
+  audio.unlock(); const k = e.key.toLowerCase(); if (k.startsWith('arrow') || k === ' ') { if (state === 'play') e.preventDefault(); } if (e.repeat) return; keys.add(k);
+  if (k === 'escape' || k === 'p') { if (state === 'play') pause(); else if (state === 'pause') resume(); }
+  if (state === 'play') { if (k === 'f') build(); if (/^[1-4]$/.test(k)) put(KINDS[k - 1]); if (k === ' ' || k === 'shift') dash(); if (k === 'q') skill(); if (k === 'e') power(); }
+  else if (state === 'cards' && /^[1-4]$/.test(k)) ui.querySelectorAll('.card')[k - 1]?.click();
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+function move() { let x = joy.ix, z = joy.iz; if (keys.has('a') || keys.has('arrowleft')) x--; if (keys.has('d') || keys.has('arrowright')) x++; if (keys.has('w') || keys.has('arrowup')) z--; if (keys.has('s') || keys.has('arrowdown')) z++; const l = Math.hypot(x, z); return l > 1 ? [x / l, z / l] : [x, z]; }
+
+// ---- screens ----
+function screen(html, cls) { if (cls === 'dim calm' && ui.querySelector('.calm')) cls += ' still'; // one choice right after another does not fade in again
+  return motion.swap(ui, () => { ui.innerHTML = html ? `<div class="scr ${cls}">${html}</div>` : ''; }); }
+const on = (sel, fn) => ui.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => { audio.play('tap'); fn(b); }));
+const emberChip = () => `<span class="emb">${icon('ember')}<b>${num(save.embers)}</b></span>`;
+
+const mapOf = seed => new Sim({ seed }).map;
+// ---- evenings by the fire (evenings.js) ----
+// One line under the name of the game: what somebody needs today, that they are waiting by the fire, or what comes tomorrow.
+function call() {
+  const v = evening(); if (!v) return ''; if (v.at === 'talk') return `<button class="call wait" id="talk"><canvas data-f="${v.E.who}"></canvas><span><b>${FOLK[v.E.who].name} is waiting by the fire.</b> Sit down for a moment.</span></button>`;
+  return v.at === 'need' ? `<p class="call"><b>${v.E.need}</b> ${v.E.ask} <b class="much">${amount(v)}</b></p>` : v.soon ? `<p class="call"><b>Tomorrow:</b> ${v.soon}.</p>` : '';
+}
+// The talk: everybody is where they are on the start screen, and those who talk come to the front. Seen from the same side as the start screen, so nothing turns round.
+function fireside() {
+  const v = evening(); if (v?.at !== 'talk') return title(); const Q = v.E, S = view.folk, set = { ...Q.set }, a = FRONT + .5; sim.sites = []; for (const id in S) if (!hides(Q, S[id].x, S[id].z)) set[id] ||= [id, S[id].x, S[id].z, Math.round(S[id].a * 180 / Math.PI)]; set.hero ||= ['hero', Math.sin(a) * 3.9, Math.cos(a) * 3.9]; set.otter ||= ['otter', ...catAt(Q)];
+  act3(null, Q.talk, set, { front: FRONT }, () => { heard(); curtain(title); }, false, () => { view.without = Object.values(Q.set).map(q => q[0]); view.setRun(sim, 53, save); view.without = []; for (const l of view.lamps) if (l.x * Math.sin(FRONT) + l.z * Math.cos(FRONT) > 4) l.gone = true; /* no lamp post between us and them */ });
+}
+function title() {
+  state = 'title'; if (LOOK !== SEASONS[save.season]) { setSeason(save.season); if (port) port.cache = {}; } roll(); settle(); hud.hidden = true; drop(); const d = daily(); night = Math.min(night, save.night);
+  sim = new Sim({ seed: 53, hero: save.hero }); sim.t = 80; view.setRun(sim, 53, save); const map = mapOf(d.seed), G = guest(), N = nextFolk();
+  screen(`<header><button class="sq" id="set" aria-label="Settings">${icon('gear')}</button><button class="sq ${save.fresh.length ? 'dot' : ''}" id="deeds" aria-label="Achievements">${icon('trophy')}</button><button class="sq" id="how" aria-label="How to play">?</button><span class="kept">${save.streak.n ? `${save.streak.n} ${save.streak.n === 1 ? 'night' : 'nights'} kept` : ''}</span>${emberChip()}</header><h1>Three Fires Left</h1>${N ? `<p class="call">${G ? `<b>${FOLK[N].name}, ${FOLK[N].trade}, is lost.</b> Hold until ${clock(GUEST_T)} to guide them in.` : `<b>${FOLK[save.folk.at(-1)].name} is home.</b> Tomorrow: ${FOLK[N].soon}.`}</p>` : call()}<div class="sp"></div>
+  <div class="play ${save.learn < 2 ? 'flip' : ''}">${STORY.length ? `<button class="big tale" id="tale"><strong>Story</strong><span>${current(STORY, save).name}</span></button>` : ''}${save.trip ? `<button class="big trip" id="trip"><strong>Journey</strong><span>${HEROES[save.trip.hero].name}, on to village ${save.trip.stage}</span></button>` : ''}<button class="big ${save.learn < 2 || save.trip ? 'two' : ''}" id="daily"><strong>Tonight's run</strong><span>${save.daily.best ? `${HEROES[d.hero].name}. Best ${num(save.daily.best)}` : `${HEROES[d.hero].name}, new map daily`}</span></button>
+  <div class="night">${save.night > 1 ? `<button class="st" id="nl" aria-label="Easier night" ${night <= 1 ? 'disabled' : ''}>‹</button>` : ''}<button class="big ${save.learn < 2 ? '' : 'two'}" id="free"><strong>Night ${night}</strong><span>${HEROES[save.hero].name}${save.boost ? ', boosted' : save.land ? ', ' + THEMES[save.land].name : ' with ' + SKILLS[save.skill].name}</span></button>${save.night > 1 ? `<button class="st" id="nr" aria-label="Harder night" ${night >= save.night ? 'disabled' : ''}>›</button>` : ''}</div>
+  <div class="row"><button class="btn" id="heroes">Heroes</button><button class="btn ${canRaise() ? 'dot' : ''}" id="camp">Village</button><button class="btn" id="relics">Book</button><button class="btn ${save.chest.n ? '' : 'dot'}" id="tasks">Today</button></div></div>`, 'title');
+  ui.querySelectorAll('[data-f]').forEach(c => portrait(c.dataset.f, c)); on('#talk', fireside);
+  on('#trip', () => { state = 'sheet'; roadsOn(title); }); // The very first tap on Play leads through the tutorial. It can be skipped, and the ? button plays it again.
+  const first = go => save.runs || save.tutor || save.taught ? go() : tutorial(go); on('#how', () => tutorial()); on('#tale', () => first(() => atlas())); on('#daily', () => first(() => dailyInfo(d))); on('#free', () => first(() => lesson({ night, hero: save.hero, seed: (Math.random() * 2 ** 32) >>> 0, mods: [] }))); on('#nl', () => { night--; title(); }); on('#nr', () => { night++; title(); }); on('#heroes', heroes); on('#camp', camp); on('#tasks', tasks); on('#relics', relics); on('#set', settings); on('#deeds', deeds);
+}
+// One short card when a new part of the game opens up.
+function lesson(o) {
+  const L = LESSONS[save.learn]; if (!L || save.lesson === save.learn) return start(o); state = 'sheet';
+  screen(`<div class="panel"><h2>${L.title}</h2>${L.items.map(([i, n, d]) => `<div class="les"><span class="ic">${icon(i)}</span><div><b>${n}</b><br>${d}</div></div>`).join('')}<button class="btn hot" id="go">Play</button></div>`, 'dim'); on('#go', () => { save.lesson = save.learn; store(); start(o); });
+}
+function dailyInfo(d) {
+  screen(`<div class="panel"><h2>Tonight's run</h2><p style="margin:0">Everyone who plays today gets this same map, hero and rules. Your best score counts.</p>
+  <div class="row medals">${MEDALS.map(([n, need]) => `<div class="${(save.daily.medals || []).includes(n) ? 'got' : ''}"><b>${n}</b>${num(need)}</div>`).join('')}</div>
+  <div><b>${mapOf(d.seed).name}</b><br>${mapOf(d.seed).desc}</div>
+  <div class="ln"><span>Hero</span><b>${HEROES[d.hero].name}, ${WEAPONS[HEROES[d.hero].weapon].name}</b></div>${d.mods.map(m => `<div><b>${MODS[m].name}</b><br>${MODS[m].desc}</div>`).join('')}
+  <div class="row"><button class="btn" id="back">Back</button><button class="btn hot" id="go">Play</button></div></div>`, 'dim');
+  on('#back', title); on('#go', () => start({ daily: true, night: 1, hero: d.hero, seed: d.seed, mods: d.mods }));
+}
+// Every rewarded ad outside a fight goes through here. fn runs only if the ad was watched.
+const watch = async fn => { if (adBusy) return; adBusy = true; const ok = await ads.rewarded(); adBusy = false; if (ok) { audio.play('chest'); fn(); } return ok; };
+function sheet(name, body, chip = emberChip()) { state = 'sheet'; screen(`<div class="in"><div class="hd"><h2>${name}</h2><div style="display:flex;gap:10px">${chip}<button class="btn" id="back">Back</button></div></div>${body}</div>`, 'sheet'); on('#back', title); }
+let port; const POSE = { twin: ['idle', .3], grudge: ['idle', .3], queen: ['idle', .3], brute: ['idle', .3], matron: ['raise', .5] };
+const unlit = fn => { const d = light.deep.value; light.deep.value = 0; fn(); light.deep.value = d; }; // pictures are taken by day
+function portrait(id, cv) { // one small renderer draws each hero and monster picture once
+  if (!port) { const r = new T.WebGLRenderer({ alpha: true, antialias: true, canvas: document.createElement('canvas') }); r.setSize(320, 280, false); const s = new T.Scene(); s.add(new T.HemisphereLight(0xffffff, 0x95b9bb, 2.2)); const l = new T.DirectionalLight(0xffe0b0, 2.4); l.position.set(3, 5, 5); s.add(l); port = { r, s, m: still(), c: new T.PerspectiveCamera(30, 320 / 280, .1, 80), cache: {} }; }
+  if (id === 'otter' && !port.cache.otter) {
+    const s = port.s, o = new Otter(s); o.step(.5, 'up', 0); o.g.rotation.y = .45; o.g.updateMatrixWorld(true); const b = new T.Box3(); o.bones.forEach(q => b.expandByPoint(q.getWorldPosition(new T.Vector3()))); const y = (b.min.y + b.max.y) / 2 + .1, d = (b.max.y - b.min.y + .75) * 1.95; port.c.position.set(0, y + d * .14, d); port.c.lookAt(0, y, 0); unlit(() => port.r.render(s, port.c)); const k = document.createElement('canvas'); k.width = 320; k.height = 280; k.getContext('2d').drawImage(port.r.domElement, 0, 0); port.cache.otter = k; s.remove(o.g);
+  }
+  if (!port.cache[id]) {
+    const o = new T.Mesh(FOLK[id] || GUESTS[id] ? posed(folkGeo(id), 'idle', .4) : HEROES[id] ? heroPicture(id) : SPOOKS.includes(id) ? spookStill(id) : posed(enemyGeo(id), ...(POSE[id] || ['idle', .4])), port.m);
+    o.rotation.y = .45; port.s.add(o); const b = new T.Box3().setFromObject(o); if (id === 'queen' || id === 'matron') { if (id === 'queen') { const I = [...o.geometry.index.array], J = o.geometry.attributes.aJo; o.geometry.setIndex(I.filter((_, i) => J.getX(I[i - i % 3]) !== 13)); } o.updateMatrixWorld(true); b.makeEmpty(); const P = o.geometry.attributes.position, J = o.geometry.attributes.aJo, v = new T.Vector3(); for (let i = 0; i < P.count; i++) if (J.getX(i) !== 13 && o.geometry.attributes.aWe.getX(i)) b.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)); } /* the picture is of the face, not of the staff */ const q = b.getCenter(new T.Vector3()), z = b.getSize(new T.Vector3()), d = Math.max(z.y, z.x * .86) * 1.72 + z.z * .5; port.c.position.set(q.x, q.y + d * .16, q.z + d); port.c.lookAt(q);
+    port.m.color.setRGB(...(TINTS[id] || [1, 1, 1])); unlit(() => port.r.render(port.s, port.c)); const k = document.createElement('canvas'); k.width = 320; k.height = 280; k.getContext('2d').drawImage(port.r.domElement, 0, 0); port.cache[id] = k; port.s.remove(o); o.geometry.dispose();
+  }
+  cv.width = 320; cv.height = 280; cv.getContext('2d').drawImage(port.cache[id], 0, 0);
+}
+// Choices that villagers bring. Each shows up once its villager has moved in.
+const lives = id => save.folk.includes(id), OWN = Object.fromEntries(Object.entries(HEROES).map(([k, h]) => [k, h.coat]));
+function dress() { for (const k in HEROES) { HEROES[k].coat = save.coat[k] ?? OWN[k]; if (port) delete port.cache[k]; } }
+const chips = (key, list, now) => `<div class="chips">${list.map(([v, label]) => `<button class="${v === now ? 'on' : ''}" data-set="${key}" data-v="${v}">${label}</button>`).join('')}</div>`;
+const extras = () => (lives('osk') ? `<h3>First weapon</h3>${chips('weapon', [['', 'Their own'], ...HEROES[save.hero].kit.filter(k => k !== HEROES[save.hero].weapon).map(k => [k, icon(k) + WEAPONS[k].name])], HEROES[save.hero].kit.includes(save.weapon) ? save.weapon : '')}` : '') + (lives('wil') ? `<h3>Land</h3>${chips('land', [['', 'Anywhere'], ...Object.keys(THEMES).map(k => [k, THEMES[k].name])], save.land)}` : '') + (lives('tove') ? `<h3>Coat for ${HEROES[save.hero].name}</h3><div class="chips dyes"><button data-dye="" class="${save.coat[save.hero] === undefined ? 'on' : ''}">Their own</button>${COATS.map(c => `<button data-dye="${c}" class="${save.coat[save.hero] === c ? 'on' : ''}" style="background:#${c.toString(16).padStart(6, '0')}" aria-label="Coat colour"></button>`).join('')}</div>` : '');
+// Who is looked at on the Heroes page. A hero that is not yours yet can be looked at before you decide.
+let peek = '';
+function heroes() {
+  const id = HEROES[peek] ? peek : save.hero, h = HEROES[id], own = save.heroes.includes(id), at = ui.querySelector('.pick') ? ui.firstElementChild.scrollTop : 0;
+  sheet('Heroes', `<div class="pick" role="tablist">${Object.entries(HEROES).map(([k, H]) => `<button role="tab" aria-selected="${k === id}" class="${k === id ? 'on' : ''}" data-hero="${k}"><canvas data-h="${k}"></canvas><strong>${H.name}</strong>${save.heroes.includes(k) ? '' : `<i>${icon('lock')}</i>`}</button>`).join('')}</div>
+  <div class="duo"><div class="who"><canvas data-h="${id}"></canvas><div><h3>${h.name}</h3><p>${h.desc}</p></div>
+  <ul>${[[id, POWERS[id].name, POWERS[id].desc], ['ring', h.craft, h.cdesc], ['dash', 'Dash', h.trait.replace(/^Dash /, '').replace(/^./, c => c.toUpperCase())]].map(([i, n, d]) => `<li><span class="ic">${icon(i)}</span><div><b>${n}</b>${d}</div></li>`).join('')}</ul>
+  <div class="arms">${h.kit.map(k => `<span>${icon(k)}${WEAPONS[k].name}</span>`).join('')}</div>
+  ${own ? '' : `<div class="row"><button class="btn hot" id="buy" ${save.embers < h.cost ? 'disabled' : ''}>${icon('ember')}${h.cost}</button>${ads.canReward() ? `<button class="btn gold" id="try">${icon('ad')}Try once</button>` : ''}</div>${save.embers < h.cost ? `<p class="need">${num(h.cost - save.embers)} more embers and ${h.name} joins you.</p>` : ''}`}</div>
+  <div><h3>Movement skill</h3><p class="lead">You always have Dash. Pick one more.</p><div class="skills">${Object.entries(SKILLS).map(([k, S]) => `<button class="${save.skill === k ? 'on' : ''}" data-k="${k}">${icon(k)}<strong>${S.name}</strong><span>${S.desc}</span></button>`).join('')}</div>${extras()}</div></div>`);
+  const S = ui.firstElementChild, redo = () => { store(); heroes(); }; S.scrollTop = at; S.querySelectorAll('canvas').forEach(c => portrait(c.dataset.h, c)); $('#back').addEventListener('click', () => { peek = ''; });
+  on('[data-hero]', b => { peek = b.dataset.hero; if (save.heroes.includes(peek)) save.hero = peek; redo(); }); on('[data-k]', b => { save.skill = b.dataset.k; redo(); }); on('[data-set]', b => { save[b.dataset.set] = b.dataset.v; redo(); });
+  on('[data-dye]', b => { b.dataset.dye === '' ? delete save.coat[save.hero] : save.coat[save.hero] = +b.dataset.dye; dress(); redo(); });
+  on('#buy', () => { if (save.embers < h.cost || save.heroes.includes(id)) return; save.embers -= h.cost; save.heroes.push(id); save.hero = id; audio.play('chest'); redo(); }); on('#try', () => watch(() => { peek = ''; start({ night, hero: id, trial: true, seed: (Math.random() * 2 ** 32) >>> 0, mods: [] }); }).then(ok => ok || heroes()));
+}
+const campCost = id => Math.round(CAMP[id].cost * (1 + (save.camp[id] || 0)) ** 1.4);
+const canRaise = () => Object.keys(CAMP).some(id => (save.camp[id] || 0) < CAMP[id].max && save.embers >= campCost(id));
+// The village keeps showing behind its own list, so a new level is something you watch happen.
+function camp() {
+  state = 'village'; const N = nextFolk(), G = guest(), left = Object.keys(FOLK).length - save.folk.length;
+  screen(`<div class="hd"><h2>Village</h2><div style="display:flex;gap:10px">${emberChip()}<button class="btn" id="back">Back</button></div></div><div class="sheet vlist"><div class="in">
+  ${N ? `<div class="due"><canvas data-f="${N}" class="${G ? '' : 'far'}"></canvas><div><strong>${G ? `${FOLK[N].name}, ${FOLK[N].trade}` : 'On the road'}</strong><p>${G ? `Lost in the woods. Keep the fire going until ${clock(GUEST_T)} in any run to guide them in.` : `Tomorrow: ${FOLK[N].soon}. ${left} ${left === 1 ? 'traveller' : 'travellers'} still out there.`}</p></div></div>` : ''}
+  <h3>Houses</h3>${Object.entries(CAMP).map(([id, c]) => { const lv = save.camp[id] || 0, full = lv >= c.max; return `<div class="item"><div><strong>${c.name}</strong><p>${c.desc}</p><div class="pips">${Array.from({ length: c.max }, (_, i) => `<i class="${i < lv ? 'y' : ''}"></i>`).join('')}</div></div><button class="btn hot" data-id="${id}" ${full || save.embers < campCost(id) ? 'disabled' : ''}>${full ? 'Finished' : icon('ember') + campCost(id)}</button></div>`; }).join('')}
+  ${save.folk.length ? `<h3>Who lives here</h3>${save.folk.map(id => `<div class="item rel beast"><canvas data-f="${id}"></canvas><div><strong>${FOLK[id].name}, ${FOLK[id].trade}</strong><p>${FOLK[id].gift}</p></div></div>`).join('')}` : ''}</div></div>`, 'village'); on('#back', title); ui.querySelectorAll('[data-f]').forEach(c => portrait(c.dataset.f, c));
+  on('[data-id]', b => { const id = b.dataset.id, c = campCost(id); if (save.embers < c || (save.camp[id] || 0) >= CAMP[id].max) return; save.embers -= c; save.camp[id] = (save.camp[id] || 0) + 1; store(); audio.play('build'); view.people(sim, save); view.event({ k: 'home' }); const y = $('.vlist').scrollTop; camp(); $('.vlist').scrollTop = y; });
+}
+// Achievements, grouped, with the ones earned since the last visit marked.
+function deeds() {
+  settle(); const fresh = save.fresh, all = stars(), next = nextRank(), groups = [...new Set(DEEDS.map(d => d.group))]; save.fresh = []; store();
+  const row = d => { const k = save.deeds[d.id] || 0, end = k === d.steps.length, last = Math.min(k, d.steps.length - 1), goal = d.steps[last], v = Math.min(goal, d.get()), show = x => num(goal > 9 || Number.isInteger(x) ? Math.floor(x) : 0); return `<div class="item rel deed ${k ? '' : 'none'} ${end ? 'full' : ''}"><span class="ic">${icon(d.icon)}</span><div><strong>${d.name}${fresh.includes(d.id) ? '<em>New</em>' : ''}</strong><div class="stars" aria-label="${k} of ${d.steps.length} stars">${d.steps.map((_, i) => `<i class="${i < k ? 'y' : ''}">${icon('star')}</i>`).join('')}</div><p>${d.text(goal, last === d.steps.length - 1)}</p>${end || goal === 1 ? '' : `<div class="prog"><i style="width:${v / goal * 100}%"></i></div>`}</div><b>${end ? 'Done' : goal === 1 ? '' : `${show(v)}/${num(goal)}`}</b></div>`; };
+  sheet('Achievements', `<div class="due rank"><span class="ic">${icon('trophy')}</span><div><strong>${rank()}</strong><p>${all} of ${STARS} stars.${next ? ` ${next[0] - all} more to become ${next[1]}.` : ' Every last one.'}</p></div></div>${groups.map(g => `<h3>${g}</h3>${DEEDS.filter(d => d.group === g).map(row).join('')}`).join('')}`, '');
+}
+let leaf = 'Monsters';
+function relics() {
+  const have = relicPool(), met = id => save.met.includes(id);
+  const beasts = () => { const all = Object.keys(BEASTS), n = all.filter(met).length; return `<p class="lead">${n ? `You know ${n} of ${all.length}.` : 'Nobody yet. Whoever you meet at night is written down here.'}</p>` + [['Everywhere', id => !ENEMIES[id].home && !ENEMIES[id].boss], ...Object.keys(LOCALS).map(l => [`Only in the ${THEMES[l].name.toLowerCase()}`, id => ENEMIES[id].home === l]), ['Bosses', id => ENEMIES[id].boss]].map(([head, fits]) => { const l = all.filter(fits), known = l.filter(met), left = l.length - known.length; return `<h3>${head}</h3>${known.map(id => `<div class="item rel beast"><canvas data-h="${id}"></canvas><div><strong>${ENEMIES[id].name}</strong><p>${BEASTS[id].what} ${BEASTS[id].how}</p></div></div>`).join('')}${left ? `<p class="unmet">${icon('lock')}${known.length ? `${left} more to meet` : `${left} to meet`}</p>` : ''}`; }).join(''); };
+  const keep = () => `<p class="lead">A relic changes the rules of a run. Bosses drop them, and so do events and cursed roads. ${have.length} of ${Object.keys(RELICS).length} can turn up in your runs.</p>${Object.entries(RELICS).map(([id, r]) => { const ok = have.includes(id), g = r.goal; return `<div class="item rel ${ok ? '' : 'locked'}"><span class="ic">${icon(ok ? id : 'lock')}</span><div><strong>${ok ? r.name : g[2]}</strong><p>${r.desc}</p>${ok ? '' : `<div class="prog"><i style="width:${Math.min(100, relicProgress(id) / g[1] * 100)}%"></i></div>`}</div></div>`; }).join('')}<h3>Relics that belong together</h3>${BONDS.map(b => `<div class="item rel ${have.includes(b[0]) && have.includes(b[1]) ? '' : 'locked'}"><span class="ic duo">${icon(b[0])}${icon(b[1])}</span><div><strong>${b[2]}</strong><p>${b[3]}</p></div></div>`).join('')}`;
+  const arms = () => Object.values(HEROES).map(h => `<h3>${h.name}</h3>${h.kit.map(k => `<div class="item rel"><span class="ic">${icon(k)}</span><div><strong>${WEAPONS[k].name}</strong><p>${WEAPONS[k].lv[0]}. With ${PASSIVES[WEAPONS[k].pair]?.name || TOWERS[WEAPONS[k].pair].name} it becomes ${WEAPONS[k].fused}.</p></div></div>`).join('')}`).join('');
+  const pages = { Monsters: beasts, Relics: keep, Weapons: arms };
+  sheet('Book', `<div class="tabs" role="tablist">${Object.keys(pages).map(k => `<button role="tab" aria-selected="${k === leaf}" class="${k === leaf ? 'on' : ''}" data-leaf="${k}">${k}</button>`).join('')}</div>${pages[leaf]()}`, '');
+  ui.querySelectorAll('canvas').forEach(c => portrait(c.dataset.h, c)); on('[data-leaf]', b => { leaf = b.dataset.leaf; relics(); });
+}
+// What a changed setting does. Without a key everything is applied, at the start and after a reset.
+function apply(k = 'all') {
+  const is = (...n) => k === 'all' || n.some(x => k.startsWith(x)), B = document.body.style;
+  if (is('vol', 'musicVol', 'sfxVol', 'voiceVol')) { audio.set(save.vol / 100, save.musicVol / 100, save.sfxVol / 100, save.voiceVol / 100); if (k === 'voiceVol') audio.speak('kit', 'Hello there, Ash!'); if (k === 'sfxVol' || k === 'vol') audio.play('kill', { r: .5 }); }
+  if (is('gq')) save.gq === 'auto' ? view.start(save.gfx, q => { save.gfx = q; store(); }) : (view.keepQ = null, view.fixed = true, view.level(save.gq)); if (save.gq === 'auto' && is('gq')) { view.fixed = false; if (k === 'gq') view.level(3); }
+  if (is('fx')) document.body.classList.toggle('quiet', view.gentle = calm || save.fx === 'few'); if (is('shake')) view.sway = calm ? 0 : { off: 0, low: .55, full: 1 }[save.shake]; if (is('nums')) view.showNums = save.nums; if (is('showFps')) $('#fps').hidden = !save.showFps;
+  if (is('stick', 'lefty', 'stickSize', 'btnSize')) { B.setProperty('--js', save.stickSize); B.setProperty('--bs', save.btnSize); homeStick(); } if (is('text')) B.setProperty('--tz', save.text); if (k === 'buzz') buzz(40);
+  if (k === 'season' || (k === 'all' && LOOK !== SEASONS[save.season])) if (hud.hidden) { setSeason(save.season); if (port) port.cache = {}; if (state !== 'boot') { const was = state; sim = new Sim({ seed: 53, hero: save.hero }); sim.t = 80; view.setRun(sim, 53, save); state = 'title'; tick(.016); state = was; } }
+}
+// The page keeps its place while a choice is made. In a run the season waits for the next one.
+function options(done, html) { const at = ui.querySelector('.scr')?.scrollTop || 0, again = () => options(done, html); sheet('Settings', settingsHtml(), ''); const S = ui.firstElementChild; S.classList.add('opts'); S.scrollTop = at; S.querySelector('#wipe')?.toggleAttribute('disabled', !hud.hidden); bindOptions(S, again, k => { if (k === 'wipe') { night = 1; page = -1; for (const c in lit) delete lit[c]; dress(); audio.play('tap'); return title(); } if (k) apply(k); if (!k.includes('live')) audio.play('tap'); }); const b = $('#back'), c = b.cloneNode(true); b.replaceWith(c); c.addEventListener('click', () => { audio.play('tap'); done(); }); }
+const settings = () => options(title);
+function tasks() {
+  roll(); const ad = ads.canReward(), n = save.chest.n, v = busy() && evening(), jobs = () => !v ? `<h3>Tasks</h3><p style="margin:0">Three new ones each day, ${TASK_REWARD} embers each. Miss a day and nothing is lost.</p>` : `<h3>By the fire</h3>${v.at === 'need' ? `<div class="due"><canvas data-f="${v.E.who}"></canvas><div><strong>${v.E.need}</strong><p>${v.E.ask} ${amount(v)}</p></div></div><p style="margin:0">Any run helps, and there is no hurry. ${FOLK[v.E.who].name} waits for you. ${REWARD} embers.</p>` : v.at === 'talk' ? `<div class="due"><canvas data-f="${v.E.who}"></canvas><div><strong>${FOLK[v.E.who].name} is waiting</strong><p>Go back and sit down by the fire for a moment.</p></div></div>` : `<div class="item"><div><strong>Done for today</strong><p>${v.soon ? `Tomorrow: ${v.soon}.` : 'Everybody is sitting at the table.'}</p></div></div>`}`; sheet('Today', `
+  ${n < 1 || (n < 2 && ad) ? `<div class="item"><div><strong>${n ? 'Second chest' : 'Daily chest'}</strong><p>${n ? CHEST.ad : CHEST.free} embers</p></div><button class="btn ${n ? 'gold' : 'hot'}" id="chest">${n ? icon('ad') + 'Watch' : 'Open'}</button></div>` : `<div class="item"><div><strong>Daily chest</strong><p>Come back tomorrow</p></div><b>Done</b></div>`}
+  ${ad || save.boost ? `<div class="item"><div><strong>Boost your next night</strong><p>Start with ${BOOST_WOOD} extra timber and a free card</p></div>${save.boost ? '<b>Ready</b>' : `<button class="btn gold" id="boost">${icon('ad')}Watch</button>`}</div>` : ''}
+  ${jobs()}${v ? '' : daily().tasks.map(id => { const t = TASKS[id], p = Math.min(t.goal, save.tasks.prog[id] || 0), done = save.tasks.paid.includes(id); return `<div class="item"><div><strong>${t.text}</strong><div class="prog"><i style="width:${p / t.goal * 100}%"></i></div></div><b>${done ? 'Done' : `${p}/${t.goal}`}</b></div>`; }).join('')}`);
+  ui.querySelectorAll('[data-f]').forEach(c => portrait(c.dataset.f, c));
+  on('#chest', () => { const get = v => { save.chest.n++; save.embers += v; store(); tasks(); }; if (n) watch(() => get(CHEST.ad)).then(ok => ok || tasks()); else { audio.play('chest'); get(CHEST.free); } });
+  on('#boost', () => watch(() => { save.boost = true; store(); tasks(); }).then(ok => ok || tasks()));
+}
+
+// ---- a run ----
+function start(o) {
+  run = { ...o, trip: null, watched: false, reroll: false, paths: {} }; const boost = !o.daily && save.boost ? BOOST_WOOD : 0; if (boost) { save.boost = false; store(); } sim = new Sim({ seed: o.seed, hero: o.hero, night: o.night, skill: save.skill, learn: o.daily ? 9 : save.learn, boost, relics: relicPool(), camp: o.daily ? {} : save.camp, folk: o.daily ? [] : save.folk, guest: guest() || '', weapon: o.daily || !lives('osk') ? '' : save.weapon, theme: o.daily || !lives('wil') ? '' : save.land, mods: mergeMods(o.mods) }); view.setRun(sim, o.seed); begin(o, sim.map.name);
+}
+// Everything on screen that a run starts with, for a first night and for every later village.
+function begin(o, name) {
+  audio.hero = o.hero; moment = null; $('#skipt').hidden = true; hud.classList.remove('tut'); $('#stamp').className = ''; hud.classList.remove('cine', 'soft', 'bye');
+  screen(''); hud.hidden = false; state = 'play'; siteAt = null; meetT = 3; beastT = 0; mood = { avg: 0, on: false, t: 0 }; motion.clear($('#beast'), $('#boss'), $('#combo'), $('#build'), $('#risk'), $('#power'), ...shop); el.wood.v = undefined; run.teach = save.taught ? 9 : 0; run.craft = save.crafts?.includes(o.hero) || !save.taught ? 0 : 9; waveArrows = 0; homeStick(); $('#power .i').innerHTML = icon(o.hero); $('#power').setAttribute('aria-label', POWERS[o.hero].name);
+  told = []; toldT = 0; $('#find').className = ''; toast(name, 2.4); $('#skill .i').innerHTML = icon(sim.skill); $('#skill').setAttribute('aria-label', SKILLS[sim.skill].name); ads.play(true); hint();
+}
+// ---- the tutorial ----
+// after: what the player was about to do when it began. Without it, the way out is the title screen.
+function tutorial(after) {
+  const o = { hero: 'ash', night: 1, seed: 4, mods: [] }; run = { ...o, trip: null, watched: true, reroll: true, paths: {}, tut: { i: -1, after } }; sim = new Sim({ ...o, mods: {}, theme: 'dusk', skill: 'leap', learn: 0, relics: [] });
+  sim.drill = true; sim.trailsOn = [0]; sim.barrels.length = sim.graves.length = 0; sim.rerolls = 0; view.setRun(sim, o.seed); begin(o, ''); hud.classList.add('tut'); run.teach = 9; run.craft = 0; $('#skipt').hidden = false; stepOn();
+}
+function stepOn() {
+  const T = run.tut; document.querySelectorAll('.point').forEach(e => e.classList.remove('point')); if (++T.i >= STEPS.length) return endTutorial(true); const S = STEPS[T.i]; T.age = 0; S.start?.(sim, T); if (S.mark) (S.mark === '.hh' ? el.hh.parentNode : $(S.mark)).classList.add('point'); if (T.i) audio.play('ready');
+}
+function teach(dt) { // every frame of the tutorial
+  const T = run.tut; let S = STEPS[T.i]; guard(sim); S.tick?.(sim, T, dt); T.age += dt; if (S.done(sim, T) && T.age > 1.2) { stepOn(); if (state !== 'play') return; S = STEPS[T.i]; }
+  guide = S.at?.(sim, T) || null; motion.message($('#hint'), S.text(touchy(), sim, T)); $('#hint').classList.remove('bad', 'tiny');
+}
+function endTutorial(finished) {
+  const { after } = run.tut, gift = finished && !save.tutor ? 25 : 0; document.querySelectorAll('.point').forEach(e => e.classList.remove('point')); $('#skipt').hidden = true; motion.message($('#hint'), ''); guide = null; drop(); ads.play(false);
+  // Someone who skips at the start still gets the short hints of the first run.
+  if (finished) save.taught = true; save.tutor = Math.max(save.tutor || 0, finished ? 2 : 1); save.embers += gift; store(); run.tut = null; if (!finished) return leave();
+  function leave() { hud.hidden = true; homeStick(); title(); after?.(); }
+  state = 'sheet'; audio.play('chest'); screen(`<div class="panel"><h2>You are ready</h2><p style="margin:0">Keep the fire burning until dawn. Bosses come on the way, and the last one ends the night.</p><p style="margin:0">Powers, relics and roads turn up later, one at a time.</p>${gift ? `<div class="ln" style="border:0;font-weight:800"><span>Embers</span><b>+${gift}</b></div>` : ''}<div class="row">${after ? '' : '<button class="btn" id="back">Home</button>'}<button class="btn hot" id="go">Play</button></div></div>`, 'dim');
+  on('#back', leave); on('#go', () => { if (after) return leave(); hud.hidden = true; title(); $('#free').click(); });
+}
+press($('#skipt'), () => { if (state === 'play' && run.tut) endTutorial(false); });
+// ---- the journey ----
+// save.trip holds what the hero carries to the next village. It stays until that village is won or lost, so closing the game in between loses nothing.
+function keepTrip() { save.trip = { ...JSON.parse(JSON.stringify(sim.pack())), paths: run.paths }; store(); }
+// Kit always stands by the fire with snowballs, so Kit does not walk in with the others.
+const ownFolk = () => save.folk.filter(k => k !== 'kit').slice(-4), someFolk = (n, not) => Object.keys(FOLK).filter(k => k !== 'kit' && !not.includes(k)).slice(-n);
+function roadsOn(leave) { // where to go next. leave: what the way back does
+  const q = save.trip, list = Sim.roads(q); let extra = false;
+  const draw = () => { screen(`<h2>Village ${q.stage}</h2><p class="sub">Two fires are burning low. Which one do you help?</p><div class="cards">${list.map((o, i) => `<button class="card omen road" data-i="${i}"><canvas data-h="${LOCALS[o.theme][0]}"></canvas><span><strong>${o.name}</strong><p>${THEMES[o.theme].name}</p><p class="bad">${icon('skull')}${LOCALS[o.theme].map(k => ENEMIES[k].name).join(', ')}</p><p class="good">${icon(GIFTS[o.gift].icon)}${GIFTS[o.gift].name}</p></span></button>`).join('')}</div>
+    <div class="under">${extra ? '<p class="sub">60 timber and a full fire are waiting there.</p>' : ads.canReward() ? `<button class="btn gold" id="more">${icon('ad')}Start with 60 timber and a full fire</button>` : ''}<button class="btn" id="${state === 'sheet' ? 'back' : 'home'}">${state === 'sheet' ? 'Back' : 'Go home, carry on later'}</button></div>`, 'dim calm');
+    ui.querySelectorAll('canvas').forEach(c => portrait(c.dataset.h, c)); on('.card', b => journey(q, list[b.dataset.i], extra)); on('#back', leave); on('#home', leave); on('#more', () => watch(() => { extra = true; draw(); })); }; draw();
+}
+function journey(q, road, extra) {
+  const o = { hero: q.hero, night: q.night, seed: road.seed, mods: [] }; run = { ...o, trip: road, watched: extra, reroll: false, paths: { ...q.paths } };
+  sim = new Sim({ ...o, mods: {}, skill: q.skill, learn: 9, relics: relicPool(), camp: save.camp, folk: q.folk, theme: road.theme, trip: { ...structuredClone(q), ...road } }); if (extra) { sim.wood += 60; sim.hearth.hp = sim.hearth.max; }
+  const at = sim.trailAt(sim.trailsOn[0] ?? 0, 10.5); sim.hero.x = at.x; sim.hero.z = at.z; view.setRun(sim, road.seed); const mine = ownFolk(); view.travel(sim, mine, someFolk(mine.length ? 2 : 3, mine)); begin(o, `Village ${sim.stage}: ${road.name}`);
+}
+// ---- the story ----
+// The path of maps, one chapter at a time. Every map shows the stars it has.
+let page = -1;
+// The picture in the sky that a chapter's stars light up. Stars that are new since it was last shown come on softly, one after another.
+const lit = {}; function heaven(m) {
+  const c = STORY.findIndex(c => c.maps.includes(m)), S = SKIES[c]; if (!S) return ''; const on = STORY[c].maps.flatMap(q => three(q.id)), old = lit[c] || on; let k = 0; const late = on.map((v, i) => v && !old[i] ? .5 + k++ * .6 : 0); lit[c] = on; return picture(S, on, late);
+}
+function picture(S, on, late, tag = true) {
+  const X = p => (p[0] - 50) * 1.2 + 100, Y = p => p[1] * .9 + 5, dust = Array.from({ length: 46 }, (_, i) => `<circle cx="${(i * 73.7 + 11) % 200}" cy="${(i * 37.3 + i * i * 1.7) % 100}" r="${.25 + i % 4 * .12}" fill="#cfe3e6" opacity=".45"/>`).join('');
+  return `<svg viewBox="0 0 200 100" role="img" aria-label="${S.name}, ${on.filter(Boolean).length} of ${on.length} stars">${tag ? dust : ''}${S.line.map(([a, b]) => { const A = S.at[a], B = S.at[b], yes = on[a] && on[b], t = Math.max(late[a], late[b]); return `<path d="M${X(A)} ${Y(A)}L${X(B)} ${Y(B)}" class="${yes ? 'on' : ''} ${yes && t ? 'late' : ''}" style="--t:${t + .5}s"/>`; }).join('')}${S.at.slice(0, on.length).map((p, i) => `<g class="${on[i] ? 'on' : ''} ${late[i] ? 'late' : ''}" style="--t:${late[i]}s"><circle cx="${X(p)}" cy="${Y(p)}" r="4.600" class="halo"/><circle cx="${X(p)}" cy="${Y(p)}" r="${on[i] ? 1.9 : 1.1}"/></g>`).join('')}</svg>`;
+}
+// The end of the story: every picture comes back into the sky, one after another.
+const starRow = (l, cls = '') => `<span class="st3 ${cls}">${l.map((s, i) => `<i class="${s ? 'on' : ''}" style="--n:${i}">★</i>`).join('')}</span>`, three = id => [0, 1, 2].map(i => !!save.story[id]?.stars[i]);
+function atlas(pick) {
+  const at = current(STORY, save); if (pick || page < 0) page = STORY.findIndex(c => c.maps.some(m => m.id === (pick || at.id))); const C = STORY[page], open = id => isOpen(STORY, save, id);
+  if (sim.story) { sim = new Sim({ seed: 53, hero: save.hero }); sim.t = 80; view.setRun(sim, 53, save); }
+  const n = C.maps.length, flat = innerWidth > innerHeight && innerHeight < 620, pos = i => { const a = 18 + 64 * (.5 + .5 * Math.sin(i * 1.9 + .6)), b = 100 * (i + .5) / n; return flat ? [b, a] : [a, b]; }, line = C.maps.slice(1).map((m, i) => { const [a, b] = pos(i), [c, d] = pos(i + 1), x = (a + c) / 2, y = (b + d) / 2; return `<path class="${open(m.id) ? 'on' : ''}" d="M${a} ${b}C${flat ? `${x} ${b} ${x} ${d}` : `${a} ${y} ${c} ${y}`} ${c} ${d}"/>`; }).join('');
+  sheet('Story', `<div class="tell"><div class="sky">${heaven(C.maps[0])}</div><div class="chap"><button class="btn" id="cl" ${page ? '' : 'disabled'} aria-label="Chapter before">‹</button><div><em>Chapter ${page + 1}</em><strong>${C.name}</strong><p>${C.line}</p></div><button class="btn" id="cr" ${page < STORY.length - 1 ? '' : 'disabled'} aria-label="Next chapter">›</button></div></div>
+    <div class="path" style="--n:${n}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${line}</svg>${C.maps.map((m, i) => { const ok = open(m.id), [x, y] = pos(i); return `<button class="spot ${ok ? '' : 'shut'} ${m.id === at.id && !save.story[m.id]?.won ? 'here' : ''}" data-m="${m.id}" style="left:${x}%;top:${y}%" ${ok ? '' : 'disabled'}><b>${ok ? i + 1 : icon('lock')}</b><span>${ok ? m.name : '???'}</span>${ok ? starRow(three(m.id)) : ''}</button>`; }).join('')}</div>`, `<span class="emb sum">★<b>${starSum(save, C.maps)}/${n * 3}</b></span>`);
+  on('#cl', () => { page--; atlas(); }); on('#cr', () => { page++; atlas(); }); on('[data-m]', b => brief(mapsOf(STORY).find(m => m.id === b.dataset.m)));
+}
+// What to do on this map, before it starts.
+function brief(m) {
+  const S = save.story[m.id], got = three(m.id), H = m.hero || save.hero, i = STORY.find(c => c.maps.includes(m)).maps.indexOf(m); state = 'sheet';
+  screen(`<div class="panel brief"><h2>${m.name}</h2><div class="who"><canvas></canvas><div>${m.goals.map((g, k) => `<p class="${got[k] ? 'on' : ''}"><i>★</i>${goalText(g)}</p>`).join('')}</div></div><p class="how">${m.hero ? `You play as ${HEROES[H].name}.` : `You play as ${HEROES[H].name}. Change that under Heroes.`}</p><div class="row"><button class="btn" id="back">Back</button>${S?.won && (m.before || m.after) ? '<button class="btn" id="again">Scenes</button>' : ''}<button class="btn hot" id="go">Play</button></div></div>`, 'dim');
+  portrait(H, ui.querySelector('canvas')); on('#back', () => atlas(m.id)); on('#go', () => enter(m)); const map = () => curtain(() => atlas(m.id)); on('#again', () => act3(m, m.before, m.set, m.start, () => act3(m, m.after, m.afterSet || m.set, m.afterStart, () => crossed(m) && m.bridge ? act3(m, m.bridge, m.bridgeSet, m.bridgeStart, map) : map()), false, () => { audio.voices(m.id); setMap(m); }));
+}
+// Villagers of this map stand around the fire during the fight. The scenes before and after it have a stage of their own (stage.js).
+function gather(m) {
+  const all = [...(m.cast || []), ...castOf([...(m.before || []), ...(m.during || []).flatMap(q => q.say)])].filter(w => FOLK[w] || GUESTS[w]); for (const w of all) { if (view.folk[w]) continue; const a = 2.5 + Object.keys(view.folk).length * .72; view.stand(w, Math.cos(a) * 3.5, Math.sin(a) * 3.5, Math.atan2(-Math.cos(a), 1)); }
+}
+function setMap(m) {
+  const hero = m.hero || save.hero, o = { hero, night: 1, seed: m.seed || 1, mods: [] }; run = { ...o, map: m, trip: null, watched: false, reroll: false, paths: {}, asides: (m.during || []).slice() };
+  sim = new Sim({ ...o, mods: {}, skill: save.skill, learn: m.learn ?? 0, relics: relicPool(), folk: [], map: m }); if (m.wood !== undefined) sim.wood = m.wood; // no village upgrades: a story map is the same challenge for everybody
+  hud.hidden = true;
+  view.setRun(sim, o.seed); view.night1 = !save.story[m.id]?.won && !!m.after; /* the first time, the scene that follows says when the day comes */ return o;
+}
+// A picture that changes completely does so behind a soft dark curtain.
+// It closes softly, waits until the new picture has really been drawn, and opens more slowly than it closed.
+const veil = $('#veil'), curtain = (go, slow) => { veil.classList.toggle('slow', !!slow); veil.classList.add('on'); state = 'veil'; setTimeout(() => { go(); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => veil.classList.remove('on'), 90))); }, slow ? 900 : 440); };
+// The first time, a scene plays out by itself from beginning to end, and no tap or button cuts it short. Whoever has seen it can tap through it or skip it.
+// A scene ends where the fight begins: everybody stays where they stand, the camera glides to the hero, and then the buttons come. Whoever has seen the scene, or skips it, finds them in the same places.
+function enter(m) {
+  const prev = STORY[STORY.findIndex(c => c.maps[0] === m) - 1]?.maps.at(-1), S = save.story[m.id]; if (prev && !S?.seen && save.story[prev.id]?.won && !crossed(prev)) return bridge(prev, () => enter(m));
+  const fight = glide => { view.settle(sim, glide); (save.story[m.id] ||= { stars: [], won: false }).seen = true; store(); begin({ hero: sim.heroId }, m.name); hud.classList.toggle('soft', glide); };
+  const play = () => { audio.voices(m.id); setMap(m); }; if (!S?.seen && m.before?.length) return act3(m, m.before, m.set, m.start, n => n === undefined ? fight(true) : curtain(() => { view.stage.through(m.before.slice(n)); fight(false); }), true, play, false, .3);
+  curtain(() => { play(); if (m.before?.length) { view.onStage(sim, new Stage(view, sim, m.set, m.start)); view.stage.through(m.before); } else gather(m); fight(false); });
+}
+// The way from one chapter to the next: played after the stars, or before the next chapter if the player left before that.
+const crossed = m => !m.bridge || save.story[m.id]?.crossed;
+function bridge(m, then) { act3(m, m.bridge, m.bridgeSet, m.bridgeStart, () => { (save.story[m.id] ||= { stars: [], won: true }).crossed = true; store(); then(); }, true, () => { audio.voices(m.id); if (sim?.story !== m) setMap(m); }); }
+// A scene: one line at a time, with the face of whoever speaks, while everybody does what the line says. Tap for the next line, or skip them all. mid: the fight waits behind it.
+let tale = { look: null, mid: false, skip() {}, hush: 0 };
+// first: the first time, it plays from beginning to end. ready: what else has to be done while it is dark. then gets the line a skipped scene was at, or nothing if it ended by itself.
+let trod = 0; // when a heavy step was last heard in a scene
+function act3(m, lines, set, start, then, first = false, ready, slow, rest = 1.5) {
+  const tune = lines === m?.before ? 'tale' : 'warm';
+  if (!lines?.length) return then();
+  curtain(() => { ready?.(); screen(''); tale.tune = tune; hud.hidden = true; view.unstage(); const day = lines[0].do?.find(d => d[0] === 'sky')?.[1]; view.onStage(sim, new Stage(view, sim, set, day && lines[0].do[0][0] === 'sky' ? { ...start, sky: day } : start, Object.assign((k, v, r, from) => { if (k === 'tread') { const t = performance.now(); if (t - trod < 240) return; trod = t; } audio.hit(k, v, r, 0, from); }, { beat: () => audio.beat(), soon: k => audio.soon(k), hush: s => audio.duck(.06, s, 3) }))); tell3(lines, then, false, first, rest); }, slow);
+}
+// The words have a layer of their own (#scene), which stays from the first line to the last: only what is said changes. Everything in it comes and goes softly,
+// and it all runs on the clock of the scene (tick), so nothing is said while the curtain is still closed.
+// said: the box with the words, hush: not to be seen, turn: the same person goes on talking, so only the words change.
+const layer = $('#scene'), said = layer.querySelector('.say'), skipB = layer.querySelector('.skip'), GO = .2, tall = new Map(); let told3 = [];
+const nameOf = L => { const id = L.who === 'twin2' ? 'twin' : L.who; return L.as || (id === 'otter' ? OTTER_NAME : id === 'twin' ? 'Shield Sister' : HEROES[id]?.name || (FOLK[id] || GUESTS[id])?.name || ENEMIES[id]?.name || ''); };
+function words(L, side, foot) { const id = L.who === 'twin2' ? 'twin' : L.who, name = nameOf(L); said.className = `say hush ${L.who === 'twin2' ? 'flip' : ''} ${id ? side ? 'right' : '' : 'told'}`; said.innerHTML = `${id ? '<canvas></canvas>' : ''}<span>${name ? `<strong>${name}</strong>` : ''}<p>${L.say}</p></span><em>${foot}</em>`; return id; }
+// The picture above leaves room for the longest line of the scene, so it does not move when a line is longer than the one before.
+function fit() {
+  if (!told3.length) return; const html = said.innerHTML, cls = said.className; layer.classList.add('plain'); tall.clear(); let r = { top: innerHeight }; for (const L of told3) if (L.say) { words(L, 1, 'Tap'); const q = said.getBoundingClientRect(); tall.set(L, q.height); if (q.top < r.top) r = q; }
+  const k = skipB.getBoundingClientRect(), wide = innerWidth > innerHeight; tale.free = { l: wide ? 24 : 10, r: innerWidth - (wide ? 24 : 10), t: wide ? 16 : k.bottom + 4, b: Math.min(r.top, innerHeight - 104) - 10, words: { l: r.left, r: r.right } };
+  if (tale.id !== undefined && html) { said.innerHTML = html; said.className = cls; if (tale.id) portrait(tale.id, said.querySelector('canvas')); } layer.classList.remove('plain');
+}
+addEventListener('resize', () => { if (!layer.hidden) requestAnimationFrame(fit); });
+// rest: how long the last picture stays after the words have gone.
+function tell3(lines, then, mid = false, first = false, rest = .3) {
+  if (!lines?.length) return then(); state = 'scene'; drop(); if (mid) ads.play(false); let i = -1, t0 = 0, last = '', side = 1, over = false; const S = () => mid ? null : view.stage, away = () => { if (!said.classList.contains('hush')) { said.classList.remove('turn'); said.classList.add('hush'); tale.off = 0; } };
+  layer.hidden = false; tale.id = undefined; said.className = 'say hush'; said.innerHTML = ''; tale.off = 9; told3 = lines; tale.due = tale.out = 0; tale.put = null; tale.from = mid ? .15 : .7; tale.safe = () => tale.free; fit(); skipB.classList.remove('on'); skipB.disabled = first; if (!first) requestAnimationFrame(() => over || skipB.classList.add('on')); document.body.classList.add('telling');
+  const end = cut => {
+    if (over) return; over = true; if (S()) { S().onsay = null; S().part = !cut && rest > .5; } audio.quiet(); away(); skipB.classList.remove('on'); skipB.disabled = true; tale.hush = tale.wait = tale.need = tale.due = 0; tale.put = null; if (S()) S().rush = 1; tale.out = cut ? .22 : rest;
+    tale.close = () => { tale.look = null; layer.hidden = true; told3 = []; document.body.classList.remove('telling'); then(cut ? Math.max(0, i) : undefined); };
+  };
+  const step = () => {
+    if (over) return; tale.wait = 0; if (++i >= lines.length) return end(); const L = lines[i], id = L.who === 'twin2' ? 'twin' : L.who, same = L.who && L.who === last; tale.tense = i > 0 && tale.tense || lines.length - i <= 4 && !!L.do?.some(d => /^foe/.test(d[0])); if (L.who && L.who !== last) { side = 1 - side; last = L.who; } t0 = performance.now(); audio.quiet();
+    tale.look = mid && L.look ? { x: L.look[0], z: L.look[1] } : null; tale.hush = L.say || first ? 0 : 1; tale.due = 0; tale.put = null;
+    // How long a line stays: until everybody has done what it tells, there was time to read it and the voice has ended. Then a short rest.
+    tale.t = tale.rest = 0; tale.need = first && !L.say ? .8 : 0; tale.pause = .5 + (L.hold || 0);
+    // The words come when the stage says so: once whoever speaks is there (stage.js). What was said before fades away first.
+    let come = false; const seen = !said.classList.contains('hush'), at = i, speak = () => { come = true; if (seen && said.classList.contains('hush') || !seen) tale.due = Math.max(.001, GO - tale.off, tale.from); else { if (same && Math.abs(tall.get(L) - tall.get(lines[at - 1])) < 2) said.classList.add('turn'); else away(); tale.due = GO; }
+      tale.put = () => { if (at !== i || over) return; const turn = said.classList.contains('turn'); tale.id = words(L, side, first ? '' : i + 1 < lines.length ? 'Tap to go on' : mid ? 'Tap to fight on' : 'Tap to finish'); if (id) portrait(id, said.querySelector('canvas')); if (turn) { said.classList.remove('hush'); said.classList.add('turn'); } void said.offsetWidth; said.classList.remove('hush', 'turn'); t0 = performance.now();
+        const spoken = id && id !== 'otter' && L.say ? audio.speak(L.who, L.say) : 0; if (L.say && !spoken) audio.play(id === 'otter' ? 'pet' : 'card', { i }); if (spoken && S()) S().speaking = spoken; tale.t = tale.rest = 0; if (first) tale.need = Math.max(2.2, 1 + L.say.length / 14, spoken + .2); }; };
+    if (S()) S().begin(L, L.say ? speak : null, i === lines.length - 1); else if (L.say) speak(); if (!come) away();
+  };
+  // A tap while somebody still carries something or walks makes them quicker, and the next line comes as soon as they are there.
+  const tap = () => { const s = S(); if (tale.put) return; if (s && !s.said) { s.rush = 3; return; } if (!s?.moving) return step(); s.rush = s.rush > 1 ? 6 : 3; tale.wait ||= .001; const em = said.querySelector('em'); if (em) em.textContent = 'One moment...'; };
+  layer.onclick = e => { if (first || over || state !== 'scene') return; if (e.target.closest('.skip')) { audio.play('tap'); end(true); } else if (performance.now() - t0 > 250) tap(); };
+  tale.wait = 0; tale.mid = mid; tale.skip = first ? () => {} : () => end(true); tale.step = step; step();
+}
+// Lines in the middle of a fight: at a time, or when a monster first walks into view.
+function aside() {
+  const now = sim.clock + sim.ahead, L = run.asides, i = L.findIndex(q => q.first ? sim.enemies.some(e => { if (e.type !== q.first || e.born < .4) return false; const [x, y] = view.proj(e.x, e.r, e.z); return x > 24 && x < innerWidth - 24 && y > 100 && y < innerHeight - 60; }) : now >= q.at); if (i < 0) return false; const [q] = L.splice(i, 1);
+  if (save.story[run.map.id]?.won) return false; if (q.first) { sim.seen.add(q.first); if (!save.met.includes(q.first)) { save.met.push(q.first); store(); } } tell3(q.say.map(l => q.first && !l.look ? { ...l, look: (e => [e.x, e.z])(sim.enemies.find(e => e.type === q.first)) } : l), back, true, !(save.story[run.map.id] ||= { stars: [], won: false }).tried); return true;
+}
+// The end of a map: the scene that follows it, then the stars.
+function tally() {
+  const m = run.map, won = sim.over === 'win', old = !!save.story[m.id]?.won; (save.story[m.id] ||= { stars: [], won: false }).tried = true; const stars = earned(sim, m), b = bankStory(sim, m, stars), next = nextMap(STORY, m.id); moment = null; hud.classList.remove('cine'); $('#stamp').className = ''; hud.hidden = true; homeStick(); ads.play(false); css(el.vig, 'opacity', 0);
+  const show = after => { state = 'results'; if (won) audio.hit('level', .7, 1.1); screen(`<div class="panel"><h2>${won ? m.name : sim.over === 'quit' ? 'Map left' : sim.over === 'hearth' ? 'The hearth went out' : 'You need a rest'}</h2>${won ? `<div class="sky">${heaven(m)}</div>` : `<p class="how">${ENDS[sim.cause] || ''} ${BEASTS[sim.cause]?.how || 'Try again, the night is not over.'}</p>`}<div class="goals">${m.goals.map((g, i) => `<p class="${b.stars[i] ? 'on' : ''}"><i>★</i><span>${goalText(g)}</span>${b.fresh[i] ? '<b>New</b>' : ''}</p>`).join('')}</div>${b.lines.map(l => `<div class="ln"><span>${l[0]}</span><b>+${l[1]}</b></div>`).join('')}${b.thanks ? `<p class="how">${FOLK[b.thanks].name} is waiting for you by the fire at home.</p>` : ''}<div class="row act"><button class="btn" id="home">Story</button><button class="btn" id="re">Again</button>${won && next ? '<button class="btn hot" id="on">Next</button>' : ''}</div></div>`, after === true ? 'dim after' : 'dim');
+    const leave = async go => { if (adBusy) return; adBusy = true; const shown = won && !run.watched && sim.t > 90 && await ads.between(); adBusy = false; shown ? atlas(m.id) : go(); }; on('#home', () => leave(() => atlas((won && next || m).id))); on('#re', () => leave(() => enter(m))); on('#on', () => leave(() => { const go = () => { atlas(next.id); brief(next); }; crossed(m) ? go() : bridge(m, () => curtain(go)); })); };
+  if (won && !old) { act3(m, m.after, m.afterSet || m.set, m.afterStart, next ? () => show(true) : () => theEnd(show), true, null, true); } else show();
+}
+// After the last map of the story: the stars that came back, who made the game, and what is still to do.
+function theEnd(then) {
+  const n = mapsOf(STORY), got = starSum(save, n), all = n.length * 3; state = 'sheet';
+  screen(`<div class="fin"><div class="heavens">${SKIES.map((S, c) => picture(S, STORY[c].maps.flatMap(q => three(q.id)), S.at.map((_, i) => .3 + c * .4 + i * .06), false)).join('')}</div><div class="fin-t"><h2>The end</h2><p>Three fires were left. ${got < all ? `You have lit ${got} stars since then. ${all - got} are still waiting.` : 'Now every star is burning again.'}</p>${creditsHtml()}<p>Thank you for keeping the fire.</p><button class="btn hot" id="back">Go on</button></div></div>`, 'dim fine'); on('#back', then);
+}
+const OTTER_NAME = 'Otter cat';
+function toast(t, s = 2.2) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); toastT = s; }
+let guide = null;
+// Finds are told in a small line that leaves the fight alone. Several in a row take turns.
+let told = [], toldT = 0;
+function tell(dt) {
+  const e = $('#find'); if ((toldT -= dt) > 0) return; if (told.length > 5) told.splice(0, told.length - 5); const f = told.shift(); if (!f) { e.classList.remove('on'); return; }
+  const F = FINDS[f.id]; toldT = told.length > 1 ? 1.3 : told.length ? 1.9 : 3.4; e.className = 'on r' + F.rare; e.innerHTML = `${icon(f.id)}<span><b>${F.name}${f.n > 1 ? ` ×${f.n}` : ''}</b>${F.desc}</span>`;
+}
+function hint() { // short coaching on the first run
+  const touch = touchy(); let t = ''; guide = null; const k = run.teach;
+  if (k === 0) { t = touch ? 'Walk with the joystick. You attack on your own.' : 'Walk with WASD. You attack on your own.'; if (sim.t > 5) run.teach = 1; }
+  else if (k === 1) { t = touch ? 'Walk up to the marked site. Four towers light up, tap the one you want.' : 'Walk up to the marked site and press 1, 2, 3 or 4 to build.'; guide = sim.sites.filter(q => !q.tower).sort((a, b) => a.outer - b.outer || (sim.trailsOn.includes(b.trail) - sim.trailsOn.includes(a.trail)))[0]; if (sim.built) { run.teach = 2; run.at = sim.t; } }
+  else if (k === 2) { t = 'Each husk that reaches the fire puts some of it out. If it dies, you lose.'; if (sim.t - run.at > 7) { run.teach = 3; run.at = sim.t; } }
+  else if (k === 3) { t = touch ? `Dash with the arrows. ${SKILLS[sim.skill].name} is the button beside it.` : `Dash with Space, ${SKILLS[sim.skill].name} with Q.`; if (sim.hero.dashCd > 0 || sim.t - run.at > 9) run.teach = 4; }
+  else if (k === 4 && sim.learn < 1) { run.teach = 9; save.taught = true; store(); } else if (k === 4 && sim.charge >= 1) { t = `${POWERS[sim.heroId].name} is ready. ${touch ? 'Tap the glowing button.' : 'Press E.'}`; } else if (k === 4 && sim.powerUses) { run.teach = 9; save.taught = true; store(); }
+  // The first run with each hero explains the ring at their feet.
+  if (run.craft > 0 && !t && sim.t > 3) { const H = HEROES[sim.heroId]; run.craft -= 1 / 60; t = `<b>${H.craft}: the ring at your feet</b>${H.cdesc}`; if (run.craft <= 0) { (save.crafts ||= []).push(sim.heroId); store(); } }
+  // An event is explained for five seconds. After that only its name and the time left stay, so the message does not lie on the fight.
+  const E = sim.event, bad = !!(E && E.type === 'storm' && E.on), told = E && k >= 2 && !bad && EVENTS[E.type].time - E.t > 5; if (E && k >= 2) t = `<b>${EVENTS[E.type].name}, ${Math.ceil(E.t)}s</b>${told ? '' : bad ? (SEASONS[save.season]?.snowy ? 'You are freezing!' : 'Get back to the fire!') : EVENTS[E.type].text}`;
+  motion.message($('#hint'), t); if (t) { $('#hint').classList.toggle('bad', bad); $('#hint').classList.toggle('tiny', !!told); }
+}
+function refuse(msg) { const w = $('#wood'); w.classList.remove('bad'); void w.offsetWidth; w.classList.add('bad'); audio.play('no'); toast(msg, 1); }
+function dash() { if (state === 'play' && !sim.dash(...move()) && !sim.over) audio.play('no'); }
+function skill() { if (state === 'play' && !sim.move2(...move()) && !sim.over) audio.play('no'); }
+function power() { if (state === 'play') sim.power(); }
+press($('#dash'), dash); press($('#power'), power); press($('#skill'), skill);
+
+// Monsters that need explaining: the first meeting ever pauses the game, later runs show a short banner.
+let meetT = 0, beastT = 0, spot = null;
+function beasts(dt) {
+  if ((beastT -= dt) < 0) motion.show($('#beast'), false); if ((meetT -= dt) > 0) return; meetT = .3;
+  for (const e of sim.enemies) { if (!BEASTS[e.type] || sim.seen.has(e.type) || e.born < .4 || e.under > 0) continue; const [x, y] = view.proj(e.x, e.r, e.z); if (x < 24 || x > innerWidth - 24 || y < 150 * Math.min(1, innerHeight / 700) || y > innerHeight - 60) continue;
+    sim.seen.add(e.type); const first = !save.met.includes(e.type); if (!first && e.type === 'wisp') continue; if (run.asides?.some(q => q.first === e.type) && !save.story[run.map.id]?.won) { sim.seen.delete(e.type); continue; } if (first) { save.met.push(e.type); store(); meet(e); } else { const b = $('#beast'); b.innerHTML = `<canvas></canvas><div><b>${ENEMIES[e.type].name}</b>${BEASTS[e.type].how}</div>`; portrait(e.type, b.firstChild); motion.show(b, true); beastT = 4; meetT = 5; } return; }
+}
+function meet(e) {
+  state = 'meet'; spot = e; drop(); ads.play(false); audio.play('wave'); const B = BEASTS[e.type], t0 = performance.now();
+  screen(`<button class="meet"><canvas></canvas><span><strong>${ENEMIES[e.type].name}</strong><p>${B.what}</p><p><b>${B.how}</b></p></span><em>Tap to go on</em></button>`, 'low'); portrait(e.type, ui.querySelector('canvas'));
+  ui.firstElementChild.addEventListener('pointerdown', () => { if (performance.now() - t0 > 450 && state === 'meet') { spot = null; meetT = 2; back(); } });
+}
+
+// At an empty site all four towers show at once and one tap builds. At a tower, one button raises, repairs or rebuilds it.
+const KINDS = Object.keys(TOWERS), shop = KINDS.map(k => { const b = document.createElement('button'); b.className = 'tw'; b.hidden = true; b.innerHTML = `<span class="i">${icon(k)}</span><em>${TOWERS[k].name}</em><b></b>`; $('#acts').append(b); return b; });
+let siteAt = null;
+function siteButton() {
+  const B = $('#build'), o = sim.over || run.tut?.i < 5 ? null : sim.offer(), at = o && o.do !== 'max' ? o.q : null, fresh = at !== siteAt; siteAt = at; const empty = !!at && !o.t;
+  let slot = sim.only ? KINDS.length - KINDS.filter(k => sim.only.includes(k)).length : 0; // fewer towers sit nearest the thumb
+  shop.forEach((b, i) => { if (!empty) return motion.show(b, false); const k = KINDS[i]; if (sim.only && !sim.only.includes(k)) { b.hidden = true; return; } motion.show(b, true); if (b.dataset.s !== String(slot)) b.dataset.s = slot; slot++; const cost = sim.towerCost(k); if (fresh) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } txt(b.children[2], cost ? String(cost) : 'Free'); b.setAttribute('aria-label', `${TOWERS[k].name}, ${cost} timber. ${TOWERS[k].desc}`); ring(b, Math.min(1, sim.wood / (cost || 1))); b.classList.toggle('ready', sim.wood >= cost); });
+  const up = !!at && !empty; motion.show(B, up); if (!up) return; if (fresh) { B.classList.remove('pop'); void B.offsetWidth; B.classList.add('pop'); }
+  const { t, cost } = o, name = { upgrade: `Level ${t.lv + 1}`, repair: 'Repair', rebuild: 'Rebuild' }[o.do]; txt(B.children[0], icon(o.do === 'upgrade' ? 'up' : 'repair')); txt(B.children[1], name); txt(B.children[2], String(cost));
+  B.setAttribute('aria-label', `${name}, ${cost} timber`); ring(B, Math.min(1, sim.wood / cost)); B.classList.toggle('ready', sim.wood >= cost);
+}
+function put(k) { if (state !== 'play' || sim.over) return; const o = sim.offer(); if (!o || o.do !== 'build') return; const c = sim.towerCost(k); if (sim.wood < c) return refuse(`Needs ${c} timber`); const why = sim.build(k); if (why) refuse(why); }
+function build() {
+  if (state !== 'play' || sim.over) return; const o = sim.offer(); if (!o || o.do === 'max' || o.do === 'build') return; if (sim.wood < o.cost) return refuse(`Needs ${o.cost} timber`); const t = o.t;
+  const why = o.do !== 'upgrade' ? sim.repair(t) : t.lv === 2 && !run.paths[t.type] ? pathPick(t) : sim.upgrade(t, run.paths[t.type]); if (why) refuse(why);
+}
+press($('#build'), build); shop.forEach((b, i) => press(b, () => put(KINDS[i])));
+// Asked once for each kind of tower in a run. The game is paused while you choose.
+function pathPick(t) {
+  const list = Object.keys(PATHS).filter(k => PATHS[k].of === t.type), n = TOWERS[t.type].name; state = 'cards'; drop(); ads.play(false);
+  screen(`<h2>${n}, level 3</h2><p class="sub">Pick its trade. Every ${n.toLowerCase()} tonight will follow.</p><div class="cards">${list.map(k => `<button class="card"><span class="ic">${icon(t.type)}</span><span><strong>${PATHS[k].name}</strong><p>${PATHS[k].desc}</p></span></button>`).join('')}</div>`, 'dim calm'); choose(i => { run.paths[t.type] = list[i]; sim.upgrade(t, list[i]); });
+}
+// The danger music starts when a pack of difficult monsters is clearly worse than what the night has been like lately.
+let mood = { avg: 0, on: false, t: 0 };
+function feel(dt) { const p = sim.peril(), m = mood; if (sim.enemies.some(e => e.boss)) { m.on = false; m.t = 0; return; } m.t += dt; m.on ? (p < Math.max(2, m.avg * .9) && m.t > 9 || m.t > 36) && (m.on = false, m.t = 0) : p >= Math.max(3, m.avg * 1.3 + 1) && m.t > 14 && (m.on = true, m.t = 0); m.avg += (p - m.avg) * Math.min(1, dt / 30); }
+// Which piece of music fits this moment (audio.music changes over on a bar line).
+function scene() {
+  const now = audio.score.now, at = q => now === 'none' ? 'title' : q; if (state === 'boot') return 'none'; if (state === 'title') return 'title'; if (state === 'village') return 'village'; if (state === 'veil') return at(now);
+  // The pages of the story have a tune of their own. Every other page leaves on what is playing.
+  if (state === 'sheet') return ui.querySelector('.chap, .brief') ? 'journey' : ['title', 'village', 'journey'].includes(now) ? now : 'title';
+  // In a scene: quiet before the fight, until the monsters come down the road for the fight (not while people still talk about them kindly), and warm after it.
+  if (state === 'scene' && !tale.mid) { if (view.stage?.song) return view.stage.song; const A = tale.tune === 'tale' && view.stage?.actors; return A && (now === 'calm' || tale.tense && Object.keys(A).some(k => k.startsWith('foe') && A[k].shown)) ? 'calm' : tale.tune || 'tale'; }
+  if (state === 'results' && sim.over === 'quit') return sim.story ? 'journey' : 'title'; if (moment?.k === 'boss' && moment.t < BOOM) return now;
+  if (sim.over) { const w = sim.over === 'win' ? 'win' : 'lose', rest = w === 'win' ? 'warm' : sim.story ? 'journey' : 'village'; return now === rest || (now === w && audio.left < 2.5) ? rest : w; }
+  const b = sim.enemies.find(e => e.boss); if (b) return b.last ? 'king' : 'boss'; if (mood.on) return 'danger';
+  const p = sim.story ? (sim.clock + sim.ahead) / sim.story.waves.at(-1).at : sim.t / RUN.bossAt.at(-1); return p < .14 ? 'calm' : p > .62 ? 'late' : 'fight';
+}
+const el = { xp: $('#xp i'), lvl: $('#lvl'), hp: $('.hp i'), hpT: $('#hpT'), hh: $('.hh i'), hhT: $('#hhT'), clock: $('#clock'), wood: $('#wood'), vig: $('#vig'), frost: $('#frost') }, txt = (e, v) => { if (e._v !== v) { e._v = v; e.innerHTML = v; } }, css = (e, k, v) => { const c = e._c ||= {}; if (c[k] !== v) { c[k] = v; k[0] === '-' ? e.style.setProperty(k, v) : e.style[k] = v; } }, part = (e, v) => css(e, 'transform', `scaleX(${Math.round(Math.max(0, Math.min(1, v)) * 500) / 500})`), ring = (e, v) => css(e, '--p', Math.round(v * 100) / 100);
+function drawHud(dt) {
+  const s = sim; const up = moment?.k === 'level'; part(el.xp, up ? 1 : s.xp / s.need()); el.xp.parentNode.classList.toggle('full', up); txt(el.lvl, run.map ? `${run.map.name}, level ${s.level}` : run.tut ? `Tutorial, ${run.tut.i + 1} of ${STEPS.length}` : s.stage > 1 ? `Village ${s.stage}, level ${s.level}` : 'Level ' + s.level); part(el.hp, s.hero.hp / s.hero.max); txt(el.hpT, `You ${Math.ceil(s.hero.hp)}`); part(el.hh, s.hearth.hp / s.hearth.max); el.hh.parentNode.classList.toggle('hit', s.hearth.hurt > 0); el.hp.parentNode.classList.toggle('hit', s.hero.hurt > 0); txt(el.hhT, `Hearth ${Math.ceil(s.hearth.hp)}`);
+  const lv = el.lvl, W = el.wood; if (lv.at !== undefined && s.level > lv.at) motion.nudge(lv); lv.at = s.level; css(el.hp.parentNode, '--v', Math.round(s.hero.hp / s.hero.max * 200) / 200); css(el.hh.parentNode, '--v', Math.round(s.hearth.hp / s.hearth.max * 200) / 200);
+  // Timber runs to its new number, and the count swells a little when there is more of it.
+  if (!W.n) { W.innerHTML = `${icon('wood')}<b></b>`; W.n = W.lastChild; } const was = W.v; txt(W.n, String(motion.toward(W, s.wood, dt))); if (W.v > was) motion.nudge(W.n); txt(el.clock, clock(s.clock));
+  const b = s.enemies.find(e => e.boss), B = $('#boss'), dying = moment?.k === 'boss' && moment.t < BOOM; motion.show(B, !!b || dying); if (b || dying) { if (b) B.firstElementChild.textContent = ENEMIES[b.type].name; for (const i of B.querySelectorAll('i')) part(i, b ? b.hp / b.max : 0); }
+  siteButton(); if (run.tut) { teach(dt); if (state !== 'play') return; } else { feel(dt); hint(); if (run.map && !s.over && !moment && aside()) return; if (!moment || moment.k === 'ramp') beasts(dt); } const D = $('#dash'), Pw = $('#power'), cd = Math.max(0, s.hero.dashCd / s.dashMax()); ring(D, 1 - cd); D.classList.toggle('ready', cd === 0); const full = s.charge >= 1; ring(Pw, Math.min(1, s.charge)); if (full && !Pw.classList.contains('ready')) audio.play('ready'); Pw.classList.toggle('ready', full); motion.show(Pw, full && s.learn >= 1);
+  const Sk = $('#skill'), sc = Math.max(0, s.skillCd / (SKILLS[s.skill].cd * (s.relics.cloak ? .5 : 1))); ring(Sk, 1 - sc); Sk.classList.toggle('ready', sc === 0); const cb = s.comboT > 0 && s.combo >= 20; motion.show($('#combo'), cb); if (cb) { const C = $('#combo'), n = Math.floor(s.combo / 50); if (n > (C.n || 0)) motion.nudge(C, 1.15); C.n = n; txt($('#combo'), `${s.combo}<small>${s.frenzy > 0 ? 'Frenzy!' : 'streak'}</small>`); $('#combo').classList.toggle('hot', s.frenzy > 0); }
+  tell(dt); { const n = Math.floor(s.danger()), R = $('#risk'); motion.show(R, n > 0); if (n > 0) { if (n > R.n) motion.nudge(R, 1.18); R.n = n; txt(R, `${icon('skull')}${n}`); } }
+  txt($('#relbar'), Object.keys(s.relics).map(icon).join('')); css(el.frost, 'opacity', Math.round((view.cold * .55 || 0) * 50) / 50); if ((toastT -= dt) < 0) $('#toast').classList.remove('on'); css(el.vig, 'opacity', Math.round(Math.max(0, s.hero.hurt * 2.4, s.hero.hp < s.hero.max * .3 ? .35 : 0) * 50) / 50);
+}
+// Shows whichever choice is waiting, or goes back to the run.
+function next() { if (sim.pending > 0) cards(); else if (sim.pendingRelic > 0) relicPick(); else if (sim.pendingRoad > 0) roadPick(); else back(); }
+// Cards are dealt one by one. The chosen one is stamped before the fight goes on.
+let picked = null;
+const choose = fn => { const t0 = performance.now(), list = [...ui.querySelectorAll('.card')]; list.forEach((_, i) => audio.play('card', { i, at: i * .09 })); list.forEach((b, i) => b.addEventListener('click', () => { if (performance.now() - t0 < 350 || state !== 'cards') return; state = 'pick'; b.classList.add('took'); ui.firstElementChild.classList.add('chosen'); const fuse = b.classList.contains('fuse'); audio.play(fuse ? 'fuse' : 'pick'); picked = { t: fuse ? .55 : .34, go() { const name = b.querySelector('strong').textContent; fn(i); view.event({ k: fuse ? 'fuse' : 'gain', text: name }); next(); } }; })); };
+function relicPick() {
+  const list = sim.relicOffers(), mate = id => { const b = BONDS.find(b => (b[0] === id && sim.relics[b[1]]) || (b[1] === id && sim.relics[b[0]])); return b ? `<span class="pair">${icon(b[0] === id ? b[1] : b[0])}<span><b>${b[2]}</b>: ${b[3]}</span></span>` : ''; }; if (!list.length) { sim.takeRelic(); return next(); } state = 'cards'; drop(); ads.play(false); audio.play('chest');
+  screen(`<h2>Relic found</h2><p class="sub">Keep one for the rest of the night.</p><div class="cards">${list.map(id => `<button class="card relic"><span class="ic">${icon(id)}</span><span><strong>${RELICS[id].name}</strong><p>${RELICS[id].desc}</p>${mate(id)}</span></button>`).join('')}</div>`, 'dim calm'); choose(i => { const both = mate(list[i]); sim.takeRelic(list[i]); if (both) toast(BONDS.find(b => b[0] === list[i] || b[1] === list[i])[2], 2.4); });
+}
+// The road splits after each boss. Every card names the danger, the reward and the boss at the end.
+function roadPick() {
+  const list = sim.roadOffers(); state = 'cards'; drop(); ads.play(false); audio.play('wave');
+  const line = (o, k) => (k === 'bad' ? [ROADS[o.kind].bad, o.omen && OMENS[o.omen].bad] : [ROADS[o.kind].good, o.omen && OMENS[o.omen].good]).filter(Boolean).map(t => `<p class="${k}">${icon(k === 'bad' ? 'skull' : 'up')}${t}</p>`).join('');
+  screen(`<h2>The road splits</h2><p class="sub">Which way through the night?</p><div class="cards">${list.map(o => `<button class="card omen road"><canvas data-h="${o.boss}"></canvas><span><strong>${ROADS[o.kind].name}</strong>${line(o, 'bad')}${line(o, 'good')}<p class="end">${save.met.includes(o.boss) ? ENEMIES[o.boss].name : 'Someone new'} waits there</p></span></button>`).join('')}</div>`, 'dim calm');
+  ui.querySelectorAll('canvas').forEach(c => { portrait(c.dataset.h, c); if (!save.met.includes(c.dataset.h)) c.classList.add('far'); }); choose(i => sim.takeRoad(list[i]));
+}
+// What the skills grow into on a journey, once a weapon has nothing left to learn.
+const MASTERY = { tower: ['Master builder', `+${Math.round(TRIP.tower * 100)}% tower damage`, 'mason'], hearth: ['Higher fire', '+90 hearth, and mends 120', 'hearthstone'], coat: ['Thicker coat', '+25 health, and heals 60', 'vitality'] }, weaponName = id => sim.weapons[id]?.fused ? WEAPONS[id].fused : WEAPONS[id].name;
+function cards() {
+  state = 'cards'; drop(); ads.play(false); const list = sim.offers();
+  const best = Math.max(0, ...list.map(o => o.rare || 0)); if (best > 1) audio.hit('chest', .5, best > 2 ? 1.25 : 1.1);
+  const lv = o => o.rare ? `<em class="rare">${RARE[o.rare]}</em>` : '', more = o => t => t.replace(/\d+/g, n => Math.round(n * (o.gain || 2) / 2)), pips = n => n > 3 ? `<span class="lv" aria-label="Level ${n}"><b>Level ${n}</b></span>` : `<span class="lv" aria-label="Level ${n}">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`, fused = save.stats.sets?.fused?.length;
+  const html = o => { const W = WEAPONS[o.id], P = PASSIVES[o.id];
+    if (o.t === 'fuse') return `<button class="card fuse"><span class="ic">${icon(o.id)}</span><span><em>Fusion</em><strong>${W.fused}</strong><p>${W.fdesc}</p></span></button>`;
+    if (o.t === 'weapon') { const p = W.pair, pn = PASSIVES[p] ? PASSIVES[p].name : TOWERS[p].name; return `<button class="card"><span class="ic">${icon(o.id)}</span><span><strong>${W.name}</strong>${pips(o.lv)}<p>${W.lv[o.lv - 1]}</p><span class="pair">${icon(p)}Fuses with ${pn}</span></span></button>`; }
+    if (o.t === 'passive') return `<button class="card passive r${o.rare || 0}"><span class="ic">${icon(o.id)}</span><span>${lv(o)}<strong>${P.name}</strong>${pips(o.lv)}<p>${more(o)(P.desc)}</p></span></button>`;
+    if (o.t === 'mast') { const M = MASTERY[o.id] || [weaponName(o.id), `+${Math.round(TRIP.step * 100)}% damage`]; return `<button class="card passive r${o.rare || 0}"><span class="ic">${icon(M[2] || o.id)}</span><span>${lv(o) || '<em>Mastery</em>'}<strong>${M[0]}</strong><p>${more(o)(M[1])}</p></span></button>`; }
+    const X = { wood: ['Timber', '+80 timber'], heal: ['Hot stew', 'Heal fully'], mend: ['Stack the logs', 'Mend the hearth by 100'] }[o.t]; return `<button class="card passive"><span class="ic">${icon(o.t)}</span><span><strong>${X[0]}</strong><p>${X[1]}</p></span></button>`; };
+  screen(`<h2>Level ${sim.level}</h2>${run.tut ? '<p class="sub">Pick one. It is yours until the run ends.</p>' : fused ? '' : '<p class="sub">A level 3 weapon and its level 3 tower can fuse.</p>'}<div class="cards">${list.map(html).join('')}</div><div class="under">${sim.rerolls ? `<button class="btn" id="re">New cards (${sim.rerolls} left)</button>` : !run.reroll && ads.canReward() ? `<button class="btn gold" id="adre">${icon('ad')}New cards</button>` : ''}</div>`, 'dim calm');
+  choose(i => { sim.take(list[i]); if (list[i].t === 'fuse') toast(WEAPONS[list[i].id].fused, 2.4); });
+  on('#adre', () => watch(() => { run.reroll = run.watched = true; if (state === 'cards') cards(); }).then(ok => { if (!ok) $('#adre')?.remove(); }));
+  on('#re', () => { if (state === 'cards' && sim.rerolls > 0) { sim.rerolls--; cards(); } });
+}
+function back() { screen(''); state = 'play'; if (!moment || moment.k === 'level') moment = { k: 'ramp', t: 0 }; last = performance.now(); ads.play(true); }
+// Everything the hero carries, as pictures. A tap says what one of them does.
+function pause() {
+  state = 'pause'; drop(); ads.play(false); idle = 0; const W = Object.entries(sim.weapons), fuses = k => PASSIVES[WEAPONS[k].pair]?.name || TOWERS[WEAPONS[k].pair].name, by = (k, n, t, i = k, r = 0) => ({ k, n, t, i, r });
+  const rows = [
+    ['Weapons', W.map(([k, w]) => { const D = WEAPONS[k], n = (w.lv + 1) / 2 | 0; return w.fused ? by(k, '★', `<b>${D.fused}.</b> ${D.fdesc}.`) : by(k, n, `<b>${D.name}, level ${n}.</b> ${D.lv[n - 1]}. Fuses with ${fuses(k)}.`); })],
+    ['Charms', Object.entries(sim.passives).map(([k, l]) => by(k, Math.floor(l / 2), `<b>${PASSIVES[k].name}, level ${Math.floor(l / 2)}.</b> ${PASSIVES[k].desc} for each level.`))],
+    ['Relics', Object.keys(sim.relics).map(k => { const b = BONDS.find(b => b.includes(k) && sim.relics[b[0]] && sim.relics[b[1]]); return by(k, '', `<b>${RELICS[k].name}.</b> ${RELICS[k].desc}.${b ? ` <b>${b[2]}:</b> ${b[3]}.` : ''}`); })],
+    ['Finds', Object.entries(sim.finds).sort((a, b) => FINDS[b[0]].rare - FINDS[a[0]].rare || b[1] - a[1]).map(([k, n]) => by(k, n, `<b>${FINDS[k].name}, ${RARE[FINDS[k].rare].toLowerCase()}.</b> ${FINDS[k].desc}`, k, FINDS[k].rare))],
+    ['Mastery', Object.entries(sim.mast).map(([k, n]) => by(k, +n.toFixed(1), `<b>${MASTERY[k]?.[0] || weaponName(k)}, mastery ${+n.toFixed(1)}.</b> ${MASTERY[k] ? `${MASTERY[k][1]} for each one` : `+${Math.round(TRIP.step * 100)}% damage for each one`}.`, MASTERY[k]?.[2] || k))],
+    ['Curses', sim.omens.map(k => by(k, '', `<b>${OMENS[k].name}.</b> ${OMENS[k].bad}. ${OMENS[k].good}.`, 'skull'))],
+  ].filter(r => r[1].length), all = rows.flatMap(r => r[1]); let n = 0;
+  screen(`<div class="panel rest"><h2>Paused</h2><div class="own">${rows.map(([name, l]) => `<h4>${name}</h4><div class="bag">${l.map(q => `<button class="r${q.r}" data-q="${n++}" aria-label="${q.t.replace(/<[^>]*>/g, '')}">${icon(q.i)}${q.n === '' ? '' : `<b>${q.n}</b>`}</button>`).join('')}</div>`).join('')}</div><p class="what">${all.length ? 'Tap a picture to see what it does.' : 'Nothing found yet.'}</p><div class="row act"><button class="btn cog" id="opt" aria-label="Settings">${icon('gear')}</button><button class="btn" id="end">${run.map ? 'Leave map' : run.tut ? 'Leave' : run.trip ? 'End journey' : 'End run'}</button><button class="btn hot" id="go">Resume</button></div></div>`, 'dim');
+  ui.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { motion.message(ui.querySelector('.what'), all[b.dataset.q].t.replace(/\.\./g, '.')); ui.querySelectorAll('[data-q]').forEach(o => o.classList.toggle('on', o === b)); motion.nudge(b, 1.07); audio.play('tap'); }));
+  on('#go', back); on('#end', () => { if (run.tut) return endTutorial(false); sim.over = 'quit'; results(); }); on('#opt', () => options(pause));
+}
+const resume = back;
+function fallen() { // one revive per run, by ad or by embers
+  const ad = ads.canReward(), pay = save.embers >= REVIVE_COST; if (sim.revived || sim.clock < 45 || !(ad || pay)) return results();
+  state = 'fallen'; screen(`<h2>${sim.over === 'hero' ? 'You fell' : 'The hearth went out'}</h2><p class="sub">Get back up once: full health, half a hearth, and everything nearby is blown away.</p><div class="picks">${ad ? `<button class="btn gold" id="ad">${icon('ad')}Watch an ad to continue</button>` : ''}${pay ? `<button class="btn gold" id="pay">${icon('ember')}Continue for ${REVIVE_COST} embers</button>` : ''}<button class="btn" id="no">End the run</button></div>`, 'dim');
+  const up = () => { sim.revive(); audio.play('fuse'); back(); }; on('#ad', async () => { if (adBusy) return; adBusy = true; const ok = await ads.rewarded(); adBusy = false; if (state !== 'fallen') return; if (ok) { run.watched = true; up(); } else fallen(); }); on('#pay', () => { if (save.embers < REVIVE_COST) return; save.embers -= REVIVE_COST; store(); up(); }); on('#no', results);
+}
+function results() {
+  if (run.map) return tally();
+  moment = null; hud.classList.remove('cine'); $('#stamp').className = '';
+  state = 'results'; hud.hidden = true; homeStick(); ads.play(false); css(el.vig, 'opacity', 0); const b = bank(sim, run.daily), won = sim.over === 'win', s = sim;  if (b.unlocked) night = b.unlocked; let doubled = false;
+  // A won night opens the road. A journey that is already waiting is only replaced when the player travels on from here.
+  const trip = !!run.trip, waits = !trip && won && !run.daily && save.trip?.stage, open = won && !run.daily; if (open && !waits) keepTrip(); else if (trip && !won) { save.trip = null; store(); }
+  // Where the embers came from. Tasks are put together, so the list stays short.
+  const paid = b.lines.filter(l => !l[0].startsWith('Task: ')), jobs = b.lines.filter(l => l[0].startsWith('Task: ')); if (jobs.length) paid.push([jobs.length === 1 ? 'Task' : `${jobs.length} tasks`, jobs.reduce((a, l) => a + l[1], 0)]);
+  const news = [b.thanks ? `${FOLK[b.thanks].name} is waiting for you by the fire.` : '', !trip && (b.came || !guest()) && nextFolk() ? `Tomorrow: ${FOLK[nextFolk()].soon}.` : !trip && guest() ? `${FOLK[guest()].name} is still out there. Last until ${clock(GUEST_T)} to guide them in.` : '', waits ? `A journey waits at village ${waits}. Travelling on from here replaces it.` : open ? 'The next village needs help, now or later.' : ''].filter(Boolean), show = trip ? 1 : 2;
+  const draw = () => { const ad = !doubled && ads.canReward() && b.total > 0; screen(`<div class="panel end"><h2>${won ? trip ? `${s.place} is safe` : 'Dawn breaks' : s.over === 'hearth' ? 'The hearth went out' : s.over === 'quit' ? trip ? 'Journey ended' : 'Run ended' : 'You fell'}</h2>
+    <div class="part"><div class="score">${num(b.score)}<small>${trip ? `Village ${s.stage}. ${b.record ? 'Your farthest yet' : `Farthest saved: ${b.far}`}` : b.record ? 'New best score' : 'Best ' + num(save.best)}${b.unlocked ? `. Night ${b.unlocked} unlocked` : ''}</small></div>${!won && ENDS[s.cause] ? `<p class="how">${ENDS[s.cause]} ${BEASTS[s.cause]?.how || ''}</p>` : ''}
+    <div class="stats"><div><b>${clock(s.clock)}</b><span>time</span></div><div><b>${s.level}</b><span>level</span></div><div><b>${num(s.kills)}</b><span>sent home</span></div><div><b>${s.eventsDone}</b><span>events</span></div></div>
+    ${Object.keys(s.finds).length ? `<div class="bag">${Object.entries(s.finds).sort((a, b) => FINDS[b[0]].rare - FINDS[a[0]].rare || b[1] - a[1]).slice(0, 14).map(([k, n]) => `<span class="r${FINDS[k].rare}">${icon(k)}<b>${n}</b></span>`).join('')}</div>` : ''}</div>
+    <div class="part"><div class="purse"><strong>${icon('ember')}+${num(b.total * (doubled ? 2 : 1))}<small>embers</small></strong><p>${[...paid, ...(doubled ? [['Ad bonus', b.total]] : [])].map(l => `<span>${l[0]} <b>${num(l[1])}</b></span>`).join('')}</p>${ad ? `<button class="btn gold" id="dbl">${icon('ad')}Watch an ad for +${num(b.total)}</button>` : ''}</div>
+    ${b.came ? `<div class="due"><canvas data-f="${b.came}"></canvas><div><strong>${FOLK[b.came].name} moves in</strong><p>${FOLK[b.came].gift}</p></div></div>` : ''}
+    ${b.relics.length ? `<div class="found">${b.relics.map(k => `${icon(k)}<span><b>${RELICS[k].name}</b> can now appear in your runs</span>`).join('')}</div>` : ''}
+    ${b.deeds.length ? `<div class="found won">${icon('trophy')}<span><b>${b.deeds.length === 1 ? 'Achievement' : `${b.deeds.length} achievements`}:</b> ${b.deeds.slice(0, show).map(([name, k]) => `${name} ${'★'.repeat(k)}`).join(', ')}${b.deeds.length > show ? ` and ${b.deeds.length - show} more` : ''}</span></div>` : ''}
+    ${news.length ? `<p class="how">${news.join(' ')}</p>` : ''}</div>
+    <div class="row act"><button class="btn" id="home">Home</button>${open ? `<button class="btn hot" id="on">Travel on</button>` : `<button class="btn hot" id="again">Play again</button>`}</div></div>`, 'dim');
+    ui.querySelectorAll('[data-f]').forEach(c => portrait(c.dataset.f, c)); on('#dbl', async () => { if (adBusy || doubled) return; adBusy = true; const ok = await ads.rewarded(); adBusy = false; if (ok) { doubled = run.watched = true; save.embers += b.total; store(); audio.play('chest'); } draw(); });
+    // A full-screen ad may follow a score screen but never lead straight into a run, so it always ends at home.
+    const leave = async next => { if (adBusy) return; adBusy = true; const shown = !run.watched && s.t > 90 && await ads.between(); adBusy = false; shown ? title() : next(); }; on('#home', () => leave(title)); on('#on', () => { if (waits) keepTrip(); roadsOn(() => leave(title)); }); on('#again', () => leave(() => start(run.daily ? { ...run, seed: daily().seed, hero: daily().hero, mods: daily().mods } : { ...run, hero: save.hero, trial: false, seed: (Math.random() * 2 ** 32) >>> 0, night }))); }; draw();
+}
+
+// ---- loop ----
+// Level-ups, boss kills and heavy blows slow the fight for a moment. Everything here runs in real time.
+const BOOM = 1.12; let moment = null, stopT = 0;
+const pace = m => !m ? 1 : { level: .05 + .95 * (1 - Math.min(1, m.t / .34)) ** 2, boss: m.t < .1 ? 0 : m.t < BOOM ? .07 : Math.min(1, .2 + (m.t - BOOM) * .75), ramp: Math.min(1, .08 + (m.t / .6) ** 1.5), stop: .04 }[m.k];
+function stamp(html, cls) { const e = $('#stamp'); e.className = ''; e.innerHTML = html; void e.offsetWidth; e.className = 'on ' + cls; }
+function flash() { if (view.gentle) return; const e = $('#flash'); e.className = ''; void e.offsetWidth; e.className = 'on'; }
+function direct(dt) {
+  stopT -= dt; crowdT -= dt; const m = moment; if (!m) return; const was = m.t, at = t => was < t && m.t >= t; m.t += dt;
+  if (m.k === 'level') {
+    if (was === 0) { view.event({ k: 'level' }); audio.hit('level', .85); }
+    if (m.t > .62) { moment = null; next(); }
+  } else if (m.k === 'boss') {
+    if (at(BOOM)) {
+      const king = m.last, story = !!sim.story; audio.hit('slain'); audio.hit('quakeboom', 1, .8); audio.hit('debris', .9, .85, .3); buzz([90, 50, 160]); if (!king) { audio.hit('fanfare', 1, 1, .45); sim.felled(m.x, m.z); }
+      else if (!story) { for (const e of sim.enemies) { const d = Math.hypot(e.x - m.x, e.z - m.z) || 1; view.event({ k: 'kill', x: e.x, z: e.z, r: Math.min(1.3, e.r), type: e.type, a: e.a, kx: (e.x - m.x) / d * 3, kz: (e.z - m.z) / d * 3 }); } sim.enemies.length = sim.eshots.length = sim.teles.length = 0; }
+      flash(); stamp(`<b>${ENEMIES[m.type].name}</b><i>${m.type === 'twin' ? 'are' : 'is'} warm again${king ? sim.stage > 1 ? `. ${sim.place} is safe.` : '. The night is over.' : ''}</i>`, 'fell');
+    }
+    if (m.t > BOOM + 1.05 && !sim.over) { hud.classList.remove('cine'); moment = null; } else if (m.t > BOOM + 2.4) hud.classList.remove('cine');
+  } else if (m.t > (m.k === 'ramp' ? .58 : m.for)) moment = null;
+}
+// Called for each thing that happened in the fight, to see if it deserves a moment.
+function notice(e) {
+  if (e.k === 'kill' && e.r > 1.4) { moment = { k: 'boss', t: 0, type: e.type, last: e.last, x: e.x, z: e.z }; hud.classList.add('cine'); $('#stamp').className = ''; $('#beast').hidden = true; audio.hit('heavy', 1, .8); audio.hit('doom', 1, 1, .06); audio.duck(.12, BOOM + .5, 1.2); }
+  else if (e.k === 'power') halt(.075);
+  else if (stopT < 0 && ((e.k === 'kill' && e.r > .7) || (e.k === 'barrel' && near(e, 11)))) halt(.055);
+  // Many falling at once is one big blow, not many small ones.
+  if (e.k === 'kill') { if (sim.t - crowd.t > .14) { crowd.t = sim.t; crowd.n = 0; } if (++crowd.n === 6 && crowdT < 0) { crowdT = 1.4; audio.hit('crowd', .9, .95 + Math.random() * .1, 0, e); view.jar(.32, e); if (stopT < 0) halt(.05); buzz(25); } }
+  const ms = e.k === 'kill' ? (e.r > 1.4 ? 120 : e.r > .7 ? 30 : 0) : e.k === 'barrel' || e.k === 'stomp' ? (near(e, 12) ? 40 : 0) : BUZZ[e.k]; if (ms) buzz(ms);
+}
+// How long the phone buzzes, in thousandths of a second.
+const BUZZ = { hurt: 35, douse: 20, power: 60, build: 15, broken: 60, slam: 18, relight: 80 }, crowd = { n: 0, t: -1 }, near = (e, r) => Math.hypot(e.x - sim.hero.x, e.z - sim.hero.z) < r; let crowdT = 0;
+const halt = t => { stopT = 1.2; moment ||= { k: 'stop', t: 0, for: t }; };
+let last = 0, endT = 0, idle = 0; // idle: how long the fight has been standing still behind a menu. A picture that no longer changes is not drawn again, which saves battery.
+export function tick(dt, draw = true) {
+  const real = dt; if (state === 'pick') { if ((picked.t -= dt) <= 0) { const p = picked; picked = null; p.go(); } }
+  if (state === 'play') { direct(dt); if (state === 'play') { dt *= pace(moment); const [x, z] = move(); if (!sim.over && dt > 0) sim.step(dt, x, z);
+    for (const e of sim.ev) { if (e.k !== 'level') view.event(e); if (e.k === 'level' || (e.k === 'kill' && e.r > 1.4)) view.glee = 1.5; if (e.k === 'slide' && !save.slid && !sim.trip) { save.slid = 1; store(); toast('The otter cat knocks small monsters over', 3); } audio.play(e.k, e); notice(e); if (e.k === 'wave') { waveArrows = 3.5; }  if (e.k === 'eventEnd') { toast(EVENT_END[e.type][e.ok ? 0 : 1], 1.6); if (e.ok) audio.hit('level', .6, 1.12); } if (e.k === 'arrive') { toast(`${FOLK[e.id].name} found the fire`, 2.4); audio.play('chest'); } if (e.k === 'find') told.push(e); if (e.k === 'stone' && e.kind !== 'wish' && e.kind !== 'box') toast({ dare: 'Champions come', crow: 'Danger rises', pond: 'One find doubled' }[e.kind], 1.8); if (e.k === 'dared') toast('Dare won', 1.8); if (e.k === 'bold') toast('The night grows bolder', 2.2); if (e.k === 'champ') toast(`${CHAMPS[e.champ]} ${ENEMIES[e.type].name.toLowerCase()}`, 1.6); if (e.k === 'broken') toast(TOWERS[e.type].name + ' destroyed', 1.6); if (e.k === 'grave' && sim.t < 40) toast('The graves open', 1.6); } sim.ev.length = 0;
+    waveArrows -= dt; drawHud(real);
+    if (sim.over) { drop(); endT += real; if (sim.over === 'win' && sim.story) { sim.leave(dt); if (endT > 2.8 || endT > .6 && !moment) hud.classList.add('bye'); } if (endT > (sim.over === 'win' ? 5.2 : 1.2)) { endT = 0; sim.over === 'win' ? results() : fallen(); } } else { endT = 0; if (!moment || moment.k === 'ramp' || moment.k === 'stop') { if (sim.pending > 0) { moment = { k: 'level', t: 0 }; drop(); audio.duck(.45, .7, 1); } else if (sim.pendingRelic > 0 || sim.pendingRoad > 0) next(); } } } }
+  if (state === 'veil' && sim.over === 'win' && sim.story) sim.leave(dt);
+  if (state === 'scene') { tale.off += real; if (tale.from > 0) tale.from -= real; if (tale.put && (tale.due -= real) <= 0) { const f = tale.put; tale.put = null; f(); } if (tale.out > 0 && (tale.out -= real) <= 0) { tale.out = 0; tale.close(); } }
+  if (state === 'scene' && tale.need && (tale.t += real) > tale.need && (tale.mid || !view.stage?.busy || tale.t > tale.need + 20) && (tale.rest += real) > tale.pause) tale.step();
+  if (state === 'scene' && tale.wait && (!view.stage?.moving || (tale.wait += real) > 6)) tale.step();
+  if (state === 'scene' && tale.hush && view.stage && !view.stage.busy && (tale.hush += real) > 1.9) tale.step(); if (state === 'pause' || state === 'cards' || state === 'pick') idle += real; else idle = 0; if (!draw || ((state === 'sheet' || idle > .6) && !redraw)) return; redraw = false; const aim = state === 'scene' ? tale.look : null, isTitle = state === 'title' || state === 'village' || state === 'sheet'; const m = moment, boss = m?.k === 'boss' && m.t < BOOM + (m.last ? 3.6 : .7); view.render(sim, state === 'play' || isTitle || state === 'results' || state === 'veil' || state === 'scene' && !tale.mid ? dt : 0, { real, moment: !!m && m.k !== 'ramp', look: boss ? m : aim, zoom: calm ? 0 : boss ? .8 : aim ? .45 : 0, title: isTitle, village: state === 'village', near: state === 'play' ? reach() : null, sel: state === 'play' && !sim.over ? sim.siteNear() : null, spot: state === 'meet' ? spot : null, waveArrows, mute: !!view.stage || state === 'scene', safe: view.stage ? tale.free : null, guide: state === 'play' ? guide : null, spot2: state === 'play' && run.tut?.i === 0 ? run.tut.spot : null, canBuild: state === 'play' && !!siteAt && !siteAt.tower && KINDS.some(k => sim.wood >= sim.towerCost(k)), top: innerHeight < 520 ? 100 : 170, side: edge, bottom: innerHeight < 520 ? 60 : big() ? 130 : 300 });
+  audio.ear.x = view.focus.x; audio.ear.z = view.focus.z; if (state === 'play') for (const e of view.treads) audio.play('tread', e); view.treads.length = 0;
+  if (view.stepped) { view.stepped = false; if (state === 'play') audio.play('step'); } if (view.landed) { view.landed = false; if (state === 'play') audio.play('land'); }
+}
+const reach = () => sim.siteNear()?.tower;
+let fpsN = 0, fpsT = 0;
+// Menus never need more than 60 pictures a second, however fast the screen is.
+function frame(now) { requestAnimationFrame(frame); const ms = now - last; const top = state === 'play' ? save.fps : Math.min(save.fps || 60, 60); if (ms < 4 || (top && ms < 1000 / top - 3)) return; last = now; if (save.showFps && (fpsN++, now - fpsT > 500)) { txt($('#fps'), Math.round(fpsN * 1000 / (now - fpsT)) + ' FPS'); fpsN = 0; fpsT = now; } if (document.hidden || adBusy) return; const dt = Math.min(.05, ms / 1000); if (state === 'play') view.quality(Math.min(ms, 60)); tick(dt); audio.music(scene(), { soft: state === 'pause' || state === 'cards' || state === 'pick' || state === 'meet', night: sim.t / 360 }); }
+addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'play' && !sim.over) pause(); audio.hush(true); } else audio.hush(false); });
+// The Android app's back button. Returns false on the title screen, where back leaves the game.
+window.hthBack = () => { if (state === 'title' || state === 'boot') return false; if (adBusy) return true; if (state === 'play') { if (!sim.over) pause(); } else if (state === 'pause') resume(); else if (state === 'scene') tale.skip(); else if (state === 'results') $('#home')?.click(); else if (state === 'sheet' || state === 'village') $('#back') ? $('#back').click() : title(); return true; };
+$('#pause').innerHTML = icon('pause'); $('#dash .i').innerHTML = icon('dash'); $('#pause').addEventListener('click', () => { if (state === 'play' && !sim.over) pause(); });
+
+// Lets the browser draw once, so the loading bar can move between the long steps.
+const breathe = () => new Promise(r => { let t = setTimeout(r, 90); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); }), L = window.hthLoad;
+async function boot() {
+  hook(count, settle, helped, busy); L.tell(.1); await breathe();
+  try { view = new View($('#gl'), $('#fx')); } catch (e) { console.error(e); L.stop('This game needs WebGL, which this browser has turned off.'); return; }
+  upgrade(); setSeason(save.season); dress(); apply(); ads.init({ pause: () => audio.hush(true), resume: () => audio.hush(false) }); L.tell(.6); await breathe(); title(); view.prepare();
+  audio.unlock(); // plays at once where that is allowed (the app); a browser waits for the first tap
+  if (location.hash === '#test') window.HTH = { tick, build, put, scene, audio, get moment() { return moment; }, get mood() { return mood; }, get run() { return run; }, start, tutorial, results, cards, next, relicPick, roadPick, relics, deeds, settings, fallen, title, heroes, camp, tasks, get sim() { return sim; }, set sim(s) { sim = s; }, get state() { return state; }, view, save, get tale() { return tale; } }; else { tick(0); last = performance.now(); requestAnimationFrame(frame); }
+  L.tell(1); L.done();
+}
+boot();
