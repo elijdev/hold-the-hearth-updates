@@ -3,12 +3,13 @@ import { View, TINTS } from './view.js';
 import { SPOOKS, spookStill } from './spook.js';
 import { T, enemyGeo, folkGeo } from './models.js';
 import { heroPicture } from './hero.js';
-import { still, posed } from './kit.js';
+import { still, posed, peek as through } from './kit.js';
 import * as motion from './motion.js';
 import { GUESTS, RUN, TOWERS, TOWER_MAX, PATHS, SKILLS, POWERS, RELICS, BEASTS, LESSONS, OMENS, EVENTS, MEDALS, WEAPONS, PASSIVES, HEROES, CAMP, MODS, TASKS, TASK_REWARD, CHEST, BOOST_WOOD, ENEMIES, ENDS, EVENT_END, FOLK, COATS, THEMES, GUEST_T, SEASONS, setSeason, BONDS, ROADS, CHAMPS, LOCALS, LOOK, TRIP, GIFTS, FINDS, RARE, STONES } from './data.js';
 import { save, store, daily, mergeMods, roll, bank, relicPool, relicProgress, bankStory, nextFolk, guest, hook } from './save.js';
 import { DEEDS, STARS, stars, rank, nextRank, settle, count } from './deeds.js';
 import { today } from './rng.js';
+import * as board from './board.js';
 import { evening, busy, helped, heard, amount, hides, catAt, REWARD, FRONT } from './evenings.js';
 import { audio } from './audio.js';
 import { ads } from './ads.js';
@@ -100,18 +101,27 @@ function lesson(o) {
   screen(`<div class="panel"><h2>${L.title}</h2>${L.items.map(([i, n, d]) => `<div class="les"><span class="ic">${icon(i)}</span><div><b>${n}</b><br>${d}</div></div>`).join('')}<button class="btn hot" id="go">Play</button></div>`, 'dim'); on('#go', () => { save.lesson = save.learn; store(); start(o); });
 }
 function dailyInfo(d) {
-  screen(`<div class="panel"><h2>Tonight's run</h2><p style="margin:0">Everyone who plays today gets this same map, hero and rules. Your best score counts.</p>
+  screen(`<div class="panel"><h2>Tonight's run</h2><p style="margin:0">Everyone who plays today gets this same map, hero, relics and rules. Your best score counts.</p>
   <div class="row medals">${MEDALS.map(([n, need]) => `<div class="${(save.daily.medals || []).includes(n) ? 'got' : ''}"><b>${n}</b>${num(need)}</div>`).join('')}</div>
   <div><b>${mapOf(d.seed).name}</b><br>${mapOf(d.seed).desc}</div>
   <div class="ln"><span>Hero</span><b>${HEROES[d.hero].name}, ${WEAPONS[HEROES[d.hero].weapon].name}</b></div>${d.mods.map(m => `<div><b>${MODS[m].name}</b><br>${MODS[m].desc}</div>`).join('')}
+  ${!board.open() ? '' : board.joined() ? `<div class="item seat"><div><strong>${board.me()}</strong><p>Your name on the leaderboard</p></div><button class="btn" id="ranks">Leaderboard</button></div>` : `<div class="item seat"><div><strong>Leaderboard</strong><p>Join to see your place. You get a made-up name.</p></div><button class="btn" id="join">Join</button></div>`}
   <div class="row"><button class="btn" id="back">Back</button><button class="btn hot" id="go">Play</button></div></div>`, 'dim');
+  on('#ranks', () => ranks(() => dailyInfo(d))); on('#join', () => { board.join(); audio.play('chest'); dailyInfo(d); });
   on('#back', title); on('#go', () => start({ daily: true, night: 1, hero: d.hero, seed: d.seed, mods: d.mods }));
+}
+// The leaderboard. back: what the way out does. ago: 0 is today, -1 yesterday.
+function ranks(back, ago = 0) {
+  const day = today(ago), line = (q, n) => `<li class="${q.me ? 'me' : ''}"><b>${n}</b><span>${board.nameOf(q.name)}</span><strong>${num(q.score)}</strong></li>`;
+  sheet('Leaderboard', `<div class="tabs" role="tablist">${[[0, 'Today'], [-1, 'Yesterday']].map(([n, t]) => `<button role="tab" aria-selected="${n === ago}" class="${n === ago ? 'on' : ''}" data-ago="${n}">${t}</button>`).join('')}</div><div id="ranks"><p class="lead">Asking who played.</p></div>${board.joined() ? `<div class="item seat"><div><strong>${board.me()}</strong><p>Your name. A new one shows after your next run.</p></div><button class="btn" id="name">New name</button></div><div class="item seat"><div><p>Leave the leaderboard. Scores you already sent stay up to five weeks.</p></div><button class="btn" id="leave">Leave</button></div>` : ''}`, '');
+  const old = $('#back'), out = old.cloneNode(true); old.replaceWith(out); out.addEventListener('click', () => { audio.play('tap'); state = 'title'; back(); }); on('[data-ago]', b => ranks(back, +b.dataset.ago)); on('#name', () => { board.rename(); ranks(back, ago); }); on('#leave', () => { board.leave(); state = 'title'; back(); });
+  const box = $('#ranks'); board.board(day).then(v => { if (box.isConnected) box.innerHTML = v.top.length ? `<p class="lead">${ago ? 'This is how it ended' : 'Same map, same hero, same rules'}. ${v.all === 1 ? 'One player' : `${num(v.all)} players`}.</p><ol class="ranks">${v.top.map((q, i) => line(q, i + 1)).join('')}${v.me && !v.top.some(q => q.me) ? `<li class="gap" aria-hidden="true">···</li>${line({ ...v.me, me: true }, num(v.me.place))}` : ''}</ol>` : `<p class="lead">${ago ? 'Nobody played on that day.' : 'Nobody yet. The first place is free.'}</p>`; }).catch(() => { if (box.isConnected) box.innerHTML = '<p class="lead">The leaderboard can\'t be reached right now. You can play without it.</p>'; });
 }
 // Every rewarded ad outside a fight goes through here. fn runs only if the ad was watched.
 const watch = async fn => { if (adBusy) return; adBusy = true; const ok = await ads.rewarded(); adBusy = false; if (ok) { audio.play('chest'); fn(); } return ok; };
 function sheet(name, body, chip = emberChip()) { state = 'sheet'; screen(`<div class="in"><div class="hd"><h2>${name}</h2><div style="display:flex;gap:10px">${chip}<button class="btn" id="back">Back</button></div></div>${body}</div>`, 'sheet'); on('#back', title); }
 let port; const POSE = { twin: ['idle', .3], grudge: ['idle', .3], queen: ['idle', .3], brute: ['idle', .3], matron: ['raise', .5] };
-const unlit = fn => { const d = light.deep.value; light.deep.value = 0; fn(); light.deep.value = d; }; // pictures are taken by day
+const unlit = fn => { const d = light.deep.value, w = through.value.w; light.deep.value = through.value.w = 0; fn(); light.deep.value = d; through.value.w = w; }; // pictures are taken by day, and nothing in them dissolves around the hero
 function portrait(id, cv) { // one small renderer draws each hero and monster picture once
   if (!port) { const r = new T.WebGLRenderer({ alpha: true, antialias: true, canvas: document.createElement('canvas') }); r.setSize(320, 280, false); const s = new T.Scene(); s.add(new T.HemisphereLight(0xffffff, 0x95b9bb, 2.2)); const l = new T.DirectionalLight(0xffe0b0, 2.4); l.position.set(3, 5, 5); s.add(l); port = { r, s, m: still(), c: new T.PerspectiveCamera(30, 320 / 280, .1, 80), cache: {} }; }
   if (id === 'otter' && !port.cache.otter) {
@@ -195,7 +205,7 @@ function tasks() {
 
 // ---- a run ----
 function start(o) {
-  run = { ...o, trip: null, watched: false, reroll: false, paths: {} }; const boost = !o.daily && save.boost ? BOOST_WOOD : 0; if (boost) { save.boost = false; store(); } sim = new Sim({ seed: o.seed, hero: o.hero, night: o.night, skill: save.skill, learn: o.daily ? 9 : save.learn, boost, relics: relicPool(), camp: o.daily ? {} : save.camp, folk: o.daily ? [] : save.folk, guest: guest() || '', weapon: o.daily || !lives('osk') ? '' : save.weapon, theme: o.daily || !lives('wil') ? '' : save.land, mods: mergeMods(o.mods) }); view.setRun(sim, o.seed); begin(o, sim.map.name);
+  run = { ...o, trip: null, watched: false, reroll: false, paths: {} }; const boost = !o.daily && save.boost ? BOOST_WOOD : 0; if (boost) { save.boost = false; store(); } sim = new Sim({ seed: o.seed, hero: o.hero, night: o.night, skill: save.skill, learn: o.daily ? 9 : save.learn, boost, relics: o.daily ? Object.keys(RELICS) : relicPool(), camp: o.daily ? {} : save.camp, folk: o.daily ? [] : save.folk, guest: guest() || '', weapon: o.daily || !lives('osk') ? '' : save.weapon, theme: o.daily || !lives('wil') ? '' : save.land, mods: mergeMods(o.mods) }); view.setRun(sim, o.seed); begin(o, sim.map.name); if (o.daily) board.begin(today());
 }
 // Everything on screen that a run starts with, for a first night and for every later village.
 function begin(o, name) {
@@ -349,12 +359,12 @@ function tally() {
   const m = run.map, won = sim.over === 'win', old = !!save.story[m.id]?.won; (save.story[m.id] ||= { stars: [], won: false }).tried = true; const stars = earned(sim, m), b = bankStory(sim, m, stars), next = nextMap(STORY, m.id); moment = null; hud.classList.remove('cine'); $('#stamp').className = ''; hud.hidden = true; homeStick(); ads.play(false); css(el.vig, 'opacity', 0);
   const show = after => { state = 'results'; if (won) audio.hit('level', .7, 1.1); screen(`<div class="panel"><h2>${won ? m.name : sim.over === 'quit' ? 'Map left' : sim.over === 'hearth' ? 'The hearth went out' : 'You need a rest'}</h2>${won ? `<div class="sky">${heaven(m)}</div>` : `<p class="how">${ENDS[sim.cause] || ''} ${BEASTS[sim.cause]?.how || 'Try again, the night is not over.'}</p>`}<div class="goals">${m.goals.map((g, i) => `<p class="${b.stars[i] ? 'on' : ''}"><i>★</i><span>${goalText(g)}</span>${b.fresh[i] ? '<b>New</b>' : ''}</p>`).join('')}</div>${b.lines.map(l => `<div class="ln"><span>${l[0]}</span><b>+${l[1]}</b></div>`).join('')}${b.thanks ? `<p class="how">${FOLK[b.thanks].name} is waiting for you by the fire at home.</p>` : ''}<div class="row act"><button class="btn" id="home">Story</button><button class="btn" id="re">Again</button>${won && next ? '<button class="btn hot" id="on">Next</button>' : ''}</div></div>`, after === true ? 'dim after' : 'dim');
     const leave = async go => { if (adBusy) return; adBusy = true; const shown = won && settled() && !run.watched && sim.t > 90 && await ads.between(); adBusy = false; shown ? atlas(m.id) : go(); }; on('#home', () => leave(() => atlas((won && next || m).id))); on('#re', () => leave(() => enter(m, !won))); on('#on', () => leave(() => { const go = () => { atlas(next.id); brief(next); }; m.bridge ? bridge(m, () => curtain(go)) : go(); })); };
-  if (won && m.after?.length) act3(m, m.after, m.afterSet || m.set, m.afterStart, next ? () => show(true) : () => theEnd(show), !old, null, true); else if (won && !next) theEnd(show); else show();
+  if (won && m.after?.length) act3(m, m.after, m.afterSet || m.set, m.afterStart, next ? () => show(true) : m.bridge ? () => bridge(m, () => theEnd(show)) : () => theEnd(show), !old, null, true); else if (won && !next) theEnd(show); else show();
 }
 // After the last map of the story: the stars that came back, who made the game, and what is still to do.
 function theEnd(then) {
   const n = mapsOf(STORY), got = starSum(save, n), all = n.length * 3; state = 'sheet';
-  screen(`<div class="fin"><div class="heavens">${SKIES.map((S, c) => picture(S, STORY[c].maps.flatMap(q => three(q.id)), S.at.map((_, i) => .3 + c * .4 + i * .06), false)).join('')}</div><div class="fin-t"><h2>The end</h2><p>Three fires were left. ${got < all ? `You have lit ${got} stars since then. ${all - got} are still waiting.` : 'Now every star is burning again.'}</p>${creditsHtml()}<p>Thank you for keeping the fire.</p><button class="btn hot" id="back">Go on</button></div></div>`, 'dim fine'); on('#back', then);
+  screen(`<div class="fin"><div class="heavens">${SKIES.map((S, c) => picture(S, STORY[c].maps.flatMap(q => three(q.id)), S.at.map((_, i) => .3 + c * .4 + i * .06), false)).join('')}</div><div class="fin-t"><h2>The end</h2><p>Three fires were left. ${got < all ? `You have lit ${got} stars since then. ${all - got} are still waiting.` : 'Together, you lit them all again.'}</p>${creditsHtml()}<p>Thank you for keeping the fire.</p><button class="btn hot" id="back">Go on</button></div></div>`, 'dim fine'); on('#back', then);
 }
 const OTTER_NAME = 'Otter cat';
 function toast(t, s = 2.2) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); toastT = s; }
@@ -504,14 +514,15 @@ function fallen() { // one revive per run, by ad or by embers
 function results() {
   if (run.map) return tally();
   moment = null; hud.classList.remove('cine'); $('#stamp').className = '';
-  state = 'results'; hud.hidden = true; homeStick(); ads.play(false); css(el.vig, 'opacity', 0); const b = bank(sim, run.daily), won = sim.over === 'win', s = sim;  if (b.unlocked) night = b.unlocked; let doubled = false;
+  state = 'results'; hud.hidden = true; homeStick(); ads.play(false); css(el.vig, 'opacity', 0); const ranked = run.daily && board.open() ? board.joined() ? board.finish(sim) : false : null, b = bank(sim, run.daily), won = sim.over === 'win', s = sim;  if (b.unlocked) night = b.unlocked; let doubled = false;
   // A won night opens the road. A journey that is already waiting is only replaced when the player travels on from here.
   const trip = !!run.trip, waits = !trip && won && !run.daily && save.trip?.stage, open = won && !run.daily; if (open && !waits) keepTrip(); else if (trip && !won) { save.trip = null; store(); }
   // Where the embers came from. Tasks are put together, so the list stays short.
   const paid = b.lines.filter(l => !l[0].startsWith('Task: ')), jobs = b.lines.filter(l => l[0].startsWith('Task: ')); if (jobs.length) paid.push([jobs.length === 1 ? 'Task' : `${jobs.length} tasks`, jobs.reduce((a, l) => a + l[1], 0)]);
   const news = [b.thanks ? `${FOLK[b.thanks].name} is waiting for you by the fire.` : '', !trip && (b.came || !guest()) && nextFolk() ? `Tomorrow: ${FOLK[nextFolk()].soon}.` : !trip && guest() ? `${FOLK[guest()].name} is still out there. Last until ${clock(GUEST_T)} to guide them in.` : '', waits ? `A journey waits at village ${waits}. Travelling on from here replaces it.` : open ? 'The next village needs help, now or later.' : ''].filter(Boolean), show = trip ? 1 : 2;
+  let place = 'Looking for your place on the leaderboard.'; if (ranked) ranked.then(v => { place = !v ? 'This run could not be counted on the leaderboard. Are you online?' : v.kept ? `Place ${num(v.place)} of ${num(v.all)} today` : `Your best today is still ${num(v.score)}. Place ${num(v.place)} of ${num(v.all)}`; const e = ui.querySelector('.place'); if (e) { e.textContent = place; motion.nudge(e, 1.04); } });
   const draw = () => { const ad = !doubled && ads.canReward() && b.total > 0; screen(`<div class="panel end"><h2>${won ? trip ? `${s.place} is safe` : 'Dawn breaks' : s.over === 'hearth' ? 'The hearth went out' : s.over === 'quit' ? trip ? 'Journey ended' : 'Run ended' : 'You need a rest'}</h2>
-    <div class="part pals">${b.score < 1e5 ? `<canvas data-f="${s.heroId}"></canvas><canvas data-f="otter"></canvas>` : ''}<div class="score">${num(b.score)}<small>${trip ? `Village ${s.stage}. ${b.record ? 'Your farthest yet' : `Farthest saved: ${b.far}`}` : b.record ? 'New best score' : 'Best ' + num(save.best)}${b.unlocked ? `. Night ${b.unlocked} unlocked` : ''}</small></div>${!won && ENDS[s.cause] ? `<p class="how">${ENDS[s.cause]} ${BEASTS[s.cause]?.how || ''}</p>` : ''}
+    <div class="part pals">${b.score < 1e5 ? `<canvas data-f="${s.heroId}"></canvas><canvas data-f="otter"></canvas>` : ''}<div class="score">${num(b.score)}<small>${trip ? `Village ${s.stage}. ${b.record ? 'Your farthest yet' : `Farthest saved: ${b.far}`}` : b.record ? 'New best score' : 'Best ' + num(save.best)}${b.unlocked ? `. Night ${b.unlocked} unlocked` : ''}</small></div>${ranked === null ? '' : `<p class="place">${ranked ? place : 'Join the leaderboard before your next run to see your place.'}</p>`}${!won && ENDS[s.cause] ? `<p class="how">${ENDS[s.cause]} ${BEASTS[s.cause]?.how || ''}</p>` : ''}
     <div class="stats"><div><b>${clock(s.clock)}</b><span>time</span></div><div><b>${s.level}</b><span>level</span></div><div><b>${num(s.kills)}</b><span>sent home</span></div><div><b>${s.eventsDone}</b><span>events</span></div></div>
     ${Object.keys(s.finds).length ? `<div class="bag">${Object.entries(s.finds).sort((a, b) => FINDS[b[0]].rare - FINDS[a[0]].rare || b[1] - a[1]).slice(0, 14).map(([k, n]) => `<span class="r${FINDS[k].rare}">${icon(k)}<b>${n}</b></span>`).join('')}</div>` : ''}</div>
     <div class="part"><div class="purse"><strong>${icon('ember')}+${num(b.total * (doubled ? 2 : 1))}<small>embers</small></strong><p>${[...paid, ...(doubled ? [['Ad bonus', b.total]] : [])].map(l => `<span>${l[0]} <b>${num(l[1])}</b></span>`).join('')}</p>${ad ? `<button class="btn gold" id="dbl">${icon('ad')}Watch an ad for +${num(b.total)}</button>` : ''}</div>

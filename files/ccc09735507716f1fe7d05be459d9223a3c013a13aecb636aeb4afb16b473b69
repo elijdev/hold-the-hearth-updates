@@ -1,0 +1,53 @@
+// One place for every ad. Pick a provider in index.html:
+//   window.HTH_ADS = { provider: 'crazygames' }            uses their SDK (the only ads they allow)
+//   window.HTH_ADS = { provider: 'adsense', client: 'ca-pub-…', test: true }   for your own website
+//   window.HTH_ADS = { provider: 'demo' }                  placeholder card, earns nothing
+//   window.HTH_ADS = { provider: 'app' }                   the ads of the iPhone or Android app
+//   window.HTH_ADS = { provider: 'none' }                  no ads, reward buttons are hidden
+const cfg = window.HTH_ADS || { provider: 'none' };
+let ready = false, failedAt = -1e9, lastMid = performance.now(), hooks = { pause() {}, resume() {} };
+const script = (src, attrs = {}) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = true; for (const k in attrs) s.setAttribute(k, attrs[k]); s.onload = ok; s.onerror = no; document.head.append(s); });
+const timeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+
+const providers = {
+  none: { init: async () => { throw 0; } },
+  demo: {
+    init: async () => {},
+    show: kind => new Promise(done => {
+      const el = document.createElement('div'); el.className = 'demoad'; let n = 3;
+      el.innerHTML = `<div><b>Test ad</b><p>A real ${kind === 'rewarded' ? 'rewarded video' : 'video ad'} plays here once the game is on an ad network.</p><span>3</span></div>`;
+      document.body.append(el); hooks.pause(); const t = setInterval(() => { el.querySelector('span').textContent = --n; if (n <= 0) { clearInterval(t); el.remove(); hooks.resume(); done(true); } }, 1000);
+    }),
+  },
+  // The iPhone and Android apps bring their own ads and offer them as window.hthAds. The iPhone build looks for this very line.
+  app: {
+    init: async () => { if (!window.hthAds) throw new Error('no ads in this app'); await window.hthAds.init(); },
+    show: async kind => { hooks.pause(); try { return !!await window.hthAds.show(kind === 'rewarded' ? 'rewarded' : 'midgame'); } finally { hooks.resume(); } },
+  },
+  crazygames: {
+    init: async () => { await timeout(script('https://sdk.crazygames.com/crazygames-sdk-v3.js'), 6000); await timeout(window.CrazyGames.SDK.init(), 6000); if (window.CrazyGames.SDK.environment === 'disabled') throw new Error('not on CrazyGames'); },
+    show: kind => new Promise(done => window.CrazyGames.SDK.ad.requestAd(kind === 'rewarded' ? 'rewarded' : 'midgame', { adStarted: () => hooks.pause(), adFinished: () => { hooks.resume(); done(true); }, adError: () => { hooks.resume(); done(false); } })),
+    play: on => { const g = window.CrazyGames.SDK.game; on ? g.gameplayStart() : g.gameplayStop(); },
+  },
+  adsense: {
+    init: async () => {
+      window.adsbygoogle = window.adsbygoogle || []; window.adBreak = window.adConfig = o => window.adsbygoogle.push(o);
+      await timeout(script('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(cfg.client), { crossorigin: 'anonymous', 'data-ad-frequency-hint': '120s', ...(cfg.test ? { 'data-adbreak-test': 'on' } : {}) }), 6000);
+      window.adConfig({ preloadAdBreaks: 'on', sound: 'on' });
+    },
+    show: kind => new Promise(done => {
+      let seen = false; const o = { name: kind, beforeAd: () => hooks.pause(), afterAd: () => hooks.resume(), adBreakDone: () => done(kind === 'rewarded' ? seen : true) };
+      window.adBreak(kind === 'rewarded' ? { type: 'reward', ...o, beforeReward: show => show(), adDismissed() {}, adViewed: () => { seen = true; } } : { type: 'next', ...o });
+    }),
+  },
+};
+const P = providers[cfg.provider] || providers.none;
+export const ads = {
+  init(h) { hooks = h; return P.init().then(() => { ready = true; }).catch(() => { ready = false; }); },
+  // Reward buttons only appear when an ad is likely to be there.
+  canReward: () => ready && performance.now() - failedAt > 120000,
+  async rewarded() { if (!ready) return false; const ok = await P.show('rewarded').catch(() => false); if (ok) lastMid = performance.now(); else failedAt = performance.now(); return ok; },
+  // At most one between-run ad every three minutes.
+  async between() { if (!ready || performance.now() - lastMid < 180000) return false; lastMid = performance.now(); return P.show('midgame').catch(() => false); },
+  play(on) { try { if (ready) P.play?.(on); } catch {} },
+};

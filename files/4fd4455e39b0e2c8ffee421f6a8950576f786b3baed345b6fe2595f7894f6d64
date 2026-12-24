@@ -1,0 +1,40 @@
+// The leaderboard of Tonight's run. HOST: where the scores live (worker/ in the leaderboard folder). Empty: there is no leaderboard and nothing goes online.
+// A player is a random secret on this device and a name put together from two lists. Nobody types a name, and nothing else is sent but the run itself.
+import { save, store } from './save.js';
+import { VERSION } from './version.js';
+export const HOST = 'https://three-fires-left-scores.elij-dev96.workers.dev';
+let host = HOST; export const setHost = h => { host = h; }; // for tests
+// Older apps get new versions of the game but can't reach the score keeper. APP: the first app that can, like '0.48.0'. Without HTH_APP this is the browser.
+export const APP = '0.49.0';
+const step = v => /^\d+\.\d+\.\d+$/.test(v) ? v.split('.').reduce((a, n) => a * 1000 + +n, 0) : -1;
+export const open = () => !!host && (globalThis.HTH_APP === undefined || (step(APP) > 0 && step(globalThis.HTH_APP) >= step(APP)));
+// Never change the order: the numbers are what is stored. New words go to the end (and worker.js counts them).
+const HOW = ['Sleepy', 'Warm', 'Brave', 'Quiet', 'Merry', 'Tiny', 'Cozy', 'Clever', 'Lucky', 'Muddy', 'Gentle', 'Hungry', 'Swift', 'Sunny', 'Woolly', 'Curious', 'Patient', 'Jolly', 'Snowy', 'Bold', 'Toasty', 'Humming', 'Kind', 'Starry'];
+const WHO = ['Otter', 'Badger', 'Owl', 'Hedgehog', 'Fox', 'Lantern', 'Kettle', 'Acorn', 'Mitten', 'Beetle', 'Robin', 'Ember', 'Moth', 'Bear', 'Turnip', 'Button', 'Candle', 'Goose', 'Pebble', 'Hare', 'Mushroom', 'Teapot', 'Sparrow', 'Boot'];
+export const nameOf = ([a, b, n]) => `${HOW[a] || 'Kind'} ${WHO[b] || 'Otter'} ${n}`;
+const any = n => Math.floor(Math.random() * n), pickName = () => [any(HOW.length), any(WHO.length), 1 + any(99)];
+export const joined = () => !!save.board?.secret, me = () => save.board?.name ? nameOf(save.board.name) : '';
+const hex = b => [...new Uint8Array(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+const idOf = async secret => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('three fires ' + secret))).slice(0, 24);
+export function join() { save.board = { secret: hex(crypto.getRandomValues(new Uint8Array(16))), name: pickName() }; store(); }
+export function rename() { save.board.name = pickName(); store(); }
+export function leave() { delete save.board; ticket = null; store(); }
+async function ask(path, body) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);
+  try { const r = await fetch(host + path, { signal: stop.signal, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) }), v = await r.json(); if (!r.ok) throw Object.assign(new Error(v.error || r.status), { said: v.error }); return v; } finally { clearTimeout(t); }
+}
+let ticket = null;
+// A run of the day begins: the score keeper notes the time. The run never waits for it.
+export function begin(day) { ticket = null; if (!open() || !joined()) return; const mine = ticket = { day, text: null }; mine.wait = idOf(save.board.secret).then(id => ask('/start', { day, id })).then(v => { mine.text = v.ticket; }).catch(() => {}); }
+// The run is over. Returns { place, all, score, kept }, or null when it could not be counted now.
+export async function finish(sim) {
+  const T = ticket; ticket = null; if (!T || !open() || !joined()) return null; await T.wait; if (!T.text) return null;
+  const run = { kills: sim.kills, clock: +sim.clock.toFixed(3), bosses: sim.bossKills, events: sim.eventsDone, win: sim.over === 'win', hearth: Math.max(0, Math.min(1, sim.hearth.hp / sim.hearth.max)) };
+  save.board.wait = { day: T.day, ticket: T.text, run, version: VERSION }; store(); return send();
+}
+// Sends what is still waiting. When the connection is gone it stays for the next try, when the score keeper says no it is dropped.
+export async function send() {
+  const b = save.board, w = b?.wait; if (!w || !open()) return null;
+  try { const v = await ask('/score', { ...w, secret: b.secret, name: b.name }); if (b.wait === w) delete b.wait; store(); return v; } catch (e) { if (e.said && e.said !== 'broken') { if (b.wait === w) delete b.wait; store(); } return null; }
+}
+export async function board(day) { await send(); return ask(`/board?day=${day}${joined() ? `&id=${await idOf(save.board.secret)}` : ''}`); }
