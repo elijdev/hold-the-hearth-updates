@@ -1,0 +1,88 @@
+import UIKit
+import WebKit
+
+/// Shows the game in a full-screen web view.
+final class GameController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
+    private var web: WKWebView!
+    private let light = UIImpactFeedbackGenerator(style: .light)
+    private let medium = UIImpactFeedbackGenerator(style: .medium)
+    private let heavy = UIImpactFeedbackGenerator(style: .heavy)
+
+    override var prefersStatusBarHidden: Bool { true }
+    // The joystick lies at the bottom edge, so a thumb there must not leave the game at the first swipe.
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let deep = UIColor(named: "Launch")
+        view.backgroundColor = deep
+
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(GameFiles(), forURLScheme: GameFiles.scheme)
+        config.mediaTypesRequiringUserActionForPlayback = [] // the music starts with the start screen
+        config.allowsInlineMediaPlayback = true
+        config.userContentController.add(self, name: "app")
+
+        web = WKWebView(frame: view.bounds, configuration: config)
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        web.navigationDelegate = self
+        web.isOpaque = false
+        web.backgroundColor = deep
+        web.scrollView.backgroundColor = deep
+        web.scrollView.isScrollEnabled = false // the game's own lists scroll by themselves
+        web.scrollView.contentInsetAdjustmentBehavior = .never // the game keeps clear of the camera itself, see --st in style.css
+        web.allowsLinkPreview = false
+        view.addSubview(web)
+        #if DEBUG
+        Probe.seed()
+        #endif
+        open()
+        #if DEBUG
+        Probe.run(self, web)
+        #endif
+    }
+
+    private func open() {
+        let control = web.configuration.userContentController
+        control.removeAllUserScripts()
+        control.addUserScript(WKUserScript(source: bridge(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        web.load(URLRequest(url: GameFiles.start))
+    }
+
+    /// What the page finds before its own scripts run: the app's version, vibration, and the copy of the progress.
+    private func bridge() -> String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        return """
+        (() => {
+          const app = window.webkit.messageHandlers.app, key = \(quoted(SaveCopy.key)), copy = \(quoted(SaveCopy.read()));
+          window.HTH_APP = \(quoted(version));
+          navigator.vibrate = ms => { app.postMessage({ buzz: Array.isArray(ms) ? Math.max(0, ...ms.filter((_, i) => i % 2 === 0)) : +ms || 0 }); return true; };
+          const set = Storage.prototype.setItem;
+          if (copy !== null && localStorage.getItem(key) === null) set.call(localStorage, key, copy);
+          Storage.prototype.setItem = function (k, v) { set.call(this, k, v); if (this === localStorage && k === key) app.postMessage({ save: String(v) }); };
+        })();
+        """
+    }
+
+    /// The text as JavaScript, or null.
+    private func quoted(_ text: String?) -> String {
+        guard let text, let data = try? JSONEncoder().encode(text) else { return "null" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    func pause() { web.evaluateJavaScript("window.hthPause && window.hthPause()") }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any] else { return }
+        if let save = body["save"] as? String { SaveCopy.write(save) }
+        if let ms = body["buzz"] as? Double, ms > 0 { (ms < 20 ? light : ms < 45 ? medium : heavy).impactOccurred() }
+    }
+
+    // Nothing but the game opens in here.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        decisionHandler(action.request.url?.scheme == GameFiles.scheme ? .allow : .cancel)
+    }
+
+    // iOS can end the web view's process to free memory while the game is in the background.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { open() }
+}
