@@ -2,7 +2,7 @@
 import { Otter } from './otter.js';
 import { T, chairGeo, enemyGeo, heroGeo, folkGeo, houseGeo, towerGeo, hearthGeo, treeGeo, rockGeo, postGeo, postGlass, siteGeo, graveGeo, barrelGeo, boulderGeo, cartGeo, tuftGeo, decorGeo, marshGeo, shotGeo, stoneGeo, FIGURES, PLAIN, SIZE, G } from './models.js';
 import { Hero } from './hero.js';
-import { still, scenery, alive, robed, clock, shade, hush, frame, length } from './kit.js';
+import { still, scenery, alive, robed, clock, shade, hush, frame, length, peek } from './kit.js';
 import { RUN, HEROES, TOWERS, FOLK, GUESTS, CAMP, LOOK, STONES, FINDS, WOODS, RAREC } from './data.js';
 import { move, crowd, rehearse } from './gait.js';
 import { SPOOKS, spookSkin, spookShade } from './spook.js';
@@ -14,6 +14,7 @@ import { ICE, CHILL, stay, frost, thaw } from './soft.js';
 import { Fx, S as FX, R as rand, LOOKS } from './fx.js';
 const V = new T.Vector3(), O = new T.Object3D(), K = new T.Color(), WHITE = new T.Color(1, 1, 1);
 const DARK = new T.Color(0x20282a), SEEN = new T.Frustum(), PM = new T.Matrix4(), BALL = new T.Sphere(new T.Vector3(), 9);
+const TILT = .76; // how steeply the camera looks down in a fight: low enough to see faces, high enough to see around the hero
 const lerp = (a, b, k) => a + (b - a) * k;
 
 class Batch { // one instanced mesh, refilled every frame
@@ -240,6 +241,13 @@ export class View {
   // A speck that drifts up and is gone.
   mote(x, y, z, col, size = .12, up = 2, T = .6) { this.fx.add(FX.streak, x, y, z, { vy: up * rand(1.2, .7), vx: rand(.4, -.4), vz: rand(.4, -.4), T, a: size, b: size, tail: .35, col, glow: .5 }); }
   ring(x, z, r, color, dur = .35, y = .12) { const m = this.rings[this.ringI = (this.ringI + 1) % this.rings.length]; m.position.set(x, y, z); m.material.color.set(color); m.visible = true; return m.userData = { t: 0, dur, r }; }
+  // The night is won: Kit jumps, the fire stretches, and warm sparks open slowly above it. Nothing blinks.
+  gladden() { this.nums.length = 0; const k = this.camp?.actors.kit; if (k?.shown) { this.camp.tasks = this.camp.tasks.filter(t => t.key !== 'kit'); this.camp.perform(['kit', 'face', [k.x, k.z + 5]]); this.camp.perform(['kit', 'cheer']); } this.joyT = .1; }
+  joy(dt, S) {
+    if ((this.joyT -= dt) > 0) return; this.joyT = this.gentle ? .9 : .42; const n = this.joyN = (this.joyN || 0) + 1, a = n * 2.4, x = Math.cos(a) * 3.4, z = Math.sin(a) * 1.2 - 1, y = 3 + n % 3 * .8, cols = [[0xffd27a, 0xffb347], [0xff9e7a, 0xffd27a], [0xa8f0dc, 0xfff0c8]][n % 3];
+    for (let i = 0; i < 14; i++) { const u = i / 14 * 6.283, v = 2.6 + i % 2 * 1.1; this.fx.add(FX.streak, x, y, z, { vx: Math.cos(u) * v, vy: Math.sin(u) * v + .6, vz: rand(.8, -.8), drag: 2.2, T: 1.5, a: .24, b: .06, tail: .9, col: cols[i % 2], glow: .5 }); }
+    for (let i = 0; i < 5; i++) this.mote(rand(1, -1), 1.6, rand(1, -1), 0xffc46a, .13, 4, 1.2);
+  }
   // A heavy blow pushes the camera once, away from where it landed, and a spring brings it back. It never rattles: small blows move it at most once every second and a half.
   jar(p, e) {
     if (this.gentle || !this.sway || (p < .4 && this.still > 0)) return; const J = this.kick, F = this.focus, dx = F.x - (e?.x ?? F.x), dz = F.z - (e?.z ?? F.z), d = Math.hypot(dx, dz), v = p * 34 * this.sway * Math.max(.25, 1 - Math.max(0, d - 6) / 22);
@@ -450,10 +458,10 @@ export class View {
     B.add(0, .02, 0, 0, 2.7); this.paint(S, dt || (opt.title ? 0 : 0), tm);
     for (const k in this.en) this.en[k].end(); for (const k in this.sh) this.sh[k].end(); for (const b of [B, this.lain, ...Object.values(this.stones), this.barB, this.aura, this.good, this.siteB, this.warn, this.lineW, this.lampB]) b.end();
     // Camera
-    this.spring(real); this.pull = lerp(this.pull || 0, opt.zoom || 0, Math.min(1, real * 7)); const F = this.focus, D = this.dist * (1 - .34 * this.pull), J = this.kick, eye = opt.look;
+    peek.value.w = 0; this.spring(real); this.pull = lerp(this.pull || 0, opt.zoom || 0, Math.min(1, real * 7)); { let near = 0; if (!opt.title && !stage) for (const e of S.enemies) if (e.boss) near = Math.max(near, Math.min(1, (17 - Math.hypot(e.x - S.hero.x, e.z - S.hero.z)) / 5)); this.wide = lerp(this.wide || 0, near, Math.min(1, real * .9)); } /* a step back when a boss comes close */ const F = this.focus, D = this.dist * (1 - .34 * this.pull) * (1 + .16 * this.wide), J = this.kick, eye = opt.look;
     if (opt.title) { const a = this.orbit(S, tm), tall = this.cam.aspect < 1, v = this.vil = lerp(this.vil || 0, opt.village ? 1 : 0, Math.min(1, dt * 5)), d = lerp(tall ? 20 : 15, tall ? 31 : 19, v), up = lerp(6.8, tall ? 25 : 14, v), off = tall ? 0 : lerp(2.4, 4.5, v); this.cam.position.set(Math.sin(a) * d - Math.cos(a) * -off, up, Math.cos(a) * d + Math.sin(a) * -off); this.cam.lookAt(Math.cos(a) * off, lerp(tall ? -.6 : 2.6, tall ? -11 : 0, v), -Math.sin(a) * off); this.scene.fog.near = lerp(20, 42, v); this.scene.fog.far = lerp(64, 90, v); F.set(0, 0, 0); }
     else if (stage) { const w = stage.look(this.cam, real, this.w, this.h, opt.safe || { l: 10, r: this.w - 10, t: 60, b: this.h * .66 }); F.set(w.x, 0, w.z); this.scene.fog.near = lerp(w.d + 9, 26, this.heaven || 0); this.scene.fog.far = lerp(w.d + 46, 78, this.heaven || 0); }
-    else { const lead = this.cam.aspect < 1 ? 1.1 : 1.8, gx = h.x + (h.vx || 0) / 5 * lead, gz = h.z + (h.vz || 0) / 5 * lead * 1.3; if (!!eye !== !!this.eyed) { this.eyed = !!eye; this.set = 0; } this.set = Math.min(1, (this.set ?? 1) + real * (opt.moment ? 6 : 1.7)); /* it sets off gently when it turns to something and back */ const pace = Math.min(1, real * 5 * this.set * this.set); F.x = lerp(F.x, eye ? eye.x : gx, pace); F.z = lerp(F.z, eye ? eye.z : gz, pace); this.cam.position.set(F.x + J.x, D * .82 + J.y, F.z + D * .57 + J.z); this.cam.lookAt(F.x + J.x, J.y, F.z + J.z + (this.cam.aspect < 1 ? 2.6 : .9)); this.scene.fog.near = D + 4 - this.cold * 12; this.scene.fog.far = D + 40 - this.cold * 26;
+    else { peek.value.set(h.x, 1, h.z, opt.moment || eye ? 0 : 2.3); const lead = this.cam.aspect < 1 ? 1.1 : 1.8, gx = h.x + (h.vx || 0) / 5 * lead, gz = h.z + (h.vz || 0) / 5 * lead * 1.3; if (!!eye !== !!this.eyed) { this.eyed = !!eye; this.set = 0; } this.set = Math.min(1, (this.set ?? 1) + real * (opt.moment ? 6 : 1.7)); /* it sets off gently when it turns to something and back */ const pace = Math.min(1, real * 5 * this.set * this.set); F.x = lerp(F.x, eye ? eye.x : gx, pace); F.z = lerp(F.z, eye ? eye.z : gz, pace); const lean = this.lean ?? TILT, U = Math.sin(lean), V = Math.cos(lean); this.cam.position.set(F.x + J.x, D * U + J.y, F.z + D * V + J.z); this.cam.lookAt(F.x + J.x, J.y, F.z + J.z + (this.cam.aspect < 1 ? this.low ?? 2.6 : this.h < 560 ? -2 : .9)); this.scene.fog.near = D + 4 - this.cold * 12; this.scene.fog.far = D + 40 - this.cold * 26;
       const G = this.glide; if (G) { G.t += real; const u = Math.min(1, G.t / 1.9), k = 1 - u * u * u * (u * (u * 6 - 15) + 10), c = this.cam, g = this.scene.fog; c.position.lerp(G.p, k); c.quaternion.slerp(G.q, k); g.near = lerp(g.near, G.near, k); g.far = lerp(g.far, G.far, k); this.hero.grown = this.hero.small * k; if (u < 1) c.setViewOffset(this.w, this.h, G.x * k, G.y * k, this.w, this.h); else { c.clearViewOffset(); this.glide = null; } }
       this.snow.material.size = LOOK.fall.size * (1 + this.cold * .6); }
     this.sun.position.set(F.x - 14, 26, F.z - 10); this.sun.target.position.copy(F);
