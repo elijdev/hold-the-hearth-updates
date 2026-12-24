@@ -1,0 +1,129 @@
+// The models. They come from one packed file (models/pack.js); this module unpacks them, colours them and makes crowds move.
+import * as T from '../vendor/three.module.min.js';
+// js/open.js has already begun to fetch the file, so its progress can be shown. If that went wrong, load it the plain way.
+const { META, DATA } = await (async () => { try { const s = await globalThis.hthModels, a = s.indexOf('META = ') + 7, b = s.indexOf(';\nexport const DATA = ', a), c = s.indexOf("'", b) + 1; delete globalThis.hthModels; if (a < 7 || b < 0 || !c) throw 0; return { META: JSON.parse(s.slice(a, b)), DATA: s.slice(c, s.indexOf("'", c)) }; } catch { return import('../models/pack.js'); } })();
+const bin = Uint8Array.from(atob(DATA), c => c.charCodeAt(0)).buffer, LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c < .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+const V = new T.Vector3(), A = new T.Vector3(), Q = new T.Quaternion(), C = new T.Color(), ONE = new T.Vector3(1, 1, 1);
+export const CLIPS = META.clips;
+
+// opt.dye: [coat, second colour]. opt.hair: another colour for the hair of the figure with red hair. opt.leaf: replaces greens. opt.wood: replaces browns. opt.cap: what lies on top (snow, moss), opt.capAt: how flat a face must be.
+export function geo(name, opt = {}) {
+  const m = META.models[name], n = m.n, g = new T.BufferGeometry(), P = new Int16Array(bin, m.pos, n * 3), N = new Int8Array(bin, m.nor, n * 3), col = new Uint8Array(bin, m.col, n * 3), ex = new Uint8Array(bin, m.ex, n * 2), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), out = new Float32Array(n * 3), glow = new Float32Array(n);
+  const dye = (opt.dye || []).map(c => new T.Color(c)), leaf = opt.leaf !== undefined && new T.Color(opt.leaf), wood = opt.wood !== undefined && new T.Color(opt.wood), cap = opt.cap !== undefined && new T.Color(opt.cap), hair = opt.hair !== undefined && new T.Color(opt.hair);
+  for (let i = 0; i < n; i++) {
+    const k = i * 3; for (let d = 0; d < 3; d++) { pos[k + d] = P[k + d] / 32767 * m.s; nor[k + d] = N[k + d] / 127; } glow[i] = ex[i * 2] / 255; const mask = ex[i * 2 + 1], r = col[k], gr = col[k + 1], b = col[k + 2]; let R = LIN[r], G = LIN[gr], B = LIN[b];
+    if (mask && dye[mask - 1]) { const D = dye[mask - 1], v = (r / 165) ** 1.5; R = D.r * v; G = D.g * v; B = D.b * v; }
+    else if (leaf && gr > r * 1.05 && gr > b * 1.05) { const v = gr / 135; R = leaf.r * v; G = leaf.g * v; B = leaf.b * v; } else if (wood && r > gr * 1.25 && r > b * 1.25) { const v = r / 150; R = wood.r * v; G = wood.g * v; B = wood.b * v; }
+    if (cap) { const k2 = Math.max(0, Math.min(1, (nor[k + 1] - (opt.capAt ?? .55)) * 5)); R += (cap.r - R) * k2; G += (cap.g - G) * k2; B += (cap.b - B) * k2; }
+    if (hair && ex[i * 2 + 1] === 0 && r < 190 && LIN[r] > LIN[gr] * 2 && G < R && new Uint8Array(bin, m.jo + i * 3, 1)[0] >= 14) { const v = Math.min(1.6, .55 + LIN[r] * 1.6); R = hair.r * v; G = hair.g * v; B = hair.b * v; }
+    out[k] = R; out[k + 1] = G; out[k + 2] = B;
+  }
+  g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(out, 3)); g.setAttribute('aGlow', new T.BufferAttribute(glow, 1)); g.setIndex(new T.BufferAttribute(new Uint16Array(bin, m.idx, m.i), 1));
+  if (m.jo !== undefined) { g.setAttribute('aJo', new T.BufferAttribute(new Uint8Array(bin, m.jo, n * 3).slice(), 3)); g.setAttribute('aWe', new T.BufferAttribute(new Uint8Array(bin, m.we, n * 3).slice(), 3, true)); }
+  return g;
+}
+// Joins pieces into one mesh: [name or geometry, position, turn in radians, scale, options]. Geometry from merge() in models.js fits in too.
+export function join(list) {
+  const pos = [], nor = [], col = [], glo = [], idx = [], M = new T.Matrix4(), nm = new T.Matrix3(), E = new T.Euler();
+  for (const [what, p = [0, 0, 0], r = [0, 0, 0], s = 1, opt = {}] of list) {
+    const g = typeof what === 'string' ? geo(what, opt) : what, P = g.attributes.position, N = g.attributes.normal, K = g.attributes.color, L = g.attributes.aGlow, base = pos.length / 3; M.compose(A.set(...p).clone(), Q.setFromEuler(E.set(...r)), Array.isArray(s) ? new T.Vector3(...s) : new T.Vector3(s, s, s)); nm.getNormalMatrix(M);
+    for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(M); if (opt.only && !opt.only(P.getY(i))) V.set(0, 0, 0); pos.push(V.x, V.y, V.z); V.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(V.x, V.y, V.z); col.push(K.getX(i), K.getY(i), K.getZ(i)); glo.push(L ? L.getX(i) : 0); }
+    const I = g.index, n = I ? I.count : P.count, at = k => I ? I.getX(k) : k; for (let k = 0; k < n; k += 3) { const t = [at(k), at(k + 1), at(k + 2)]; if (opt.only && !t.every(i => opt.only(P.getY(i)))) continue; idx.push(...t.map(i => i + base)); }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('aGlow', new T.Float32BufferAttribute(glo, 1)); g.setIndex(idx); return g;
+}
+
+// Keeps something on a short line at its length, beside the legs and above the ground.
+export function swingFree(at, tip, long, ground = 0) {
+  const e = Math.hypot(at.x, at.z); if (at.y < 1 && e < CLEAR) { const k = CLEAR / (e || 1); if (e) { at.x *= k; at.z *= k; } else at.x = CLEAR * Math.sign(tip.x || 1); }
+  V.copy(at).sub(tip); at.copy(tip).addScaledVector(V, long / (V.length() || 1)); const low = ground + .22; if (at.y < low) { const fall = Math.min(long, Math.max(0, tip.y - low)), flat = Math.sqrt(long * long - fall * fall), l = Math.hypot(at.x - tip.x, at.z - tip.z); const x = l > .01 ? (at.x - tip.x) / l : Math.sign(tip.x || 1), z = l > .01 ? (at.z - tip.z) / l : 0; at.set(tip.x + x * flat, tip.y - fall, tip.z + z * flat); }
+  return at;
+}
+const ONCE = new Set(['hit', 'die', 'cheer', 'cast', 'chop', 'heavy', 'slice', 'spin', 'stab', 'roll', 'jump', 'use', 'taunt', 'throw', 'raise', 'rise', 'fall', 'mend', 'wake', 'lieDown', 'lieUp', 'chairDown', 'chairUp', 'floorDown', 'floorUp', 'pick', 'drink']);
+// ---- movement ---- Every figure shares one skeleton, so all clips fit in one small texture: a row for each moment, three texels for each bone.
+const FINE = 2, W = (META.joints + 2) * 3, EXTRA = 52, H = (META.rows + EXTRA) * FINE, FPS = META.fps * FINE, raw = new Int16Array(bin, META.anim, META.rows * META.joints * 7), tape = new Float32Array(W * H * 4);
+{ const q0 = new T.Quaternion(), q1 = new T.Quaternion(), p0 = new T.Vector3(), p1 = new T.Vector3(), m = new T.Matrix4(), get = (row, j, q, p) => { const o = (row * META.joints + j) * 7; q.set(raw[o] / 32767, raw[o + 1] / 32767, raw[o + 2] / 32767, raw[o + 3] / 32767).normalize(); p.set(raw[o + 4] / 4096, raw[o + 5] / 4096, raw[o + 6] / 4096); };
+  for (const k in CLIPS) { const [a, n] = CLIPS[k]; for (let f = 0; f < n * FINE; f++) for (let j = 0; j < META.joints; j++) { const i = Math.floor(f / FINE), t = f / FINE - i, i1 = Math.min(n - 1, i + 1); get(a + i, j, q0, p0); get(a + i1, j, q1, p1); m.compose(p0.lerp(p1, t), q0.slerp(q1, t), ONE); const e = m.elements, o = ((a * FINE + f) * W + j * 3) * 4; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) tape[o + r * 4 + c] = e[c * 4 + r]; } } }
+// Two more bones that nobody recorded: what hangs from the right hand (HANG.R) and from the left (HANG.L), such as a bucket on its handle. The hand holds the handle, and the rest swings
+// below it by its own weight, lags behind when the arm moves, stays out of the legs and never goes into the ground. Shapes for these bones hang down from the place of the hand at rest.
+export const HANG = { R: META.joints, L: META.joints + 1 }, DROP = .36, CLEAR = .5;
+for (const [from, to] of [[13, HANG.R], [8, HANG.L]]) {
+  const r = META.bind[from], tip = new T.Vector3(), at = new T.Vector3(), was = new T.Vector3(), v = new T.Vector3(), X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), g = new T.Vector3(), n = 4, h = 1 / FPS / n;
+  for (const k in CLIPS) {
+    const [a, len] = CLIPS[k], N = len * FINE, hand = f => { const o = ((a * FINE + f) * W + from * 3) * 4, t = tape, row = i => t[o + i] * r[12] + t[o + i + 1] * r[13] + t[o + i + 2] * r[14] + t[o + i + 3], way = i => t[o + i] * r[4] + t[o + i + 1] * r[5] + t[o + i + 2] * r[6]; tip.set(row(0), row(4), row(8)); g.set(way(0), 0, way(8)); };
+    hand(0); at.copy(tip); at.y -= DROP; was.copy(at); X.set(0, 0, 1);
+    for (let turn = 0; turn < 5; turn++) for (let f = 0; f < N; f++) { // the first rounds only bring the swing into step with the walk
+      if (ONCE.has(k) && turn < 4) continue; hand(f);
+      for (let i = 0; i < n; i++) { v.copy(at).sub(was).multiplyScalar(Math.exp(-h * 4)); was.copy(at); at.add(v); at.y -= 22 * h * h; swingFree(at, tip, DROP); }
+      if (g.length() > .3) { g.normalize(); if (g.dot(X) < 0) g.negate(); X.lerp(g, .25); } Y.copy(tip).sub(at).normalize(); g.copy(X).addScaledVector(Y, -X.dot(Y)); if (g.lengthSq() > .02) X.copy(g).normalize(); g.copy(X).addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(g, Y);
+      const o = ((a * FINE + f) * W + to * 3) * 4; for (const [i, c] of [[0, 'x'], [1, 'y'], [2, 'z']]) { const [p, q, s] = [g[c], Y[c], Z[c]]; tape[o + i * 4] = p; tape[o + i * 4 + 1] = q; tape[o + i * 4 + 2] = s; tape[o + i * 4 + 3] = tip[c] - p * r[12] - q * r[13] - s * r[14]; }
+    }
+  }
+}
+const film = new T.DataTexture(tape, W, H, T.RGBAFormat, T.FloatType); film.needsUpdate = true;
+// A movement that nobody recorded but that is worked out here, for the crowd. pose(k): the figure at this part (0 to 1) of the round, as one row of the film.
+let spare = META.rows; export function record(name, sec, pose) { const n = Math.round(sec * META.fps) + 1, N = (n - 1) * FINE; if (CLIPS[name] || spare + n > META.rows + EXTRA) return; for (let i = 0; i < n * FINE; i++) tape.set(pose(Math.min(1, i / N)), (spare * FINE + i) * W * 4); CLIPS[name] = [spare, n, (n - 1) / META.fps]; spare += n; film.needsUpdate = true; }
+// What puppet.js needs to move a figure bone by bone in the scenes of the story: the skeleton, the recorded moments, and a small film of its own with a row for each figure.
+export const SKELETON = { up: META.parents, rest: META.bind }, CAST = 32, tapeOf = row => tape.subarray(row * W * 4, (row + 1) * W * 4);
+const livePic = new Float32Array(W * CAST * 4); export const live = { rowOf: i => livePic.subarray(i * W * 4, (i + 1) * W * 4), film: new T.DataTexture(livePic, W, CAST, T.RGBAFormat, T.FloatType) }; live.film.needsUpdate = true;
+// The row for a clip at a time in seconds. loop: starts over; otherwise it holds the last moment.
+export function frame(clip, t, loop = true) { const [a, n, d] = CLIPS[clip], N = (n - 1) * FINE; let f = t * FPS; f = loop ? ((f % N) + N) % N : Math.max(0, Math.min(N, f)); return a * FINE + Math.floor(f); }
+export const length = clip => CLIPS[clip][2];
+
+const SKIN = `
+attribute vec3 aJo; attribute vec3 aWe; attribute vec4 iAnim; uniform highp sampler2D uFilm;
+mat4 bone(float j, float r) { ivec2 p = ivec2(int(j + .5) * 3, int(r + .5)); vec4 a = texelFetch(uFilm, p, 0), b = texelFetch(uFilm, p + ivec2(1, 0), 0), c = texelFetch(uFilm, p + ivec2(2, 0), 0); return mat4(a.x, b.x, c.x, 0., a.y, b.y, c.y, 0., a.z, b.z, c.z, 0., a.w, b.w, c.w, 1.); }
+mat4 bones(float r) { mat4 m = bone(aJo.x, r) * aWe.x; if (aWe.y > .004) m += bone(aJo.y, r) * aWe.y; if (aWe.z > .004) m += bone(aJo.z, r) * aWe.z; return m; }
+mat4 body() { float k = iAnim.z; if (iAnim.w > .5 && (aJo.x < 1.5 || aJo.x > 14.5 && aJo.x < 22.5)) k = 0.; if (k <= 0.) return bones(iAnim.x); if (k >= 1.) return bones(iAnim.y); return bones(iAnim.x) * (1. - k) + bones(iAnim.y) * k; }`;
+// Soft light, eyes and lamps that shine on their own, and a pale edge that lifts figures off the ground.
+// calm: scenery is drawn with less colour and less light than the figures, so the fight stands out. One set of numbers for everything (hush).
+const quiet = { value: new T.Vector4(1, 1, 1, 1) };
+// Little Thaw: snow lies on everything outside the warm circles. Each circle: x, z, how wide.
+export const WARM = { value: Array.from({ length: 8 }, () => new T.Vector3(0, 0, -99)) }, SNOW = { value: new T.Color(0xb9cbd3) }, ICE = { value: new T.Color(0x8fb4c2) };
+// Where the fire at 0, 0 stands in the land, so that the pattern of the snow stays in place when Kit's home changes.
+export const HOME = { value: new T.Vector2(0, 0) };
+// Whatever stands between the camera and the people grows thin, so that nobody disappears behind a tree. x, y, z: who it is about, w: how much room around them.
+export const SIGHT = { value: new T.Vector4(0, 1, 0, 0) };
+const SNOWV = ['varying vec3 vWP; varying float vUp;', `{ vec4 wq = vec4(transformed, 1.); vec3 wn = objectNormal;
+#ifdef USE_INSTANCING
+wq = instanceMatrix * wq; wn = mat3(instanceMatrix) * wn;
+#endif
+vWP = (modelMatrix * wq).xyz; vUp = normalize(mat3(modelMatrix) * wn).y; }`];
+const SNOWF = ['varying vec3 vWP; varying float vUp; uniform vec3 uWarm[8]; uniform vec3 uSnow; uniform vec4 uSight; uniform vec2 uHome;', `{ vec3 ax = uSight.xyz - cameraPosition; float al = length(ax), at = dot(vWP - cameraPosition, ax) / al, ar = length(vWP - cameraPosition - ax / al * at) / (uSight.w * (.35 + .65 * at / al) + .001); float thin = (1. - smoothstep(.75, 1.1, ar)) * (1. - smoothstep(al - 4.5, al - 2.8, at)) * smoothstep(.5, 1., vWP.y); if (thin > .02) { vec2 px = floor(mod(gl_FragCoord.xy, 4.)); float b = mod(px.x * 2. + px.y * 3. + floor(px.y * .5) * 4. + floor(px.x * .5) * 5., 16.) / 16.; if (b < thin * .96) discard; } }
+{ float d = 99.; for (int i = 0; i < 8; i++) d = min(d, length(vWP.xz - uWarm[i].xy) - uWarm[i].z); vec2 g = vWP.xz + uHome; d += (sin(g.x * 1.3 + g.y * .7) + sin(g.y * 1.9 - g.x * .6) + sin(g.x * 3.1 + g.y * 2.7) * .5) * .3;
+float s = smoothstep(-.8, .6, d) * smoothstep(.05, .5, vUp); diffuseColor.rgb = mix(diffuseColor.rgb, uSnow * (.96 + .04 * sin(g.x * 5. + sin(g.y * 4.))), s); }`];
+export const hush = ([colour, r, g, b]) => quiet.value.set(r, g, b, colour);
+// fades: a figure or a thing can come and go by dissolving, grain by grain, instead of popping up. No see-through layers, so nothing has to be sorted.
+export const GRAIN = ' if (vSeen < .999 && fract(52.9829 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) >= vSeen) discard;';
+function patch(m, moves, rim, calm, reel = film, seen, snow = false) {
+  const fades = seen || reel === live.film;
+  m.onBeforeCompile = s => { s.uniforms.uFilm = { value: reel }; s.uniforms.uQuiet = quiet; if (seen) s.uniforms.uSeen = seen; const depth = m.isMeshDepthMaterial;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + (moves ? SKIN : '') + (depth ? '' : '\nattribute float aGlow; varying float vGlow;')).replace('#include <begin_vertex>', '#include <begin_vertex>' + (moves ? (depth ? '\nmat4 pose = body();' : '') + '\ntransformed = (pose * vec4(transformed, 1.)).xyz;' : '') + (depth ? '' : '\nvGlow = aGlow;')); if (moves && !depth) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nmat4 pose = body(); objectNormal = mat3(pose) * objectNormal;');
+    if (!depth) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow; uniform vec4 uQuiet;').replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * vGlow * 1.3;${rim ? ` { float e = 1. - max(0., dot(normalize(vViewPosition), normal)); outgoingLight += (diffuseColor.rgb * .7 + .12) * smoothstep(.55, .95, e) * ${rim.toFixed(2)}; }` : ''}${calm ? ' outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, mix(uQuiet.w, 1., vGlow)) * mix(uQuiet.rgb, vec3(1.), vGlow);' : ''}\n#include <opaque_fragment>`);
+    if (snow && !depth) { s.uniforms.uWarm = WARM; s.uniforms.uSnow = snow === true ? SNOW : snow; s.uniforms.uHome = HOME; s.uniforms.uSight = SIGHT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SNOWV[0]).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SNOWV[1]); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SNOWF[0]).replace('#include <color_fragment>', '#include <color_fragment>\n' + (snow === ICE ? SNOWF[1].replace('i < 8', 'i < 7') /* a burning stick does not melt a river */ : SNOWF[1])); }
+    if (fades) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSeen;' + (seen ? ' uniform float uSeen;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>\nvSeen = ${seen ? 'uSeen' : 'iAnim.w < 0. ? 1. + iAnim.w : 1.'};`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSeen;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + GRAIN); } };
+  m.customProgramCacheKey = () => `kit${moves}${rim}${calm}${m.type}${!!fades}${!!seen}${!!snow}`; return m;
+}
+export const still = (o = {}) => patch(new T.MeshLambertMaterial({ vertexColors: true, ...o }), false, 0);
+// A thing that is just coming or going. seen: { value: 0 to 1 }.
+export const fading = seen => patch(new T.MeshLambertMaterial({ vertexColors: true }), false, 0, false, film, seen);
+// Trees, stones and the ground.
+export const scenery = (o = {}) => patch(new T.MeshLambertMaterial({ vertexColors: true, ...o }), false, 0, true, film, undefined, true);
+// Houses and things that stand outside: full colour, but snow lies on them, too.
+export const outside = (o = {}) => patch(new T.MeshLambertMaterial({ vertexColors: true, ...o }), false, 0, false, film, undefined, true);
+// The river and the lake: ice instead of snow.
+export const watery = (o = {}) => patch(new T.MeshLambertMaterial(o), false, 0, false, film, undefined, ICE);
+export const alive = (o = {}, rim = 1) => patch(new T.MeshLambertMaterial({ vertexColors: true, ...o }), true, rim);
+// The otter cat, which has bones of its own. Whatever would still dip under the ground is pressed flat on it instead.
+export const furry = (o = {}) => { const m = patch(new T.MeshLambertMaterial({ vertexColors: true, ...o }), false, 1), was = m.onBeforeCompile; m.onBeforeCompile = s => { was(s); s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nif (transformed.y < .04) transformed.y = .04 * exp((transformed.y - .04) / .04);'); }; m.customProgramCacheKey = () => 'furry'; return m; };
+// A robe that hangs in the air instead of ending in feet: below the belt the cloth sways and trails behind. clock is set by view.js.
+export const clock = { value: 0 };
+export const robed = m => { const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = s => { was(s); s.uniforms.uClock = clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uClock;').replace('#include <project_vertex>', 'if (aJo.x < 1.5 && position.y < .62) { float h = (.62 - position.y) / 1.2, q = uClock + instanceMatrix[3].x * .35 + instanceMatrix[3].z * .2; h *= h; transformed.z -= h * (.42 + .1 * sin(q * 2.1)); transformed.x += h * .24 * sin(q * 2.9 + position.y * 3.2); transformed.y += h * .1 * sin(q * 3.7 + position.x * 5.); }\n#include <project_vertex>'); }; m.customProgramCacheKey = () => key + 'robed'; return m; };
+export const shade = reel => patch(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), true, 0, false, reel);
+export const acting = (o = {}, rim = 1.5) => patch(new T.MeshLambertMaterial({ vertexColors: true, ...o }), true, rim, false, live.film);
+// One figure frozen in a pose, for pictures.
+export function posed(g, clip, t) {
+  const row = frame(clip, t, false), P = g.attributes.position, N = g.attributes.normal, J = g.attributes.aJo, E = g.attributes.aWe, m = new T.Matrix4(), v = new T.Vector3();
+  for (const [at, w] of [[P, 1], [N, 0]]) for (let i = 0; i < at.count; i++) { V.set(0, 0, 0); for (let k = 0; k < 3; k++) { const q = E.array[i * 3 + k] / 255; if (!q) continue; const o = (row * W + J.array[i * 3 + k] * 3) * 4, a = tape; v.fromBufferAttribute(at, i); const { x, y, z } = v; V.x += q * (a[o] * x + a[o + 1] * y + a[o + 2] * z + a[o + 3] * w); V.y += q * (a[o + 4] * x + a[o + 5] * y + a[o + 6] * z + a[o + 7] * w); V.z += q * (a[o + 8] * x + a[o + 9] * y + a[o + 10] * z + a[o + 11] * w); } at.setXYZ(i, V.x, V.y, V.z); }
+  return g;
+}

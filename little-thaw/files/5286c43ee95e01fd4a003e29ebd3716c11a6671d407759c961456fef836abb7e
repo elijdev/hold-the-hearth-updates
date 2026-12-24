@@ -1,0 +1,26 @@
+// A chair that is not whole: either one front leg has come off and it leans on that corner (lame), or it has fallen to pieces (gone).
+// Everything is measured in the chair's own space; `k` goes from 0 (whole) to 1 (as broken as it gets).
+import { T, chairBits } from './models.js';
+const { min, max, sin } = Math, ease = k => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
+const M = new T.Matrix4(), P = new T.Vector3(), Q = new T.Quaternion(), Q0 = new T.Quaternion(), S = new T.Vector3(1, 1, 1), V = new T.Vector3();
+// A resting place for a piece: turned by r around its middle c, which ends up at t.
+const pose = (c, r, t) => ({ c: new T.Vector3(...c), q: new T.Quaternion().setFromEuler(new T.Euler(...r)), t: new T.Vector3(...t) });
+const LEG = [.36, .28, .34], LEGL = [-.36, .28, .34];
+const GONE = { seat: pose([0, .58, 0], [.05, .3, .04], [.02, .1, .1]), back: pose([0, .75, -.36], [-1.5, .12, .03], [-.06, .12, -1.02]), leg: pose(LEG, [1.5, 0, .9], [.86, .08, .42]), legL: pose(LEGL, [1.5, 0, -.5], [-.8, .08, .62]) };
+const LOOSE = pose(LEG, [1.52, .35, .25], [.5, .08, 1.05]);
+export class Broken {
+  constructor(view, how) {
+    this.view = view; this.how = how; this.k = 1; this.leg = 1; this.bits = Object.entries(chairBits()).map(([name, g]) => { const m = new T.Mesh(g, view.lit); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; view.scene.add(m); return { name, m }; });
+    // With one leg gone it tips over the line between its two neighbours until a corner of the seat touches the ground.
+    this.a = new T.Vector3(-.36, 0, .34); this.axis = new T.Vector3(.72, 0, -.68).normalize(); this.most = 0; const seat = this.bits.find(b => b.name === 'seat').m.geometry.attributes.position; for (let th = 0; th < 1.2; th += .01) { let lo = 9; Q.setFromAxisAngle(this.axis, th); for (let i = 0; i < seat.count; i++) lo = min(lo, V.fromBufferAttribute(seat, i).sub(this.a).applyQuaternion(Q).y); if (lo < .015) break; this.most = th; }
+  }
+  // Where a piece is in the chair's space.
+  at(name, out) {
+    if (this.how === 'gone' || name === 'leg') { const p = this.how === 'gone' ? GONE[name] : LOOSE, raw = this.how === 'gone' ? this.k : this.leg, k = this.how === 'gone' ? raw * raw : ease(raw); Q.slerpQuaternions(Q0.identity(), p.q, k); P.copy(p.c).lerp(p.t, k); if (this.how === 'lame') P.y += sin(k * 3.1416) * .12; V.copy(p.c).applyQuaternion(Q); return out.compose(P.sub(V), Q, S); }
+    Q.setFromAxisAngle(this.axis, this.most * ease(this.k)); V.copy(this.a).applyQuaternion(Q); return out.compose(P.copy(this.a).sub(V), Q, S);
+  }
+  // Two points for whoever works on it: the corner of the seat that hangs, and the middle of the loose leg.
+  spot(name, base) { const v = name === 'leg' ? new T.Vector3(...LEG) : new T.Vector3(.42, .6, .38); return v.applyMatrix4(this.at(name === 'leg' ? 'leg' : 'seat', M)).applyMatrix4(base); }
+  draw(base, shown) { for (const b of this.bits) { b.m.visible = shown; b.m.matrix.multiplyMatrices(base, this.at(b.name, M)); b.m.matrixWorldNeedsUpdate = true; } }
+  drop() { for (const b of this.bits) { this.view.scene.remove(b.m); b.m.geometry.dispose(); } this.bits = []; }
+}
