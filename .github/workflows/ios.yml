@@ -11,6 +11,9 @@ on:
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app
 
+# A newer push makes an older test pointless.
+concurrency: { group: 'ios-${{ github.ref }}-${{ github.event_name }}', cancel-in-progress: true }
+
 permissions:
   contents: read
 
@@ -66,8 +69,8 @@ jobs:
           app=build/app.xcarchive/Products/Applications/ThreeFiresLeft.app
           du -sh $app; plutil -p $app/Info.plist; ls $app $app/game
           # This library exists only since iOS 26. An app that needs it doesn't open on older ones.
-          ! otool -L $app/ThreeFiresLeft | grep libswiftWebKit | grep -v weak
-          ! strings $app/ThreeFiresLeft | grep -q HTH_SCRIPT
+          if otool -L $app/ThreeFiresLeft | grep libswiftWebKit | grep -v weak; then exit 1; fi
+          if strings $app/ThreeFiresLeft | grep HTH_SCRIPT; then exit 1; fi
       # Only when asked for, and only once Jao's Apple account is connected (the four secrets above).
       - name: Sign and send to TestFlight
         if: github.event_name == 'workflow_dispatch' && inputs.upload && env.KEY != ''
