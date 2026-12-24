@@ -4,6 +4,7 @@ import { SPOOKS, spookStill } from './spook.js';
 import { T, enemyGeo, folkGeo } from './models.js';
 import { heroPicture } from './hero.js';
 import { still, posed } from './kit.js';
+import * as motion from './motion.js';
 import { GUESTS, RUN, TOWERS, TOWER_MAX, PATHS, SKILLS, POWERS, RELICS, BEASTS, LESSONS, OMENS, EVENTS, MEDALS, WEAPONS, PASSIVES, HEROES, CAMP, MODS, TASKS, TASK_REWARD, CHEST, BOOST_WOOD, ENEMIES, ENDS, EVENT_END, FOLK, COATS, THEMES, GUEST_T, SEASONS, setSeason, BONDS, ROADS, CHAMPS, LOCALS, LOOK, TRIP, GIFTS, FINDS, RARE, STONES } from './data.js';
 import { save, store, daily, mergeMods, roll, bank, relicPool, relicProgress, bankStory, nextFolk, guest, hook } from './save.js';
 import { DEEDS, STARS, stars, rank, nextRank, settle, count } from './deeds.js';
@@ -64,7 +65,7 @@ function move() { let x = joy.ix, z = joy.iz; if (keys.has('a') || keys.has('arr
 
 // ---- screens ----
 function screen(html, cls) { if (cls === 'dim calm' && ui.querySelector('.calm')) cls += ' still'; // one choice right after another does not fade in again
-  ui.innerHTML = html ? `<div class="scr ${cls}">${html}</div>` : ''; return ui.firstElementChild; }
+  return motion.swap(ui, () => { ui.innerHTML = html ? `<div class="scr ${cls}">${html}</div>` : ''; }); }
 const on = (sel, fn) => ui.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => { audio.play('tap'); fn(b); }));
 const emberChip = () => `<span class="emb">${icon('ember')}<b>${num(save.embers)}</b></span>`;
 
@@ -161,7 +162,7 @@ function apply(k = 'all') {
   const is = (...n) => k === 'all' || n.some(x => k.startsWith(x)), B = document.body.style;
   if (is('vol', 'musicVol', 'sfxVol', 'voiceVol')) { audio.set(save.vol / 100, save.musicVol / 100, save.sfxVol / 100, save.voiceVol / 100); if (k === 'voiceVol') audio.speak('kit', 'Hello there, Ash!'); if (k === 'sfxVol' || k === 'vol') audio.play('kill', { r: .5 }); }
   if (is('gq')) save.gq === 'auto' ? view.start(save.gfx, q => { save.gfx = q; store(); }) : (view.keepQ = null, view.fixed = true, view.level(save.gq)); if (save.gq === 'auto' && is('gq')) { view.fixed = false; if (k === 'gq') view.level(3); }
-  if (is('fx')) view.gentle = calm || save.fx === 'few'; if (is('shake')) view.sway = calm ? 0 : { off: 0, low: .55, full: 1 }[save.shake]; if (is('nums')) view.showNums = save.nums; if (is('showFps')) $('#fps').hidden = !save.showFps;
+  if (is('fx')) document.body.classList.toggle('quiet', view.gentle = calm || save.fx === 'few'); if (is('shake')) view.sway = calm ? 0 : { off: 0, low: .55, full: 1 }[save.shake]; if (is('nums')) view.showNums = save.nums; if (is('showFps')) $('#fps').hidden = !save.showFps;
   if (is('stick', 'lefty', 'stickSize', 'btnSize')) { B.setProperty('--js', save.stickSize); B.setProperty('--bs', save.btnSize); homeStick(); } if (is('text')) B.setProperty('--tz', save.text); if (k === 'buzz') buzz(40);
   if (k === 'season' || (k === 'all' && LOOK !== SEASONS[save.season])) if (hud.hidden) { setSeason(save.season); if (port) port.cache = {}; if (state !== 'boot') { const was = state; sim = new Sim({ seed: 53, hero: save.hero }); sim.t = 80; view.setRun(sim, 53, save); state = 'title'; tick(.016); state = was; } }
 }
@@ -184,7 +185,7 @@ function start(o) {
 // Everything on screen that a run starts with, for a first night and for every later village.
 function begin(o, name) {
   audio.hero = o.hero; moment = null; $('#skipt').hidden = true; hud.classList.remove('tut'); $('#stamp').className = ''; hud.classList.remove('cine', 'soft', 'bye');
-  screen(''); hud.hidden = false; state = 'play'; siteAt = null; meetT = 3; beastT = 0; mood = { avg: 0, on: false, t: 0 }; $('#beast').hidden = true; run.teach = save.taught ? 9 : 0; run.craft = save.crafts?.includes(o.hero) || !save.taught ? 0 : 9; waveArrows = 0; $('#boss').hidden = true; homeStick(); $('#power .i').innerHTML = icon(o.hero); $('#power').setAttribute('aria-label', POWERS[o.hero].name);
+  screen(''); hud.hidden = false; state = 'play'; siteAt = null; meetT = 3; beastT = 0; mood = { avg: 0, on: false, t: 0 }; motion.clear($('#beast'), $('#boss'), $('#combo'), $('#build'), $('#risk'), $('#power'), ...shop); el.wood.v = undefined; run.teach = save.taught ? 9 : 0; run.craft = save.crafts?.includes(o.hero) || !save.taught ? 0 : 9; waveArrows = 0; homeStick(); $('#power .i').innerHTML = icon(o.hero); $('#power').setAttribute('aria-label', POWERS[o.hero].name);
   told = []; toldT = 0; $('#find').className = ''; toast(name, 2.4); $('#skill .i').innerHTML = icon(sim.skill); $('#skill').setAttribute('aria-label', SKILLS[sim.skill].name); ads.play(true); hint();
 }
 // ---- the tutorial ----
@@ -198,10 +199,10 @@ function stepOn() {
 }
 function teach(dt) { // every frame of the tutorial
   const T = run.tut; let S = STEPS[T.i]; guard(sim); S.tick?.(sim, T, dt); T.age += dt; if (S.done(sim, T) && T.age > 1.2) { stepOn(); if (state !== 'play') return; S = STEPS[T.i]; }
-  guide = S.at?.(sim, T) || null; txt($('#hint'), S.text(touchy(), sim, T)); $('#hint').classList.remove('bad', 'tiny');
+  guide = S.at?.(sim, T) || null; motion.message($('#hint'), S.text(touchy(), sim, T)); $('#hint').classList.remove('bad', 'tiny');
 }
 function endTutorial(finished) {
-  const { after } = run.tut, gift = finished && !save.tutor ? 25 : 0; document.querySelectorAll('.point').forEach(e => e.classList.remove('point')); $('#skipt').hidden = true; txt($('#hint'), ''); guide = null; drop(); ads.play(false);
+  const { after } = run.tut, gift = finished && !save.tutor ? 25 : 0; document.querySelectorAll('.point').forEach(e => e.classList.remove('point')); $('#skipt').hidden = true; motion.message($('#hint'), ''); guide = null; drop(); ads.play(false);
   // Someone who skips at the start still gets the short hints of the first run.
   if (finished) save.taught = true; save.tutor = Math.max(save.tutor || 0, finished ? 2 : 1); save.embers += gift; store(); run.tut = null; if (!finished) return leave();
   function leave() { hud.hidden = true; homeStick(); title(); after?.(); }
@@ -215,7 +216,7 @@ function keepTrip() { save.trip = { ...JSON.parse(JSON.stringify(sim.pack())), p
 // Kit always stands by the fire with snowballs, so Kit does not walk in with the others.
 const ownFolk = () => save.folk.filter(k => k !== 'kit').slice(-4), someFolk = (n, not) => Object.keys(FOLK).filter(k => k !== 'kit' && !not.includes(k)).slice(-n);
 function roadsOn(leave) { // where to go next. leave: what the way back does
-  const q = save.trip, list = Sim.roads(q); let extra = false; ui.innerHTML = '';
+  const q = save.trip, list = Sim.roads(q); let extra = false;
   const draw = () => { screen(`<h2>Village ${q.stage}</h2><p class="sub">Two fires are burning low. Which one do you help?</p><div class="cards">${list.map((o, i) => `<button class="card omen road" data-i="${i}"><canvas data-h="${LOCALS[o.theme][0]}"></canvas><span><strong>${o.name}</strong><p>${THEMES[o.theme].name}</p><p class="bad">${icon('skull')}${LOCALS[o.theme].map(k => ENEMIES[k].name).join(', ')}</p><p class="good">${icon(GIFTS[o.gift].icon)}${GIFTS[o.gift].name}</p></span></button>`).join('')}</div>
     <div class="under">${extra ? '<p class="sub">60 timber and a full fire are waiting there.</p>' : ads.canReward() ? `<button class="btn gold" id="more">${icon('ad')}Start with 60 timber and a full fire</button>` : ''}<button class="btn" id="${state === 'sheet' ? 'back' : 'home'}">${state === 'sheet' ? 'Back' : 'Go home, carry on later'}</button></div>`, 'dim calm');
     ui.querySelectorAll('canvas').forEach(c => portrait(c.dataset.h, c)); on('.card', b => journey(q, list[b.dataset.i], extra)); on('#back', leave); on('#home', leave); on('#more', () => watch(() => { extra = true; draw(); })); }; draw();
@@ -250,7 +251,7 @@ function atlas(pick) {
 function brief(m) {
   const S = save.story[m.id], got = three(m.id), H = m.hero || save.hero, i = STORY.find(c => c.maps.includes(m)).maps.indexOf(m); state = 'sheet';
   screen(`<div class="panel brief"><h2>${m.name}</h2><div class="who"><canvas></canvas><div>${m.goals.map((g, k) => `<p class="${got[k] ? 'on' : ''}"><i>★</i>${goalText(g)}</p>`).join('')}</div></div><p class="how">${m.hero ? `You play as ${HEROES[H].name}.` : `You play as ${HEROES[H].name}. Change that under Heroes.`}</p><div class="row"><button class="btn" id="back">Back</button>${S?.won && (m.before || m.after) ? '<button class="btn" id="again">Scenes</button>' : ''}<button class="btn hot" id="go">Play</button></div></div>`, 'dim');
-  portrait(H, ui.querySelector('canvas')); on('#back', () => atlas(m.id)); on('#go', () => enter(m)); on('#again', () => act3(m, m.before, m.set, m.start, () => act3(m, m.after, m.afterSet || m.set, m.afterStart, () => crossed(m) && m.bridge ? act3(m, m.bridge, m.bridgeSet, m.bridgeStart, () => atlas(m.id)) : atlas(m.id)), false, () => { audio.voices(m.id); setMap(m); }));
+  portrait(H, ui.querySelector('canvas')); on('#back', () => atlas(m.id)); on('#go', () => enter(m)); const map = () => curtain(() => atlas(m.id)); on('#again', () => act3(m, m.before, m.set, m.start, () => act3(m, m.after, m.afterSet || m.set, m.afterStart, () => crossed(m) && m.bridge ? act3(m, m.bridge, m.bridgeSet, m.bridgeStart, map) : map()), false, () => { audio.voices(m.id); setMap(m); }));
 }
 // Villagers of this map stand around the fire during the fight. The scenes before and after it have a stage of their own (stage.js).
 function gather(m) {
@@ -263,13 +264,14 @@ function setMap(m) {
   view.setRun(sim, o.seed); view.night1 = !save.story[m.id]?.won && !!m.after; /* the first time, the scene that follows says when the day comes */ return o;
 }
 // A picture that changes completely does so behind a soft dark curtain.
-const veil = $('#veil'), curtain = (go, slow) => { veil.classList.toggle('slow', !!slow); veil.classList.add('on'); state = 'veil'; setTimeout(() => { go(); setTimeout(() => veil.classList.remove('on'), 90); }, slow ? 760 : 330); };
+// It closes softly, waits until the new picture has really been drawn, and opens more slowly than it closed.
+const veil = $('#veil'), curtain = (go, slow) => { veil.classList.toggle('slow', !!slow); veil.classList.add('on'); state = 'veil'; setTimeout(() => { go(); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => veil.classList.remove('on'), 90))); }, slow ? 900 : 440); };
 // The first time, a scene plays out by itself from beginning to end, and no tap or button cuts it short. Whoever has seen it can tap through it or skip it.
 // A scene ends where the fight begins: everybody stays where they stand, the camera glides to the hero, and then the buttons come. Whoever has seen the scene, or skips it, finds them in the same places.
 function enter(m) {
   const prev = STORY[STORY.findIndex(c => c.maps[0] === m) - 1]?.maps.at(-1), S = save.story[m.id]; if (prev && !S?.seen && save.story[prev.id]?.won && !crossed(prev)) return bridge(prev, () => enter(m));
   const fight = glide => { view.settle(sim, glide); (save.story[m.id] ||= { stars: [], won: false }).seen = true; store(); begin({ hero: sim.heroId }, m.name); hud.classList.toggle('soft', glide); };
-  const play = () => { audio.voices(m.id); setMap(m); }; if (!S?.seen && m.before?.length) return act3(m, m.before, m.set, m.start, n => n === undefined ? fight(true) : curtain(() => { view.stage.through(m.before.slice(n)); fight(false); }), true, play);
+  const play = () => { audio.voices(m.id); setMap(m); }; if (!S?.seen && m.before?.length) return act3(m, m.before, m.set, m.start, n => n === undefined ? fight(true) : curtain(() => { view.stage.through(m.before.slice(n)); fight(false); }), true, play, false, .3);
   curtain(() => { play(); if (m.before?.length) { view.onStage(sim, new Stage(view, sim, m.set, m.start)); view.stage.through(m.before); } else gather(m); fight(false); });
 }
 // The way from one chapter to the next: played after the stars, or before the next chapter if the player left before that.
@@ -278,22 +280,47 @@ function bridge(m, then) { act3(m, m.bridge, m.bridgeSet, m.bridgeStart, () => {
 // A scene: one line at a time, with the face of whoever speaks, while everybody does what the line says. Tap for the next line, or skip them all. mid: the fight waits behind it.
 let tale = { look: null, mid: false, skip() {}, hush: 0 };
 // first: the first time, it plays from beginning to end. ready: what else has to be done while it is dark. then gets the line a skipped scene was at, or nothing if it ended by itself.
-function act3(m, lines, set, start, then, first = false, ready, slow) {
+let trod = 0; // when a heavy step was last heard in a scene
+function act3(m, lines, set, start, then, first = false, ready, slow, rest = 1.5) {
   const tune = lines === m.before ? 'tale' : 'warm';
   if (!lines?.length) return then();
-  curtain(() => { ready?.(); tale.tune = tune; hud.hidden = true; view.unstage(); const day = lines[0].do?.find(d => d[0] === 'sky')?.[1]; view.onStage(sim, new Stage(view, sim, set, day && lines[0].do[0][0] === 'sky' ? { ...start, sky: day } : start, Object.assign((k, v, r, from) => audio.hit(k, v, r, 0, from), { beat: () => audio.beat(), soon: k => audio.soon(k), hush: s => audio.duck(.06, s, 3) }))); tell3(lines, then, false, first); }, slow);
+  curtain(() => { ready?.(); screen(''); tale.tune = tune; hud.hidden = true; view.unstage(); const day = lines[0].do?.find(d => d[0] === 'sky')?.[1]; view.onStage(sim, new Stage(view, sim, set, day && lines[0].do[0][0] === 'sky' ? { ...start, sky: day } : start, Object.assign((k, v, r, from) => { if (k === 'tread') { const t = performance.now(); if (t - trod < 240) return; trod = t; } audio.hit(k, v, r, 0, from); }, { beat: () => audio.beat(), soon: k => audio.soon(k), hush: s => audio.duck(.06, s, 3) }))); tell3(lines, then, false, first, rest); }, slow);
 }
-function tell3(lines, then, mid = false, first = false) {
-  if (!lines?.length) return then(); state = 'scene'; drop(); if (mid) ads.play(false); let i = -1, t0 = 0, last = '', side = 1; const end = cut => { audio.quiet(); tale.look = null; tale.hush = tale.wait = tale.need = 0; ui.innerHTML = ''; then(cut ? Math.max(0, i) : undefined); };
-  const step = () => { tale.wait = 0; if (++i >= lines.length) return end(); const L = lines[i]; tale.tense = i > 0 && tale.tense || lines.length - i <= 4 && !!L.do?.some(d => /^foe/.test(d[0])); let name; const id = L.who === 'twin2' ? 'twin' : L.who; name = id === 'otter' ? OTTER_NAME : id === 'twin' ? 'Shield Sister' : HEROES[id]?.name || (FOLK[id] || GUESTS[id])?.name || ENEMIES[id]?.name || ''; if (L.as) name = L.as; if (L.who && L.who !== last) { side = 1 - side; last = L.who; } t0 = performance.now(); const spoken = id && id !== 'otter' && L.say ? audio.speak(L.who, L.say) : (audio.quiet(), 0); if (L.say && !spoken) audio.play(id === 'otter' ? 'pet' : 'card', { i });
-    tale.look = mid && L.look ? { x: L.look[0], z: L.look[1] } : null; tale.hush = L.say || first ? 0 : 1;
+// The words have a layer of their own (#scene), which stays from the first line to the last: only what is said changes. Everything in it comes and goes softly,
+// and it all runs on the clock of the scene (tick), so nothing is said while the curtain is still closed.
+// said: the box with the words, hush: not to be seen, turn: the same person goes on talking, so only the words change.
+const layer = $('#scene'), said = layer.querySelector('.say'), skipB = layer.querySelector('.skip'), GO = .2, tall = new Map(); let told3 = [];
+const nameOf = L => { const id = L.who === 'twin2' ? 'twin' : L.who; return L.as || (id === 'otter' ? OTTER_NAME : id === 'twin' ? 'Shield Sister' : HEROES[id]?.name || (FOLK[id] || GUESTS[id])?.name || ENEMIES[id]?.name || ''); };
+function words(L, side, foot) { const id = L.who === 'twin2' ? 'twin' : L.who, name = nameOf(L); said.className = `say hush ${L.who === 'twin2' ? 'flip' : ''} ${id ? side ? 'right' : '' : 'told'}`; said.innerHTML = `${id ? '<canvas></canvas>' : ''}<span>${name ? `<strong>${name}</strong>` : ''}<p>${L.say}</p></span><em>${foot}</em>`; return id; }
+// The picture above leaves room for the longest line of the scene, so it does not move when a line is longer than the one before.
+function fit() {
+  if (!told3.length) return; const html = said.innerHTML, cls = said.className; layer.classList.add('plain'); tall.clear(); let r = { top: innerHeight }; for (const L of told3) if (L.say) { words(L, 1, 'Tap'); const q = said.getBoundingClientRect(); tall.set(L, q.height); if (q.top < r.top) r = q; }
+  const k = skipB.getBoundingClientRect(), wide = innerWidth > innerHeight; tale.free = { l: wide ? 24 : 10, r: innerWidth - (wide ? 24 : 10), t: wide ? 16 : k.bottom + 4, b: Math.min(r.top, innerHeight - 104) - 10 };
+  if (tale.id !== undefined && html) { said.innerHTML = html; said.className = cls; if (tale.id) portrait(tale.id, said.querySelector('canvas')); } layer.classList.remove('plain');
+}
+addEventListener('resize', () => { if (!layer.hidden) requestAnimationFrame(fit); });
+// rest: how long the last picture stays after the words have gone.
+function tell3(lines, then, mid = false, first = false, rest = .3) {
+  if (!lines?.length) return then(); state = 'scene'; drop(); if (mid) ads.play(false); let i = -1, t0 = 0, last = '', side = 1, over = false; const S = () => mid ? null : view.stage, away = () => { if (!said.classList.contains('hush')) { said.classList.remove('turn'); said.classList.add('hush'); tale.off = 0; } };
+  layer.hidden = false; tale.id = undefined; said.className = 'say hush'; said.innerHTML = ''; tale.off = 9; told3 = lines; tale.due = tale.out = 0; tale.put = null; tale.from = mid ? .15 : .7; tale.safe = () => tale.free; fit(); skipB.classList.remove('on'); skipB.disabled = first; if (!first) requestAnimationFrame(() => over || skipB.classList.add('on')); document.body.classList.add('telling');
+  const end = cut => {
+    if (over) return; over = true; if (S()) { S().onsay = null; S().part = !cut && rest > .5; } audio.quiet(); away(); skipB.classList.remove('on'); skipB.disabled = true; tale.hush = tale.wait = tale.need = tale.due = 0; tale.put = null; if (S()) S().rush = 1; tale.out = cut ? .22 : rest;
+    tale.close = () => { tale.look = null; layer.hidden = true; told3 = []; document.body.classList.remove('telling'); then(cut ? Math.max(0, i) : undefined); };
+  };
+  const step = () => {
+    if (over) return; tale.wait = 0; if (++i >= lines.length) return end(); const L = lines[i], id = L.who === 'twin2' ? 'twin' : L.who, same = L.who && L.who === last; tale.tense = i > 0 && tale.tense || lines.length - i <= 4 && !!L.do?.some(d => /^foe/.test(d[0])); if (L.who && L.who !== last) { side = 1 - side; last = L.who; } t0 = performance.now(); audio.quiet();
+    tale.look = mid && L.look ? { x: L.look[0], z: L.look[1] } : null; tale.hush = L.say || first ? 0 : 1; tale.due = 0; tale.put = null;
     // How long a line stays: until everybody has done what it tells, there was time to read it and the voice has ended. Then a short rest.
-    tale.t = tale.rest = 0; tale.need = first ? L.say ? Math.max(2.4, 1.2 + L.say.length / 13, spoken + .2) : .8 : 0; tale.pause = .5 + (L.hold || 0);
-    screen(`<button class="btn skip" id="skip" ${first ? 'style="visibility:hidden" disabled' : ''}>Skip</button><button class="say ${L.who === 'twin2' ? 'flip' : ''} ${L.say ? '' : 'hush'} ${id ? side ? 'right' : '' : 'told'}">${id ? '<canvas></canvas>' : ''}<span>${name ? `<strong>${name}</strong>` : ''}<p>${L.say}</p></span><em>${first ? '' : i + 1 < lines.length ? 'Tap to go on' : mid ? 'Tap to fight on' : 'Tap to finish'}</em></button>`, i ? 'low scene still' : 'low scene'); if (id) portrait(id, ui.querySelector('canvas'));
-    const r = ui.querySelector('.say').getBoundingClientRect(), k = ui.querySelector('.skip').getBoundingClientRect(); tale.safe = () => { const wide = innerWidth > innerHeight; return { l: wide ? 24 : 10, r: innerWidth - (wide ? 24 : 10), t: wide ? 16 : k.bottom + 4, b: Math.min(r.top, innerHeight - 104) - 10 }; };
-    if (!mid) { view.stage?.begin(L); if (spoken && view.stage) view.stage.speaking = spoken; } if (first) return; on('#skip', () => end(true)); ui.firstElementChild.addEventListener('click', e => { if (e.target.id !== 'skip' && performance.now() - t0 > 250 && state === 'scene') tap(e.currentTarget); }); };
+    tale.t = tale.rest = 0; tale.need = first && !L.say ? .8 : 0; tale.pause = .5 + (L.hold || 0);
+    // The words come when the stage says so: once whoever speaks is there (stage.js). What was said before fades away first.
+    let come = false; const seen = !said.classList.contains('hush'), at = i, speak = () => { come = true; if (seen && said.classList.contains('hush') || !seen) tale.due = Math.max(.001, GO - tale.off, tale.from); else { if (same && Math.abs(tall.get(L) - tall.get(lines[at - 1])) < 2) said.classList.add('turn'); else away(); tale.due = GO; }
+      tale.put = () => { if (at !== i || over) return; const turn = said.classList.contains('turn'); tale.id = words(L, side, first ? '' : i + 1 < lines.length ? 'Tap to go on' : mid ? 'Tap to fight on' : 'Tap to finish'); if (id) portrait(id, said.querySelector('canvas')); if (turn) { said.classList.remove('hush'); said.classList.add('turn'); } void said.offsetWidth; said.classList.remove('hush', 'turn'); t0 = performance.now();
+        const spoken = id && id !== 'otter' && L.say ? audio.speak(L.who, L.say) : 0; if (L.say && !spoken) audio.play(id === 'otter' ? 'pet' : 'card', { i }); if (spoken && S()) S().speaking = spoken; tale.t = tale.rest = 0; if (first) tale.need = Math.max(2.2, 1 + L.say.length / 14, spoken + .2); }; };
+    if (S()) S().begin(L, L.say ? speak : null, i === lines.length - 1); else if (L.say) speak(); if (!come) away();
+  };
   // A tap while somebody still carries something or walks makes them quicker, and the next line comes as soon as they are there.
-  const tap = b => { const S = mid ? null : view.stage; if (!S?.moving) return step(); S.rush = S.rush > 1 ? 6 : 3; tale.wait ||= .001; const em = b.querySelector('em'); if (em) em.textContent = 'One moment...'; };
+  const tap = () => { const s = S(); if (tale.put) return; if (s && !s.said) { s.rush = 3; return; } if (!s?.moving) return step(); s.rush = s.rush > 1 ? 6 : 3; tale.wait ||= .001; const em = said.querySelector('em'); if (em) em.textContent = 'One moment...'; };
+  layer.onclick = e => { if (first || over || state !== 'scene') return; if (e.target.closest('.skip')) { audio.play('tap'); end(true); } else if (performance.now() - t0 > 250) tap(); };
   tale.wait = 0; tale.mid = mid; tale.skip = first ? () => {} : () => end(true); tale.step = step; step();
 }
 // Lines in the middle of a fight: at a time, or when a monster first walks into view.
@@ -304,9 +331,9 @@ function aside() {
 // The end of a map: the scene that follows it, then the stars.
 function tally() {
   const m = run.map, won = sim.over === 'win', old = !!save.story[m.id]?.won; (save.story[m.id] ||= { stars: [], won: false }).tried = true; const stars = earned(sim, m), b = bankStory(sim, m, stars), next = nextMap(STORY, m.id); moment = null; hud.classList.remove('cine'); $('#stamp').className = ''; hud.hidden = true; homeStick(); ads.play(false); css(el.vig, 'opacity', 0);
-  const show = () => { state = 'results'; if (won) audio.hit('level', .7, 1.1); screen(`<div class="panel"><h2>${won ? m.name : sim.over === 'quit' ? 'Map left' : sim.over === 'hearth' ? 'The hearth went out' : 'You need a rest'}</h2>${won ? `<div class="sky">${heaven(m)}</div>` : `<p class="how">${ENDS[sim.cause] || ''} ${BEASTS[sim.cause]?.how || 'Try again, the night is not over.'}</p>`}<div class="goals">${m.goals.map((g, i) => `<p class="${b.stars[i] ? 'on' : ''}"><i>★</i><span>${goalText(g)}</span>${b.fresh[i] ? '<b>New</b>' : ''}</p>`).join('')}</div>${b.lines.map(l => `<div class="ln"><span>${l[0]}</span><b>+${l[1]}</b></div>`).join('')}<div class="row act"><button class="btn" id="home">Story</button><button class="btn" id="re">Again</button>${won && next ? '<button class="btn hot" id="on">Next</button>' : ''}</div></div>`, 'dim');
-    const leave = async go => { if (adBusy) return; adBusy = true; const shown = won && !run.watched && sim.t > 90 && await ads.between(); adBusy = false; shown ? atlas(m.id) : go(); }; on('#home', () => leave(() => atlas((won && next || m).id))); on('#re', () => leave(() => enter(m))); on('#on', () => leave(() => { const go = () => { atlas(next.id); brief(next); }; crossed(m) ? go() : bridge(m, go); })); };
-  if (won && !old) { act3(m, m.after, m.afterSet || m.set, m.afterStart, next ? show : () => theEnd(show), true, null, true); } else show();
+  const show = after => { state = 'results'; if (won) audio.hit('level', .7, 1.1); screen(`<div class="panel"><h2>${won ? m.name : sim.over === 'quit' ? 'Map left' : sim.over === 'hearth' ? 'The hearth went out' : 'You need a rest'}</h2>${won ? `<div class="sky">${heaven(m)}</div>` : `<p class="how">${ENDS[sim.cause] || ''} ${BEASTS[sim.cause]?.how || 'Try again, the night is not over.'}</p>`}<div class="goals">${m.goals.map((g, i) => `<p class="${b.stars[i] ? 'on' : ''}"><i>★</i><span>${goalText(g)}</span>${b.fresh[i] ? '<b>New</b>' : ''}</p>`).join('')}</div>${b.lines.map(l => `<div class="ln"><span>${l[0]}</span><b>+${l[1]}</b></div>`).join('')}<div class="row act"><button class="btn" id="home">Story</button><button class="btn" id="re">Again</button>${won && next ? '<button class="btn hot" id="on">Next</button>' : ''}</div></div>`, after === true ? 'dim after' : 'dim');
+    const leave = async go => { if (adBusy) return; adBusy = true; const shown = won && !run.watched && sim.t > 90 && await ads.between(); adBusy = false; shown ? atlas(m.id) : go(); }; on('#home', () => leave(() => atlas((won && next || m).id))); on('#re', () => leave(() => enter(m))); on('#on', () => leave(() => { const go = () => { atlas(next.id); brief(next); }; crossed(m) ? go() : bridge(m, () => curtain(go)); })); };
+  if (won && !old) { act3(m, m.after, m.afterSet || m.set, m.afterStart, next ? () => show(true) : () => theEnd(show), true, null, true); } else show();
 }
 // After the last map of the story: the stars that came back, who made the game, and what is still to do.
 function theEnd(then) {
@@ -333,7 +360,7 @@ function hint() { // short coaching on the first run
   if (run.craft > 0 && !t && sim.t > 3) { const H = HEROES[sim.heroId]; run.craft -= 1 / 60; t = `<b>${H.craft}: the ring at your feet</b>${H.cdesc}`; if (run.craft <= 0) { (save.crafts ||= []).push(sim.heroId); store(); } }
   // An event is explained for five seconds. After that only its name and the time left stay, so the message does not lie on the fight.
   const E = sim.event, bad = !!(E && E.type === 'storm' && E.on), told = E && k >= 2 && !bad && EVENTS[E.type].time - E.t > 5; if (E && k >= 2) t = `<b>${EVENTS[E.type].name}, ${Math.ceil(E.t)}s</b>${told ? '' : bad ? (SEASONS[save.season]?.snowy ? 'You are freezing!' : 'Get back to the fire!') : EVENTS[E.type].text}`;
-  txt($('#hint'), t); $('#hint').classList.toggle('bad', bad); $('#hint').classList.toggle('tiny', !!told);
+  motion.message($('#hint'), t); if (t) { $('#hint').classList.toggle('bad', bad); $('#hint').classList.toggle('tiny', !!told); }
 }
 function refuse(msg) { const w = $('#wood'); w.classList.remove('bad'); void w.offsetWidth; w.classList.add('bad'); audio.play('no'); toast(msg, 1); }
 function dash() { if (state === 'play' && !sim.dash(...move()) && !sim.over) audio.play('no'); }
@@ -344,9 +371,9 @@ press($('#dash'), dash); press($('#power'), power); press($('#skill'), skill);
 // Monsters that need explaining: the first meeting ever pauses the game, later runs show a short banner.
 let meetT = 0, beastT = 0, spot = null;
 function beasts(dt) {
-  if ((beastT -= dt) < 0) $('#beast').hidden = true; if ((meetT -= dt) > 0) return; meetT = .3;
+  if ((beastT -= dt) < 0) motion.show($('#beast'), false); if ((meetT -= dt) > 0) return; meetT = .3;
   for (const e of sim.enemies) { if (!BEASTS[e.type] || sim.seen.has(e.type) || e.born < .4 || e.under > 0) continue; const [x, y] = view.proj(e.x, e.r, e.z); if (x < 24 || x > innerWidth - 24 || y < 150 * Math.min(1, innerHeight / 700) || y > innerHeight - 60) continue;
-    sim.seen.add(e.type); const first = !save.met.includes(e.type); if (!first && e.type === 'wisp') continue; if (run.asides?.some(q => q.first === e.type) && !save.story[run.map.id]?.won) { sim.seen.delete(e.type); continue; } if (first) { save.met.push(e.type); store(); meet(e); } else { const b = $('#beast'); b.innerHTML = `<canvas></canvas><div><b>${ENEMIES[e.type].name}</b>${BEASTS[e.type].how}</div>`; portrait(e.type, b.firstChild); b.hidden = false; beastT = 4; meetT = 5; } return; }
+    sim.seen.add(e.type); const first = !save.met.includes(e.type); if (!first && e.type === 'wisp') continue; if (run.asides?.some(q => q.first === e.type) && !save.story[run.map.id]?.won) { sim.seen.delete(e.type); continue; } if (first) { save.met.push(e.type); store(); meet(e); } else { const b = $('#beast'); b.innerHTML = `<canvas></canvas><div><b>${ENEMIES[e.type].name}</b>${BEASTS[e.type].how}</div>`; portrait(e.type, b.firstChild); motion.show(b, true); beastT = 4; meetT = 5; } return; }
 }
 function meet(e) {
   state = 'meet'; spot = e; drop(); ads.play(false); audio.play('wave'); const B = BEASTS[e.type], t0 = performance.now();
@@ -360,8 +387,8 @@ let siteAt = null;
 function siteButton() {
   const B = $('#build'), o = sim.over || run.tut?.i < 5 ? null : sim.offer(), at = o && o.do !== 'max' ? o.q : null, fresh = at !== siteAt; siteAt = at; const empty = !!at && !o.t;
   let slot = sim.only ? KINDS.length - KINDS.filter(k => sim.only.includes(k)).length : 0; // fewer towers sit nearest the thumb
-  shop.forEach((b, i) => { b.hidden = !empty; if (!empty) return; const k = KINDS[i]; if (sim.only && !sim.only.includes(k)) { b.hidden = true; return; } if (b.dataset.s !== String(slot)) b.dataset.s = slot; slot++; const cost = sim.towerCost(k); if (fresh) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } txt(b.children[2], cost ? String(cost) : 'Free'); b.setAttribute('aria-label', `${TOWERS[k].name}, ${cost} timber. ${TOWERS[k].desc}`); ring(b, Math.min(1, sim.wood / (cost || 1))); b.classList.toggle('ready', sim.wood >= cost); });
-  B.hidden = !at || empty; if (B.hidden) return; if (fresh) { B.classList.remove('pop'); void B.offsetWidth; B.classList.add('pop'); }
+  shop.forEach((b, i) => { if (!empty) return motion.show(b, false); const k = KINDS[i]; if (sim.only && !sim.only.includes(k)) { b.hidden = true; return; } motion.show(b, true); if (b.dataset.s !== String(slot)) b.dataset.s = slot; slot++; const cost = sim.towerCost(k); if (fresh) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } txt(b.children[2], cost ? String(cost) : 'Free'); b.setAttribute('aria-label', `${TOWERS[k].name}, ${cost} timber. ${TOWERS[k].desc}`); ring(b, Math.min(1, sim.wood / (cost || 1))); b.classList.toggle('ready', sim.wood >= cost); });
+  const up = !!at && !empty; motion.show(B, up); if (!up) return; if (fresh) { B.classList.remove('pop'); void B.offsetWidth; B.classList.add('pop'); }
   const { t, cost } = o, name = { upgrade: `Level ${t.lv + 1}`, repair: 'Repair', rebuild: 'Rebuild' }[o.do]; txt(B.children[0], icon(o.do === 'upgrade' ? 'up' : 'repair')); txt(B.children[1], name); txt(B.children[2], String(cost));
   B.setAttribute('aria-label', `${name}, ${cost} timber`); ring(B, Math.min(1, sim.wood / cost)); B.classList.toggle('ready', sim.wood >= cost);
 }
@@ -394,11 +421,13 @@ function scene() {
 const el = { xp: $('#xp i'), lvl: $('#lvl'), hp: $('.hp i'), hpT: $('#hpT'), hh: $('.hh i'), hhT: $('#hhT'), clock: $('#clock'), wood: $('#wood'), vig: $('#vig'), frost: $('#frost') }, txt = (e, v) => { if (e._v !== v) { e._v = v; e.innerHTML = v; } }, css = (e, k, v) => { const c = e._c ||= {}; if (c[k] !== v) { c[k] = v; k[0] === '-' ? e.style.setProperty(k, v) : e.style[k] = v; } }, part = (e, v) => css(e, 'transform', `scaleX(${Math.round(Math.max(0, Math.min(1, v)) * 500) / 500})`), ring = (e, v) => css(e, '--p', Math.round(v * 100) / 100);
 function drawHud(dt) {
   const s = sim; const up = moment?.k === 'level'; part(el.xp, up ? 1 : s.xp / s.need()); el.xp.parentNode.classList.toggle('full', up); txt(el.lvl, run.map ? `${run.map.name}, level ${s.level}` : run.tut ? `Tutorial, ${run.tut.i + 1} of ${STEPS.length}` : s.stage > 1 ? `Village ${s.stage}, level ${s.level}` : 'Level ' + s.level); part(el.hp, s.hero.hp / s.hero.max); txt(el.hpT, `You ${Math.ceil(s.hero.hp)}`); part(el.hh, s.hearth.hp / s.hearth.max); el.hh.parentNode.classList.toggle('hit', s.hearth.hurt > 0); el.hp.parentNode.classList.toggle('hit', s.hero.hurt > 0); txt(el.hhT, `Hearth ${Math.ceil(s.hearth.hp)}`);
-  txt(el.clock, clock(s.clock));  txt(el.wood, `${icon('wood')}<b>${s.wood}</b>`);
-  const b = s.enemies.find(e => e.boss), B = $('#boss'), dying = moment?.k === 'boss' && moment.t < BOOM; B.hidden = !b && !dying; if (b || dying) { if (b) B.firstElementChild.textContent = ENEMIES[b.type].name; for (const i of B.querySelectorAll('i')) part(i, b ? b.hp / b.max : 0); }
-  siteButton(); if (run.tut) { teach(dt); if (state !== 'play') return; } else { feel(dt); hint(); if (run.map && !s.over && !moment && aside()) return; if (!moment || moment.k === 'ramp') beasts(dt); } const D = $('#dash'), Pw = $('#power'), cd = Math.max(0, s.hero.dashCd / s.dashMax()); ring(D, 1 - cd); D.classList.toggle('ready', cd === 0); const full = s.charge >= 1; ring(Pw, Math.min(1, s.charge)); if (full && !Pw.classList.contains('ready')) audio.play('ready'); Pw.classList.toggle('ready', full); Pw.hidden = !full || s.learn < 1;
-  const Sk = $('#skill'), sc = Math.max(0, s.skillCd / (SKILLS[s.skill].cd * (s.relics.cloak ? .5 : 1))); ring(Sk, 1 - sc); Sk.classList.toggle('ready', sc === 0); const cb = s.comboT > 0 && s.combo >= 20; $('#combo').hidden = !cb; if (cb) { txt($('#combo'), `${s.combo}<small>${s.frenzy > 0 ? 'Frenzy!' : 'streak'}</small>`); $('#combo').classList.toggle('hot', s.frenzy > 0); }
-  tell(dt); { const n = Math.floor(s.danger()), R = $('#risk'); R.hidden = n < 1; if (n > 0) txt(R, `${icon('skull')}${n}`); }
+  const lv = el.lvl, W = el.wood; if (lv.at !== undefined && s.level > lv.at) motion.nudge(lv); lv.at = s.level; css(el.hp.parentNode, '--v', Math.round(s.hero.hp / s.hero.max * 200) / 200); css(el.hh.parentNode, '--v', Math.round(s.hearth.hp / s.hearth.max * 200) / 200);
+  // Timber runs to its new number, and the count swells a little when there is more of it.
+  if (!W.n) { W.innerHTML = `${icon('wood')}<b></b>`; W.n = W.lastChild; } const was = W.v; txt(W.n, String(motion.toward(W, s.wood, dt))); if (W.v > was) motion.nudge(W.n); txt(el.clock, clock(s.clock));
+  const b = s.enemies.find(e => e.boss), B = $('#boss'), dying = moment?.k === 'boss' && moment.t < BOOM; motion.show(B, !!b || dying); if (b || dying) { if (b) B.firstElementChild.textContent = ENEMIES[b.type].name; for (const i of B.querySelectorAll('i')) part(i, b ? b.hp / b.max : 0); }
+  siteButton(); if (run.tut) { teach(dt); if (state !== 'play') return; } else { feel(dt); hint(); if (run.map && !s.over && !moment && aside()) return; if (!moment || moment.k === 'ramp') beasts(dt); } const D = $('#dash'), Pw = $('#power'), cd = Math.max(0, s.hero.dashCd / s.dashMax()); ring(D, 1 - cd); D.classList.toggle('ready', cd === 0); const full = s.charge >= 1; ring(Pw, Math.min(1, s.charge)); if (full && !Pw.classList.contains('ready')) audio.play('ready'); Pw.classList.toggle('ready', full); motion.show(Pw, full && s.learn >= 1);
+  const Sk = $('#skill'), sc = Math.max(0, s.skillCd / (SKILLS[s.skill].cd * (s.relics.cloak ? .5 : 1))); ring(Sk, 1 - sc); Sk.classList.toggle('ready', sc === 0); const cb = s.comboT > 0 && s.combo >= 20; motion.show($('#combo'), cb); if (cb) { const C = $('#combo'), n = Math.floor(s.combo / 50); if (n > (C.n || 0)) motion.nudge(C, 1.15); C.n = n; txt($('#combo'), `${s.combo}<small>${s.frenzy > 0 ? 'Frenzy!' : 'streak'}</small>`); $('#combo').classList.toggle('hot', s.frenzy > 0); }
+  tell(dt); { const n = Math.floor(s.danger()), R = $('#risk'); motion.show(R, n > 0); if (n > 0) { if (n > R.n) motion.nudge(R, 1.18); R.n = n; txt(R, `${icon('skull')}${n}`); } }
   txt($('#relbar'), Object.keys(s.relics).map(icon).join('')); css(el.frost, 'opacity', Math.round((view.cold * .55 || 0) * 50) / 50); if ((toastT -= dt) < 0) $('#toast').classList.remove('on'); css(el.vig, 'opacity', Math.round(Math.max(0, s.hero.hurt * 2.4, s.hero.hp < s.hero.max * .3 ? .35 : 0) * 50) / 50);
 }
 // Shows whichever choice is waiting, or goes back to the run.
@@ -447,7 +476,7 @@ function pause() {
     ['Curses', sim.omens.map(k => by(k, '', `<b>${OMENS[k].name}.</b> ${OMENS[k].bad}. ${OMENS[k].good}.`, 'skull'))],
   ].filter(r => r[1].length), all = rows.flatMap(r => r[1]); let n = 0;
   screen(`<div class="panel rest"><h2>Paused</h2><div class="own">${rows.map(([name, l]) => `<h4>${name}</h4><div class="bag">${l.map(q => `<button class="r${q.r}" data-q="${n++}" aria-label="${q.t.replace(/<[^>]*>/g, '')}">${icon(q.i)}${q.n === '' ? '' : `<b>${q.n}</b>`}</button>`).join('')}</div>`).join('')}</div><p class="what">${all.length ? 'Tap a picture to see what it does.' : 'Nothing found yet.'}</p><div class="row act"><button class="btn cog" id="opt" aria-label="Settings">${icon('gear')}</button><button class="btn" id="end">${run.map ? 'Leave map' : run.tut ? 'Leave' : run.trip ? 'End journey' : 'End run'}</button><button class="btn hot" id="go">Resume</button></div></div>`, 'dim');
-  ui.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { ui.querySelector('.what').innerHTML = all[b.dataset.q].t.replace(/\.\./g, '.'); ui.querySelectorAll('[data-q]').forEach(o => o.classList.toggle('on', o === b)); audio.play('tap'); }));
+  ui.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { motion.message(ui.querySelector('.what'), all[b.dataset.q].t.replace(/\.\./g, '.')); ui.querySelectorAll('[data-q]').forEach(o => o.classList.toggle('on', o === b)); motion.nudge(b, 1.07); audio.play('tap'); }));
   on('#go', back); on('#end', () => { if (run.tut) return endTutorial(false); sim.over = 'quit'; results(); }); on('#opt', () => options(pause));
 }
 const resume = back;
@@ -520,9 +549,10 @@ export function tick(dt, draw = true) {
     waveArrows -= dt; drawHud(real);
     if (sim.over) { drop(); endT += real; if (sim.over === 'win' && sim.story) { sim.leave(dt); if (endT > 2.8 || endT > .6 && !moment) hud.classList.add('bye'); } if (endT > (sim.over === 'win' ? 5.2 : 1.2)) { endT = 0; sim.over === 'win' ? results() : fallen(); } } else { endT = 0; if (!moment || moment.k === 'ramp' || moment.k === 'stop') { if (sim.pending > 0) { moment = { k: 'level', t: 0 }; drop(); audio.duck(.45, .7, 1); } else if (sim.pendingRelic > 0 || sim.pendingRoad > 0) next(); } } } }
   if (state === 'veil' && sim.over === 'win' && sim.story) sim.leave(dt);
+  if (state === 'scene') { tale.off += real; if (tale.from > 0) tale.from -= real; if (tale.put && (tale.due -= real) <= 0) { const f = tale.put; tale.put = null; f(); } if (tale.out > 0 && (tale.out -= real) <= 0) { tale.out = 0; tale.close(); } }
   if (state === 'scene' && tale.need && (tale.t += real) > tale.need && (tale.mid || !view.stage?.busy || tale.t > tale.need + 20) && (tale.rest += real) > tale.pause) tale.step();
   if (state === 'scene' && tale.wait && (!view.stage?.moving || (tale.wait += real) > 6)) tale.step();
-  if (state === 'scene' && tale.hush && view.stage && !view.stage.busy && (tale.hush += real) > 1.9) tale.step(); if (state === 'pause' || state === 'cards' || state === 'pick') idle += real; else idle = 0; if (!draw || ((state === 'sheet' || idle > .6) && !redraw)) return; redraw = false; const aim = state === 'scene' ? tale.look : null, isTitle = state === 'title' || state === 'village' || state === 'sheet'; const m = moment, boss = m?.k === 'boss' && m.t < BOOM + .7; view.render(sim, state === 'play' || isTitle || state === 'results' || state === 'veil' || state === 'scene' && !tale.mid ? dt : 0, { real, moment: !!m && m.k !== 'ramp', look: boss ? m : aim, zoom: calm ? 0 : boss ? .8 : aim ? .45 : 0, title: isTitle, village: state === 'village', near: state === 'play' ? reach() : null, sel: state === 'play' && !sim.over ? sim.siteNear() : null, spot: state === 'meet' ? spot : null, waveArrows, mute: state === 'scene' && !tale.mid, safe: state === 'scene' && !tale.mid ? tale.safe?.() : null, guide: state === 'play' ? guide : null, spot2: state === 'play' && run.tut?.i === 0 ? run.tut.spot : null, canBuild: state === 'play' && !!siteAt && !siteAt.tower && KINDS.some(k => sim.wood >= sim.towerCost(k)), top: innerHeight < 520 ? 100 : 170, side: edge, bottom: innerHeight < 520 ? 60 : big() ? 130 : 300 });
+  if (state === 'scene' && tale.hush && view.stage && !view.stage.busy && (tale.hush += real) > 1.9) tale.step(); if (state === 'pause' || state === 'cards' || state === 'pick') idle += real; else idle = 0; if (!draw || ((state === 'sheet' || idle > .6) && !redraw)) return; redraw = false; const aim = state === 'scene' ? tale.look : null, isTitle = state === 'title' || state === 'village' || state === 'sheet'; const m = moment, boss = m?.k === 'boss' && m.t < BOOM + .7; view.render(sim, state === 'play' || isTitle || state === 'results' || state === 'veil' || state === 'scene' && !tale.mid ? dt : 0, { real, moment: !!m && m.k !== 'ramp', look: boss ? m : aim, zoom: calm ? 0 : boss ? .8 : aim ? .45 : 0, title: isTitle, village: state === 'village', near: state === 'play' ? reach() : null, sel: state === 'play' && !sim.over ? sim.siteNear() : null, spot: state === 'meet' ? spot : null, waveArrows, mute: !!view.stage || state === 'scene', safe: view.stage ? tale.free : null, guide: state === 'play' ? guide : null, spot2: state === 'play' && run.tut?.i === 0 ? run.tut.spot : null, canBuild: state === 'play' && !!siteAt && !siteAt.tower && KINDS.some(k => sim.wood >= sim.towerCost(k)), top: innerHeight < 520 ? 100 : 170, side: edge, bottom: innerHeight < 520 ? 60 : big() ? 130 : 300 });
   audio.ear.x = view.focus.x; audio.ear.z = view.focus.z; if (state === 'play') for (const e of view.treads) audio.play('tread', e); view.treads.length = 0;
   if (view.stepped) { view.stepped = false; if (state === 'play') audio.play('step'); } if (view.landed) { view.landed = false; if (state === 'play') audio.play('land'); }
 }

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Three Fires Left</title>
+<meta name="claude:search" content="Three Fires Left, a 3D game about keeping a fire alight until dawn. You steer a small hero who fights on their own, build crossbows, catapults, bells and coils on fixed sites, and hold off cold, bony visitors with an otter cat at your side. Story mode with 25 maps in five chapters, random nights, a journey from village to village, a daily run, four heroes and a village that grows. Survivor and tower defense roguelike for phone, tablet and browser.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1c3a3c">
+<link rel="preload" href="studio.png" as="image">
+<link rel="preload" href="fonts/grenze-gotisch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>
+// Ad network. 'demo' shows a placeholder card. See README.md before switching.
+window.HTH_ADS = { provider: 'demo' };
+// The studio shown first when the game opens. logo: a picture in this folder, such as 'studio.png'. With both empty it is left out.
+window.HTH_STUDIO = { name: '', logo: 'studio.png', alt: 'OtterMeow Games' };
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas><canvas id="fx"></canvas>
+<div id="vig"></div><div id="frost"></div><div id="flash"></div><div id="fps" hidden></div>
+<div id="stick" hidden><i></i></div>
+
+<div id="hud" hidden>
+  <div id="xp"><i></i><span id="lvl">1</span></div>
+  <div class="top">
+    <div class="bars">
+      <div class="bar hp" aria-label="Your health"><i></i><b id="hpT"></b></div>
+      <div class="bar hh" aria-label="Hearth health"><i></i><b id="hhT"></b></div>
+      <div class="line"><div id="wood"></div><div id="risk" hidden aria-label="Danger"></div><div id="relbar"></div></div>
+    </div>
+    <div id="clock">0:00</div>
+    <div class="right"><button id="skipt" hidden>Skip</button><button id="pause" aria-label="Pause"></button></div>
+  </div>
+  <div id="boss" hidden><span></span><div class="bar"><i class="gh"></i><i></i></div></div>
+  <div id="toast" role="status"></div>
+  <div id="find" role="status"></div>
+  <div id="hint"></div>
+  <div id="beast" hidden></div>
+  <div id="acts"><button id="dash" aria-label="Dash"><span class="i"></span></button><button id="skill"><span class="i"></span></button><button id="power"><span class="i"></span></button><button id="build" hidden><span class="i"></span><em></em><b></b></button></div>
+  <div id="combo" hidden></div>
+  <div id="stamp"></div>
+</div>
+<div id="ui"></div><div id="scene" class="scr low scene" hidden><button class="btn skip">Skip</button><button class="say hush"></button></div><div id="veil"></div>
+<div id="load" class="boot">
+  <div class="studio" hidden></div>
+  <div class="logo">
+    <svg viewBox="-8 14 124 84" aria-hidden="true"><g stroke="#0c1c1e" stroke-width="4" stroke-linejoin="round"><g transform="translate(-22 28) scale(0.72)"><path fill="#8f4a30" d="M27 76l5-7 49 15-4 8z"/><path fill="#b0603c" d="M81 76l-5-7-49 15 4 8z"/><g class="fire" style="--n:0"><path fill="#f4512c" d="M54 20c17 18 25 27 25 41a25 25 0 0 1-50 0c0-14 11-23 25-41z"/><path fill="#ffc043" stroke="none" d="M54 42c10 10 14 15 14 22a14 14 0 0 1-28 0c0-7 6-11 14-22z"/><path fill="#fff3cf" stroke="none" d="M54 58c4 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-5 6-10z"/></g><path fill="#8f4a30" d="M27 84l4 8 24-7-9-6z"/><path fill="#b0603c" d="M81 84l-4 8-49-15 4-8z"/></g><g transform="translate(62 28) scale(0.72)"><path fill="#8f4a30" d="M27 76l5-7 49 15-4 8z"/><path fill="#b0603c" d="M81 76l-5-7-49 15 4 8z"/><g class="fire" style="--n:2"><path fill="#f4512c" d="M54 20c17 18 25 27 25 41a25 25 0 0 1-50 0c0-14 11-23 25-41z"/><path fill="#ffc043" stroke="none" d="M54 42c10 10 14 15 14 22a14 14 0 0 1-28 0c0-7 6-11 14-22z"/><path fill="#fff3cf" stroke="none" d="M54 58c4 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-5 6-10z"/></g><path fill="#8f4a30" d="M27 84l4 8 24-7-9-6z"/><path fill="#b0603c" d="M81 84l-4 8-49-15 4-8z"/></g><g transform="translate(0 0) scale(1)"><path fill="#8f4a30" d="M27 76l5-7 49 15-4 8z"/><path fill="#b0603c" d="M81 76l-5-7-49 15 4 8z"/><g class="fire" style="--n:1"><path fill="#f4512c" d="M54 20c17 18 25 27 25 41a25 25 0 0 1-50 0c0-14 11-23 25-41z"/><path fill="#ffc043" stroke="none" d="M54 42c10 10 14 15 14 22a14 14 0 0 1-28 0c0-7 6-11 14-22z"/><path fill="#fff3cf" stroke="none" d="M54 58c4 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-5 6-10z"/></g><path fill="#8f4a30" d="M27 84l4 8 24-7-9-6z"/><path fill="#b0603c" d="M81 84l-4 8-49-15 4-8z"/></g></g></svg>
+    <strong>Three Fires Left</strong>
+    <div class="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div><p>Lighting the fires</p>
+  </div>
+</div>
+<script src="js/open.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
