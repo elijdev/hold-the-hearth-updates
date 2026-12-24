@@ -1,2 +1,2 @@
 // Raised with every update. The Android app shows it and compares it, so it has to match the version that is sent out.
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.1';
