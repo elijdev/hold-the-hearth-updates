@@ -36,6 +36,8 @@ for what in "$@"; do
   xcrun simctl launch "$dev" com.apple.springboard >/dev/null 2>&1; sleep 2; shot 5-home
   grep PROBE "$log"; grep -q '"playing":true' "$log" && grep -q '"faults":\[\]' "$log" || bad=1
   xcrun simctl shutdown "$dev"; xcrun simctl delete "$dev"
+  # The pictures also go into the log, small, for whoever can read the log but not download the files.
+  for i in 1-title 3-play 5-home; do sips -Z 1000 -s format jpeg -s formatOptions 60 "$out/$tag-$i.jpg" --out /tmp/small.jpg >/dev/null && echo "PICTURE $tag-$i $(base64 -i /tmp/small.jpg | tr -d '\n')"; done
   echo "::endgroup::"; echo "$what: $(grep 'PROBE result' "$log")"
 done
 exit $bad
