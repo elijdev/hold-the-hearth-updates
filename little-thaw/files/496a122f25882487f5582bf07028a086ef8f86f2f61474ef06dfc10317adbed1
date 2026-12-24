@@ -1,12 +1,16 @@
 // The rules of Little Thaw: what a day costs, how the fire warms the ground, what grows, and who is ready to tell what. No graphics, so tools/play.mjs can play it.
-import { FIRE, CROPS, DISHES, BEDS, LAMPS, TREES, BUSHES, TAKES, REGROW, KEEP, TOWN, TOWN2, NAMES, HOMES, CAMPS, CAMP, CAIRNS, SPOTS, GROW, GIVES, ERRANDS, regionAt } from './data.js';
+import { FIRE, COLD, CROPS, DISHES, BEDS, LAMPS, TREES, BUSHES, TAKES, REGROW, KEEP, TOWN, TOWN2, NAMES, HOMES, CAMPS, CAMP, CAIRNS, SPOTS, GROW, GIVES, ERRANDS, regionAt } from './data.js';
 
 export const fresh = () => ({
   v: 2, day: 0, sun: 100, warm: FIRE.start, warm2: 0, wood: 0, bag: {}, seeds: { turnip: 0, leek: 0, pumpkin: 0 },
   beds: BEDS.map(() => null), lamps: LAMPS.map(() => false), cut: TREES.map(() => 0), bushes: BUSHES.map(() => 1), keep: {}, dish: null,
   told: {}, seen: {}, talked: {}, flags: {}, stories: 0,
-  close: {}, task: {}, camps: {}, cairns: [], spots: {}, errand: {}, tools: {}, know: {}, found: { lt: 1 }, visits: 0, nights: 0, slept: 0, at: 'lt',
+  close: {}, task: {}, camps: {}, cairns: [], spots: {}, fed: 0, me: null, mail: 0, errand: {}, tools: {}, know: {}, found: { lt: 1 }, visits: 0, nights: 0, slept: 0, at: 'lt',
 });
+// How many seconds somebody can stay out in the cold. A hot supper keeps you warm for most of the next day.
+export const FED = 35;
+export const fed = s => !!s.fed && s.sun > FED;
+export const bears = s => COLD * (fed(s) ? 1.5 : 1);
 // Loads an old save into today's rules. In version 1 every pair had two stories, now there are three, and people had no wishes of their own.
 export function restore(old) {
   const f = fresh(), s = { ...f, ...old }; for (const k of ['lamps', 'cut', 'bushes']) s[k] = f[k].map((v, i) => old[k]?.[i] ?? v);
@@ -48,7 +52,7 @@ export const grown = (s, q) => s.spots[q.id] === undefined || s.day - s.spots[q.
 export function pick(s, q) { s.spots[q.id] = s.day; give(s, q.kind, GIVES[q.kind]); spend(s, 'pick'); return GIVES[q.kind]; }
 export function kindle(s, k) { if (s.wood < CAMP.wood || s.camps[k]) return false; s.wood -= CAMP.wood; s.camps[k] = 1; spend(s, 'camp'); return true; }
 
-// ---- what people have on their minds ---- Everybody has a thread of their own. Each step: when it can begin, and what Kit has to bring or do. No want: it is enough to listen.
+// ---- what people have on their minds ---- Everybody has a thread of their own. Each step: when it can begin, and what the player has to bring or do. No want: it is enough to listen.
 // One step a day at most: after something has been settled, people need a night before they bring up the next thing.
 const told = (s, p) => s.told[p] || 0;
 export const TASKS = {
@@ -82,7 +86,7 @@ export function settle(s, k) {
 }
 
 // ---- the evening ---- Two people who sit side by side get closer to each other.
-// Each story needs: close, how many warm suppers they have already had side by side. dish: 'any' is any hot one. task: what each of them has settled before. keep: a thing Kit found. after: other stories.
+// Each story needs: close, how many warm suppers they have already had side by side. dish: 'any' is any hot one. task: what each of them has settled before. keep: a thing the player found. after: other stories.
 export const PAIRS = {
   osk_agnes: { town: 'lt', who: ['osk', 'agnes'], steps: [{ dish: 'any', close: 1 }, { dish: 'tea', close: 3, task: { osk: 1, agnes: 1 } }, { dish: 'any', close: 4, keep: 'clapper', task: { agnes: 2, osk: 2 }, after: { marta_osk: 1 } }] },
   marta_osk: { town: 'lt', who: ['marta', 'osk'], steps: [{ dish: 'stew', close: 1 }, { dish: 'cake', close: 3, task: { marta: 1, osk: 1 } }, { dish: 'any', close: 4, keep: 'basket', task: { marta: 2, osk: 2 } }] },
@@ -108,10 +112,10 @@ export const allTold = (s, town = 'lt') => pairsOf(town).every(p => step(s, p) >
 export const roadLit = s => s.lamps.slice(0, 4).every(Boolean), iceLit = s => s.lamps.slice(4).every(Boolean);
 export const finale = s => !s.flags.home && allTold(s) && roadLit(s) && s.visits >= 3;
 export const finale2 = s => !!s.flags.sw && !s.flags.still && allTold(s, 'sw') && iceLit(s) && !!s.flags.tam;
-// Does the one in the dark come tonight? He comes closer when Kit knows more about him.
+// Does the one in the dark come tonight? He comes closer when the player knows more about him.
 export const VISIT = [{ stories: 2, cairns: 0 }, { stories: 5, cairns: 3 }, { stories: 8, cairns: 6, letter: 1 }];
 export const visit = s => { const v = VISIT[s.visits]; return !!v && s.stories >= v.stories && s.cairns.length >= v.cairns && (!v.letter || !!s.errand.letter); };
-// Kit's own evenings at a small fire, far away from everybody.
+// The player's own evenings at a small fire, far away from everybody.
 export const NIGHT = [0, 4, 8, 12]; export const night = s => s.nights < 4 && s.stories >= NIGHT[s.nights] && s.day > s.slept;
 // What can be dug up, once somebody has spoken of it.
 const HINT = { rope: s => step(s, 'osk_agnes') >= 1, clapper: s => done(s, 'agnes') >= 2, basket: s => step(s, 'marta_osk') >= 1, wrap: s => step(s, 'agnes_marta') >= 1, book: s => done(s, 'marta') >= 3, ...Object.fromEntries([['osk', 'moon', 1], ['button', 'postbag', 0], ['nell', 'oar', 1], ['pim', 'jar', 0], ['pim', 'parcel', 1]].map(([k, what, n]) => [what, s => done(s, k) === n && asked(s, k)])) };
@@ -121,15 +125,15 @@ export const errand = (s, k) => !s.errand[k] && ['osk', 'marta'].some(p => asked
 // The region somebody stands in.
 export const whereIs = (s, x, z) => regionAt(x, z);
 
-// ---- the night ---- where: the fire Kit sleeps at. Returns what happened, for the morning.
+// ---- the night ---- where: the fire the player sleeps at. Returns what happened, for the morning.
 export function sleep(s, where = 'lt') {
   const grew = s.beds.reduce((n, b, i) => { if (!b || ripe(b)) return n; const k = soak(s, i); b.got += k; return n + (k && ripe(b) ? 1 : 0); }, 0);
-  s.warm = Math.max(FIRE.low, s.warm - (s.flags.home ? FIRE.watched : FIRE.night)); if (s.flags.sw) s.warm2 = Math.max(FIRE.low, s.warm2 - (where === 'sw' && !s.flags.still ? FIRE.night : FIRE.watched)); s.day++; s.sun = 100; s.dish = null; s.talked = {}; s.at = where;
+  s.warm = Math.max(FIRE.low, s.warm - (s.flags.home ? FIRE.watched : FIRE.night)); if (s.flags.sw) s.warm2 = Math.max(FIRE.low, s.warm2 - (where === 'sw' && !s.flags.still ? FIRE.night : FIRE.watched)); s.day++; s.sun = 100; s.fed = s.dish ? 1 : 0; s.dish = null; s.talked = {}; s.at = where;
   s.cut = s.cut.map(n => Math.max(0, n - 1)); s.bushes = s.bushes.map(n => s.day % 2 ? 1 : n);
   let extra = 0; if (s.flags.button) { extra = 2; s.wood += 2; } return { grew, extra };
 }
 
-// ---- the journal ---- What Kit knows, in Kit's words. Each entry: [whose, text]. The first one is also shown at the top of the screen.
+// ---- the journal ---- What the player knows. Each entry: [whose, text]. The first one is also shown at the top of the screen.
 const and = p => PAIRS[p].who.map(k => NAMES[k]).join(' and '), TASTE = { any: 'something hot', stew: 'fish and leek stew', berries: 'warm berries', tea: 'tea with honey and mint', cake: 'apple cake', baked: 'baked fish with apples' };
 // Why two people are not talking yet, from what can be seen by looking at them.
 const SEEK = { rope: 'the bell’s clapper', clapper: 'the bell’s clapper', basket: 'Marta’s basket', wrap: 'the fire book', book: 'the fire book' };
@@ -155,9 +159,10 @@ export function goal(s) {
   if (s.day <= 1 && !s.flags.chopped) return 'Cut some wood. Trees are all around the village.';
   if (s.day <= 1 && !s.flags.fed) return 'Put wood on the fire. A bigger fire thaws more ground.';
   if (s.sun < 1) return 'It is evening. Sit down by a fire.';
+  if (s.me && !s.flags.gone && !s.seen.kit0) return 'Talk to Kit, who is leaving tomorrow.';
   if (s.day <= 1) return 'Look around, or sit by the fire to end the day.';
   const now = Object.keys(PAIRS).find(p => ready(s, p) && (PAIRS[p].town === 'lt' || s.flags.sw)); if (finale(s) || finale2(s)) return journal(s)[0][1]; if (now) return `${and(now)} have something to tell. Sit down with them tonight.`;
   const j = journal(s); if (j.length) return (j.find(([k]) => brought(s, k)) || j[0])[1]; const k = Object.keys(TASKS).find(k => opens(s, k)); if (k) return `${NAMES[k]} wants to talk to you.`;
   if (s.flags.still) return 'Both villages are awake. Stay as long as you like.'; return s.dish ? 'Supper is ready. Look around, or sit down by the fire.' : 'Cook something hot for tonight.';
 }
-export const people = (s, town = 'lt') => town === 'sw' ? [...TOWN2.filter(k => k !== 'corin' || !s.flags.still), ...(s.flags.still ? ['tam'] : [])] : [...TOWN, ...(s.flags.home ? ['joss'] : []), ...(s.flags.button ? ['button'] : [])];
+export const people = (s, town = 'lt') => town === 'sw' ? [...TOWN2.filter(k => k !== 'corin' || !s.flags.still), ...(s.flags.still ? ['tam'] : [])] : [...TOWN, ...(s.flags.home ? ['joss'] : []), ...(s.flags.button ? ['button'] : []), ...(s.me && !s.flags.gone ? ['kit'] : [])];

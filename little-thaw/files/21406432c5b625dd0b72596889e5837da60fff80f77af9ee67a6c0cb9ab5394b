@@ -1,0 +1,111 @@
+// What people have on their minds during the day, and the stone towers.
+// Lines: [who, words, more stage directions]. chat() in main.js adds the camera. ask: when they bring it up. thanks: when the player has brought or done it.
+// The truth behind it, beyond what story.js says: Agnes did not lose the clapper, she threw it into the river, because she could not bear the bell any more.
+// Marta found the fire book by the woodshed the next morning, read it, and hid it in the cellar on Orchard Hill, because her own name was in it.
+// Joss built a stone tower every winter, so that he would find the way home, and left a note in each of them.
+
+export const WISHES = {
+  osk: {
+    iron: { ask: [['osk', "Look at this axe of yours. You're not cutting trees with it, you're only making them angry."], ['me', "It was Kit's first axe. I promised to be nice to it."], ['osk', "I could make it sharp again, but I have no iron left. The only iron around here is at the old mill, and I haven't been there for years."], ['me', 'Then I will go and get some!'], ['osk', 'Three pieces are enough. And take a burning stick with you. It is cold out there.']],
+      thanks: [['osk', 'You really went there. Most people only say that they will.'], ['osk', 'Here is your axe. I put a new edge on it.', [['osk', 'give', 'axe', 'me']]], ['me', 'It shines! I can see my own nose in it.'], ['osk', "This is the first thing I've made in nine years that isn't a nail."]] },
+    moon: { ask: [['osk', "I've been thinking about lanterns. I used to make good ones."], ['me', 'Why did you stop?'], ['osk', 'I had a little iron moon. I used it to cut the window into the door. After that winter, I threw it away.'], ['me', 'Where did you throw it?'], ['osk', "Into the snow, next to the forester's hut. Joss and I used to cut wood there in the summer. I haven't been back since then."]],
+      thanks: [['osk', 'That is it. It is so small. In my head, it was much bigger.'], ['me', 'Did Joss like the lanterns?'], ['osk', 'He held the light for me while I worked, even when he was four. He always fell asleep, and he never dropped it.'], ['osk', 'I made one last night. Take it, {me}. It keeps a flame alive much longer than a stick does.', [['osk', 'give', 'lamp', 'me']]]] },
+    letter: { ask: [['osk', "{me}, can you write? My hands are only good for big things."], ['me', 'Of course. Who is the letter for?', [['me', 'hold', 'letter']]], ['osk', "For my son. You said it was only the last thing until I say something else to him."], ['osk', 'Write this: Joss. The fire was never your fault. I was wrong. Come home, even if it is late. Your father.'], ['me', "That's a good letter, Osk."], ['osk', "Somebody builds stone towers out there. Leave it at the one before the mountain pass. If he is alive, he will go by there."]],
+      thanks: [['osk', 'Did you leave it there?'], ['me', 'Yes. I put a stone on it, so that the wind can’t take it away.'], ['osk', "I didn't sleep last night. But it was a better kind of not sleeping."]] },
+  },
+  marta: {
+    apples: { ask: [['marta', 'Do you know what I dreamed about last night? Apple cake!'], ['me', 'With honey?'], ['marta', 'Is there any other way? The trees on Orchard Hill still carry fruit, even in the snow. Stubborn old things.'], ['marta', 'Bring me four apples, and I will teach you how to make it.']],
+      thanks: [['marta', 'Oh, smell that! Close your eyes and smell that.'], ['me', 'It smells like the end of summer.'], ['marta', "Joss used to steal them from my window. He thought I didn't know. I always put the best one at the front."], ['marta', "Now listen: three apples, one honeycomb, and don't open the lid too early. That is the whole secret."]] },
+    bread: { ask: [['marta', "I baked something this morning. It's the bread I baked on that night. I have never made it again since then."], ['me', 'It looks wonderful. Shall we eat it together?'], ['marta', 'No. This one is for the road. Could you leave it behind the last lamp? Somebody out there might be hungry.', [['marta', 'give', 'bread', 'me']]], ['me', 'You think it is him, too.'], ['marta', "I don't think anything, dear. I only bake."]],
+      thanks: [['marta', 'Was anybody there?'], ['me', 'No. But when I turned around, I saw footprints. They stopped right in front of the bread.'], ['marta', "Then he'll eat it. He never could say no to the crust."], ['marta', 'You should learn to cook something proper, {me}. Baked fish with an apple and some mint. My grandmother made it for people who had come a long way.']] },
+    confess: { ask: [['me', 'I looked for the fire book by the woodshed. There was only this cloth. It smells of cinnamon.', [['me', 'hold', 'wrap']]], ['marta', 'Oh.'], ['me', 'It is one of yours, Marta.'], ['marta', 'I found the book there, on the morning after. I read the last page, and I saw my own name. So I hid it, before anybody else could read it.'], ['marta', 'I told myself that I would give it back the next day. That was nine years ago.'], ['me', 'Where is it now?'], ['marta', 'In the old cellar on Orchard Hill. Please go and get it, {me}. And please read it to us when Agnes is there. If I do it alone, I will find a reason not to.']] },
+  },
+  agnes: {
+    mint: { ask: [['agnes', 'Forgive me if I am not very friendly today. I have not slept.'], ['me', 'Was it the wind?'], ['agnes', 'It is never the wind. I wake up at the same time every night, and then I listen.'], ['me', 'What do you listen for?'], ['agnes', 'For somebody knocking. My mother used to make tea with honey and mint for nights like that. The mint grows in the Old Wood.'], ['me', "Then I'll bring you some. Three good handfuls."]],
+      thanks: [['agnes', 'Fresh mint. I had forgotten that a smell can be green.'], ['agnes', 'Two leaves for the head and one spoon of honey for the heart. That is what my mother said. Now you know how to make it.'], ['me', 'Will you sleep tonight?'], ['agnes', 'I will try. If I hear a knock, I hope that it is you with more tea.']] },
+    river: { ask: [['me', "I looked behind your house, Agnes. The clapper isn't there. I only found a piece of rope.", [['me', 'hold', 'rope']]], ['agnes', 'Let me see it.', [['me', 'give', 'agnes']]], ['me', "The end is straight. It didn't break. Somebody cut it with a knife."], ['agnes', '... You have good eyes. I was hoping that you did not.'], ['agnes', "I told you that it fell off. That isn't true. I cut it down, I carried it all the way to the mill, and I threw it into the river."], ['me', 'Why?'], ['agnes', 'Because the wind moved the bell sometimes, at night. And every time it rang, I got up and looked for him.'], ['agnes', 'The water was low that year. It must still be lying on the bank. Will you bring it back to me? I would like to be braver than that.']] },
+    reeds: { ask: [['agnes', 'Osk has mended the bell, but the rope is still the old one. I cut it once. I do not trust it any more.'], ['me', 'Can we make a new one?'], ['agnes', 'You can make a rope out of six long reeds. My hands still remember how.']],
+      thanks: [['agnes', 'Watch my hands. Left over right, and pull. Left over right, and pull.'], ['me', 'It looks like a braid!'], ['agnes', 'I used to braid my daughter’s hair like this. She lives by the sea now. I should write to her.'], ['agnes', 'If you ever get lost out there, {me}, stand still and listen. I will ring for you, and you will find the way home from anywhere.']] },
+  },
+  button: {
+    bag: { ask: [['button', '{me}, I remembered something! Before I was Button, I had a big bag. It was heavy, and I was very proud of it.'], ['me', 'What was in it?'], ['button', "I don't know. But I know that it was important, and that I was late."], ['button', 'It must be at the den in the Old Wood. The others will let you in. Just tell them that you know me.']],
+      thanks: [['button', "My bag! It has a horn painted on it. I was a postman, {me}! I was a real postman!"], ['me', 'And it is still full of letters.'], ['button', 'Oh no. Oh no, oh no. They are all nine years late.'], ['me', 'Then somebody has been waiting for them for nine years. Imagine how happy they will be.'], ['button', 'Look, this one says Stillwater. And this one, too. They are all for the village by the lake!']] },
+  },
+  joss: {
+    road: { ask: [['joss', '{me}, I have to tell you something. On that night, I nearly made it to the next village.'], ['me', 'To Stillwater?'], ['joss', "Yes. I stood on the hill above the lake. There was no light there, either. All the fires had gone out, not only ours."], ['joss', "I thought that I had made the whole world dark. That's when I stopped going home."], ['me', 'Somebody should light their fire.'], ['joss', "Go, {me}. I'll watch over ours while you're away. I have had nine years to think about how to do it better."], ['joss', 'Follow the road to the crossroads, and then go east. Take wood with you. There is nobody there who will give you any.']] },
+  },
+  nell: {
+    wood: { ask: [['nell', 'You lit the fire. Fine. Now you want me to say thank you.'], ['me', 'You don’t have to. Are you warm enough in your house?'], ['nell', 'I burned the kitchen chairs in the first winter, and the table in the second one. I am saving the bed for last.'], ['me', "I'll bring you eight pieces of wood. You can keep the bed."], ['nell', 'Hm. Well. I will not stop you.']],
+      thanks: [['nell', 'You carried all of that here? With those arms?'], ['me', "They're stronger than they look."], ['nell', "My husband used to say that. Then he let go of a rope."], ['me', 'What rope?'], ['nell', "Never mind. Put the wood by the door. And wipe your feet. This is still a house."]] },
+    oar: { ask: [['nell', 'I have been thinking about my oar. I made it myself, from an ash tree, when I was younger than you.'], ['me', 'Where is it now?'], ['nell', "I dropped it on the ice on the night of the big storm. I was carrying too much. I haven't looked for it since then."], ['me', 'Why not?'], ['nell', "Because then I would have to look at the lake."]],
+      thanks: [['nell', 'There it is. You can still see the marks from my hands.'], ['nell', "I'll tell you something, because you brought it back. The wind had caught the ferry. I told Tam: Hold the rope. I'll fetch the oar, and I'll be right back."], ['me', 'And then?'], ['nell', "Then I slipped and broke my leg. They carried me home, and I had a fever for eleven days. When I woke up, there was fog on the lake, and he was gone."], ['nell', 'He let go, {me}. I only asked him for one thing, and he let go.']] },
+  },
+  pim: {
+    water: { ask: [['pim', '{me}, is it true that water can walk?'], ['me', 'It can run, too. And sometimes it falls down and laughs about it.'], ['pim', "Grandma says that the lake moved all the time, but she won't tell me how. I've never seen it. I was born when everything stopped."], ['me', 'There is a river by the mill. If we make it warm there, the water will run again.'], ['pim', 'Can you bring me some? In a jar? But it has to be moving!']],
+      thanks: [['pim', "It's moving! Look, it's going around and around!"], ['me', 'You have to turn the jar a little. Like this.'], ['pim', 'It sounds like it is whispering something. What is it saying?'], ['me', 'I think it wants to go to the sea.'], ['pim', "Then I'll carry it there one day. I promise, water."]] },
+    parcel: { ask: [['pim', 'Do you want to see my collection? I have forty-one letters.'], ['me', 'Who wrote them?'], ['pim', "I did. They're for Mum and Dad. They work on the other side of the mountain pass, and the gate is shut. So I'm keeping them here until it opens."], ['me', 'Did they ever write back?'], ['pim', "They can't. The gate is shut from both sides. But maybe they threw something over it. Would you look?"]],
+      thanks: [['pim', "That's Mum's writing! She always makes her P with a hat on!"], ['me', 'Shall I read it to you?'], ['pim', 'No, I can do it. It says: Dear Pim, we come to the gate every Sunday, and we shout your name. Can you hear us?'], ['pim', "I can't hear them. But now I know when to listen."], ['me', 'We will open that gate, Pim. Not today. But we will.']] },
+  },
+  corin: {
+    strings: { ask: [['corin', 'Good day! I would play you something, but my fiddle has a broken string and no wax. It has been like that for eight years.'], ['me', 'Eight years? Why did nobody mend it?'], ['corin', "Well, I'm leaving tomorrow, you see. It isn't worth the trouble for one day."], ['me', 'When did you first say that?'], ['corin', 'About nine years ago. All right, all right. I need two good reeds and one honeycomb.']],
+      thanks: [['corin', 'Reeds, and real beeswax! Hold this end, please. Not so tight. Like a bird.'], ['me', 'Can you still play?'], ['corin', 'My fingers can. The rest of me is a bit rusty.'], ['corin', "There. Do you hear that? It's a song that I made up for my little sister. It has only one verse, because she always fell asleep."]] },
+    wren: { ask: [['corin', "You keep a fire, {me}. Would you burn a letter for me? I can't do it myself."], ['me', "It isn't open. Who is it for?"], ['corin', "For my sister. I told her: Wait here. I'll be right back. She was six. I wanted to buy her a honey bun, and then I met some people with a wagon."], ['corin', 'One day became a week. And after a year, I was too ashamed to go home.'], ['me', 'It says Wren on the front. Does she have a yellow scarf? Can she climb anything?'], ['corin', 'You know her?'], ['me', 'My friend Kit does! Wren taught Kit how to climb. Corin, there is an empty chair by their fire, and it is for you. She sits next to it every winter.'], ['corin', 'After all this time? She still keeps a chair?'], ['me', "I'm not going to burn this letter. You are going to carry it to her."]] },
+  },
+};
+
+// The first time somebody comes to Stillwater while its fire is still dark and nobody is there to look after the one at home.
+export const STILL_DARK = [['nell', 'We have no fire here. You can turn around again.'], ['me', 'I could light one for you!'], ['nell', 'And who is looking after yours while you are gone?'], ['me', '... Nobody.'], ['nell', "Then go home. One dark village is not better than another one."]];
+
+// ---- what people say about somebody else's business ---- Small talk of Stillwater. Same form as TALK in story.js.
+const st = (s, p) => s.told[p] || 0;
+export const TALK2 = {
+  nell: [
+    { when: s => s.flags.still, say: [['nell', 'He leaves his wet boots in the middle of the room. Every single day.'], ['me', 'Does it bother you?'], ['nell', "It's the best thing I have ever tripped over."]] },
+    { when: s => s.flags.tam, say: [['me', 'Nell, have you ever touched the rope at the jetty?'], ['nell', 'No. Why should I touch it? There is nobody at the other end.'], ['me', "It isn't hanging, Nell. It is tight."], ['nell', '... Leave me alone now, please.']] },
+    { when: () => true, say: [['nell', 'That inn has had one guest for nine years, and he has never paid.'], ['me', 'Why do you let him stay?'], ['nell', 'He says good morning to me. Somebody has to.']] },
+    { when: () => true, last: true, say: [['nell', 'Pim asks me a hundred questions a day. I can answer about forty.']] },
+    { when: () => true, last: true, say: [['nell', 'I used to know every wave on this lake. They were like neighbours.']] },
+  ],
+  pim: [
+    { when: s => s.flags.still, say: [['pim', 'I put my foot in the lake, and it pushed back! Grandpa says that is how it says hello.']] },
+    { when: s => !s.flags.tam, say: [['pim', 'Do you see the rope? It goes all the way over the ice. Grandma says I must never follow it.'], ['me', 'Did she say why?'], ['pim', "She said: Because I say so. That's not a why."]] },
+    { when: () => true, say: [['pim', 'If you put your ear on the ice, you can hear it burp.'], ['me', 'Really?'], ['pim', 'You have to wait for a very long time. I have a lot of time.']] },
+    { when: () => true, last: true, say: [['pim', 'Your otter cat let me carry the pebble. It is warm! Is it alive?']] },
+    { when: () => true, last: true, say: [['pim', "I'm nine. When I'm ten, I'm going to be a ferrywoman, or a fish."]] },
+  ],
+  corin: [
+    { when: s => s.flags.tam, say: [['corin', 'You talked to him? What did he look like?'], ['me', 'Like somebody who is not allowed to sit down.'], ['corin', 'I know that feeling. But from the other end of the rope.']] },
+    { when: () => true, say: [['corin', "Tomorrow I'm really leaving."], ['me', 'Is your bag packed?'], ['corin', 'It was. Then I needed my other shirt.']] },
+    { when: () => true, last: true, say: [['corin', 'A fiddle is a very honest thing. It sounds the way you feel, and you can do nothing about it.']] },
+    { when: () => true, last: true, say: [['corin', 'I came here for one night. I even left my boots on.']] },
+  ],
+  tam: [
+    { when: () => true, last: true, say: [['tam', 'My hands still close by themselves at night. Nell puts hers into them, and then it stops.']] },
+    { when: () => true, last: true, say: [['tam', 'The water is loud, isn’t it? I had forgotten that. I could listen to it all day.']] },
+  ],
+};
+
+// ---- the stone towers ---- One for every winter. The player reads the note that is stuck under the top stone.
+export const NOTES = [
+  'First winter. I am looking for a flame. If somebody finds this, please tell my father that I am almost back.',
+  'Second winter. The next village was dark, too. So I walked on. I build these stones so that I will know the way home.',
+  'Third winter. I met some rattlers. They wanted to share their fire with me, but I was afraid that it would go out if I sat down.',
+  "Fourth winter. Today I was so close to the village that I could smell the forge. I didn't go in. I had nothing to bring.",
+  'Fifth winter. I have forgotten the song that the baker sang. I only remember that there was a song.',
+  "Sixth winter. My lantern has a moon in it. Somebody made it for me. I think that he was angry, but the moon isn't angry.",
+  'Seventh winter. I am not cold any more. I think that is a bad sign.',
+  'Eighth winter. I still have the lantern, but I have lost my name. If you know it, please keep it for me.',
+  'Ninth winter. I saw a light tonight. It was a real one, and there was a chair with nobody in it.',
+];
+// What the player says after reading: by how many have been found.
+export const FOUND = [
+  "Somebody wrote this a long time ago. And there are nine winters, otter cat. Maybe there are nine towers.",
+  'It is the same writing. He was walking around in circles out here.',
+  "He's looking for a flame. I think I know who that is.",
+  'He was always so close. Nobody told him that he could just come in.',
+  "He writes as if somebody would read it one day. I'm glad that it is us.",
+  'I know your name. I will keep it for you. I promise.',
+  "I'm going to show these to Osk one day. But not yet. He needs somebody to hold on to first.",
+  'Only one is missing now. Poor, stubborn, brave Joss.',
+  'That was all of them. Nine winters, otter cat. And he never stopped building.',
+];

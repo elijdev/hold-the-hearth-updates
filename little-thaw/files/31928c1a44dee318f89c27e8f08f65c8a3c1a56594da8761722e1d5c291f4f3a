@@ -1,0 +1,122 @@
+// How the player comes to Little Thaw: the late one who takes the empty chair, Kit's last two days, and the letters Kit writes afterwards.
+// Same form as story.js. 'me' is the player's own character, and {me} in a line is the name the player has chosen.
+//
+// The truth: the player comes from a village where the fire went out. Everybody left, one family after the other. The player's sister Edda went ahead to find
+// a better place and said: "Keep our fire. I'll come and get you." The player kept it for three winters, alone, until there was no wood left, then locked the door, left a note
+// under the mat, and walked towards the first light on the horizon. It was Kit's fire. The key is still in the player's pocket.
+
+const near = [2.2, 3.4], both = [2.3, 3.2];
+
+// Said at the end of Kit's lonely evening, before the player is seen.
+export const SOMEBODY = [
+  { who: 'kit', say: "Wait, otter cat. There's somebody else out there, on the south road. And this one is walking towards us.", do: [['cam', 'to', [1.2, 5], 0.3], ['kit', 'stand'], ['kit', 'turn', 0]] },
+];
+
+const start = [
+  { who: '', say: '', do: [['cam', 'to', [1.4, 7]], ['me', 'walk', [1.2, 6.3]], ['kit', 'face', 'me'], ['otter', 'walk', [2.4, 6.4]]] },
+  { who: 'kit', say: 'Good evening! Come closer. You look like somebody who has walked a very long way.', do: [['cam', 'to', [0.9, 5.4], 0.3], ['kit', 'wave', 'me']] },
+  { who: 'me', say: 'I saw a light. I thought that it was a star, but then it got bigger.', do: [['cam', 'to', 'me', 0.5]] },
+  { who: 'kit', say: "It's only our fire. I'm Kit. What's your name?", do: [['cam', 'to', [0.9, 5.4], 0.4]] },
+  { who: 'me', say: '{me}. Is that chair free?', do: [['cam', 'to', [1.8, 4.6], 0.4], ['me', 'face', 'late']] },
+  { who: 'kit', say: "It's for whoever is late.", do: [['cam', 'to', [0.9, 5.4], 0.4]] },
+  { who: 'me', say: "Then I think it's for me.", do: [['cam', 'to', 'me', 0.6], ['me', 'nod']] },
+  { who: '', say: '', do: [['cam', 'to', both], ['me', 'sit', 'late'], ['kit', 'sit', 'stool2']] },
+  { who: 'kit', say: 'Where do you come from?', do: [['cam', 'to', both, 0.4]] },
+  { who: 'me', say: 'From a village where the fire went out. Everybody left, one after the other. I was the last one there.', do: [['cam', 'to', 'me', 0.5]] },
+  { who: 'kit', say: 'Did you look after it all by yourself?', do: [['cam', 'to', both, 0.4]] },
+  { who: 'me', say: 'For three winters. Then there was no more wood.', do: [['cam', 'to', 'me', 0.8]] },
+  { who: 'kit', say: "Three winters! At home, we take turns, because nobody can do that alone.", do: [['cam', 'to', both, 0.4]] },
+];
+const end = [
+  { who: 'kit', say: 'You can stay here as long as you like.', do: [['cam', 'to', both, 0.4]] },
+  { who: 'me', say: 'Only until my feet are warm.', do: [['cam', 'to', 'me', 0.5]] },
+  { who: 'kit', say: 'That can take years. Good night, {me}.', do: [['cam', 'to', both, 0.4]] },
+];
+export const COMES = [...start, ...end];
+// For villages that were begun when Kit was still the one who stayed.
+export const COMES_LATER = [...start,
+  { who: 'kit', say: 'Then I have to tell you about the people here. It is a long story, and I like every one of them.', do: [['cam', 'to', both, 0.4]] },
+  { who: '', say: 'Kit told {me} everything: who sits next to whom, who has said what, and what is still waiting to be found. It was almost morning when they went to sleep.', do: [['cam', 'to', [1.4, 2.4]]] },
+];
+
+// The first morning together.
+export const SECOND_MORNING = [
+  { who: 'kit', say: 'Good morning, {me}! Did you sleep?', do: [['cam', 'to', [0.4, 5], 0.4], ['kit', 'face', 'me'], ['me', 'face', 'kit']] },
+  { who: 'me', say: 'Sitting up, in a chair. It was the best night in three years.', do: [['cam', 'to', 'me', 0.5]] },
+  { who: 'kit', say: 'Then this is for you. It was my first axe, so please be nice to it.', do: [['cam', 'to', [0.4, 5], 0.4], ['kit', 'give', 'axe', 'me']] },
+  { who: 'me', say: 'When do you need it back?', do: [['cam', 'to', [0.4, 5], 0.4]] },
+  { who: 'kit', say: "I don't. I'll show you around today, and then you'll know everything that I know. It isn't very much. I've only been here for two days.", do: [['cam', 'to', 'kit', 0.5]] },
+  { who: 'marta', say: 'Two of you now! Then I need a bigger spoon.', do: [['cam', 'to', [-0.6, 5], 0.3], ['marta', 'walk', [-1.8, 5]], ['marta', 'face', 'me'], ['marta', 'wave', 'me']] },
+];
+
+// The morning when Kit goes on.
+export const DEPART = [
+  { who: 'kit', say: "{me}, I'm leaving today.", do: [['cam', 'to', [0.4, 5], 0.4], ['kit', 'face', 'me'], ['me', 'face', 'kit']] },
+  { who: 'me', say: 'Already? But this is your fire. You lit it.', do: [['cam', 'to', 'me', 0.5]] },
+  { who: 'kit', say: "I light them. Somebody else has to stay. There are more dark villages behind the Old Wood, and this one has you now.", do: [['cam', 'to', [0.4, 5], 0.4]] },
+  { who: 'me', say: 'Mine went out, Kit. What if this one goes out, too?', do: [['cam', 'to', 'me', 0.8]] },
+  { who: 'kit', say: 'Then you light it again. That is the whole secret. Everybody thinks that there must be a better one.', do: [['cam', 'to', 'kit', 0.6]] },
+  { who: 'osk', say: "There's wood in the shed. And there are three of us. You won't be alone with it this time.", do: [['cam', 'to', [-1.4, 4.6], 0.3], ['osk', 'nod']] },
+  { who: 'marta', say: 'Here is some bread, Kit. And another one, in case you lose the first one.', do: [['cam', 'to', [-0.6, 5], 0.3], ['marta', 'give', 'bread', 'kit']] },
+  { who: 'kit', say: 'Come on, otter cat! We have a long way to go.', do: [['cam', 'to', [0.8, 5.4], 0.3], ['kit', 'face', 'otter']] },
+  { who: 'otter', say: 'Mrrp.', do: [['cam', 'to', 'otter', 0.7], ['otter', 'walk', [2.3, 5.5]]] },
+  { who: 'me', say: "It's sitting on my foot.", do: [['cam', 'to', [1.6, 5.2], 0.5], ['me', 'face', 'otter']] },
+  { who: 'kit', say: 'Oh. Then it has decided. It is never wrong about people, {me}. Only about fish.', do: [['cam', 'to', [0.8, 5.4], 0.3], ['me', 'face', 'kit']] },
+  { who: 'kit', say: 'Leave the chair where it is, please. There is always somebody who is late. And I will write to you both!', do: [['cam', 'to', [0.4, 5], 0.4], ['kit', 'point', 'late']] },
+  { who: '', say: '', do: [['cam', 'to', [-1.6, 5]], ['kit', 'leave', [-13, 2.6]], ['wait', 1], ['me', 'wave', 'kit'], ['marta', 'wave', 'kit'], ['wait', 2.4]] },
+  { who: 'me', say: 'Well, otter cat. Then it is our turn.', do: [['cam', 'to', [1.6, 5], 0.6], ['me', 'face', 'otter']] },
+];
+
+// What Kit says on the day in between. Same form as TALK in story.js.
+export const KIT_TALK = [
+  { when: () => true, say: [['kit', 'Everybody here eats alone. But if something hot is cooking in the evening, they open their doors.'], ['me', 'And then?'], ['kit', 'Then two of them have to sit next to each other. Give them time. They have not really talked for nine winters.']] },
+  { when: () => true, say: [['kit', "Never run into the snow without a flame. The cold comes slowly, and then it's everywhere."], ['me', 'I know. I walked here without one.'], ['kit', "Then you know it better than I do. Take a burning stick from the fire. It's enough for a while."]] },
+  { when: () => true, say: [['kit', 'Before you came, there was somebody else. He stood where the light ends. I asked him to come closer, and he said: Too late.'], ['me', 'Too late for what?'], ['kit', "I don't know. But he looked at the chair. Will you talk to him if he comes back?"], ['me', 'Yes. I know what it is like to stand out there.']] },
+  { when: () => true, last: true, say: [['kit', "I'm leaving tomorrow, but don't tell the otter cat. It gets sad, and then it eats everything."]] },
+  { when: () => true, last: true, say: [['kit', 'You are doing it right, {me}. Nobody told me that when I started, so I am telling you.']] },
+];
+
+// ---- letters from Kit ---- One at a time, in the morning. when: s => true or false.
+const at = [1.4, 5], read = (...pages) => pages.map((say, i) => ({ who: '', say, do: [['cam', 'to', 'me', 0.6], ...(i ? [] : [['me', 'take', 'letter'], ['me', 'look', 'letter']])] }));
+const found = { who: 'me', say: "Look, otter cat! There's a letter on the chair. It's from Kit!", do: [['cam', 'to', [2, 3.6], 0.4], ['me', 'point', 'late']] };
+export const LETTERS = [
+  { when: s => s.day >= (s.flags.gone || 0) + 3, say: [found, ...read('“Dear {me}, dear otter cat. I have found a village with eleven chairs and nobody to sit on them. I said good evening to all of them, just in case.”', '“I told the people in the next house about you. I said: There is somebody in Little Thaw who kept a fire alone for three winters. They did not believe me, so I told them twice. Your friend Kit.”'),
+    { who: 'me', say: 'Twice! That sounds like Kit.', do: [['cam', 'to', at, 0.5]] }] },
+  { when: s => s.stories >= 4, say: [found, ...read('“Dear {me}. Today I burned the soup, and I said that it was on purpose. Ash always says that. Now I finally know why.”', '“How is the chair? Is somebody sitting on it? You don’t have to answer. I only want you to know that I am thinking about it. Kit.”'),
+    { who: 'me', say: 'Not yet. But somebody is looking at it.', do: [['cam', 'to', at, 0.5]] }] },
+  { when: s => !!s.flags.home, say: [found, ...read('“Dear {me}. Joss is home! I read your letter three times. Then I read it to everybody here, and a man I do not even know cried into my sleeve.”', '“So the chair works. I was never quite sure, you know. Kit.”'),
+    { who: 'me', say: 'You could have told me that a little earlier, Kit.', do: [['cam', 'to', at, 0.5]] }, { who: 'otter', say: 'Mrrp!', do: [['cam', 'to', 'otter', 0.7]] }] },
+  { when: s => (s.task.corin?.n || 0) >= 2, say: [found, ...read('“Dear {me}. You have found Corin? Wren’s Corin? I ran around my fire twice, and then I had to sit down.”', '“She has kept a chair for him since she was six. Do not tell him that she will be angry. Tell him that she makes honey buns every winter, and that she always makes one too many. Kit.”'),
+    { who: 'me', say: 'One too many. It seems that everybody does that.', do: [['cam', 'to', at, 0.5]] }] },
+  { when: s => !!s.flags.still, say: [found, ...read('“Dear {me}. Two villages! You always say that you are only keeping a fire. But you have lit one now, all by yourself, in a place where you did not know anybody.”', '“I am close to the mountains. There is a big gate here, and it is shut. If you hear somebody knocking on the other side, it is probably me. Kit.”'),
+    { who: 'me', say: 'Then we will have to find out how to open it.', do: [['cam', 'to', at, 0.5]] }] },
+];
+
+// ---- alone, far away from everybody ---- at any small fire. The fire is at 0, 0 here, and the player sits on a log.
+const by = [2, 1.2];
+export const NIGHTS = [[
+  { who: 'me', say: 'Listen, otter cat. No hammer, no pots, and nobody who is angry with somebody.', do: [['cam', 'to', by, 0.5]] },
+  { who: 'me', say: "It's nice. For about one hour.", do: [['cam', 'to', by, 0.5]] },
+  { who: 'otter', say: 'Mrrp.', do: [['cam', 'to', 'otter', 0.8]] },
+  { who: 'me', say: 'I had three winters like this. I used to talk to the kettle. It was a good listener, but it only ever said one thing.', do: [['cam', 'to', by, 0.5]] },
+  { who: 'me', say: 'You are much better. You even snore.', do: [['cam', 'to', by, 0.8]] },
+], [
+  { who: 'me', say: 'Marta asked me today what I always carry in my pocket. I said: Nothing. That was not true.', do: [['cam', 'to', by, 0.5]] },
+  { who: 'me', say: "It's a key. I locked our door when I left. There was nobody left in the whole village who could have opened it.", do: [['cam', 'to', by, 0.5]] },
+  { who: 'otter', say: 'Mrr?', do: [['cam', 'to', 'otter', 0.8]] },
+  { who: 'me', say: "I don't know why I did it. You lock a door when you want to come back, I think.", do: [['cam', 'to', by, 0.8]] },
+  { who: 'me', say: 'Go to sleep, you nosy thing.', do: [['cam', 'to', by, 0.5]] },
+], [
+  { who: 'me', say: 'I have a sister, otter cat. Her name is Edda. She can whistle louder than the wind.', do: [['cam', 'to', by, 0.5]] },
+  { who: 'me', say: "When almost everybody was gone, she said: Stay here and keep our fire. I'll find a better place for us, and then I'll come and get you.", do: [['cam', 'to', by, 0.8]] },
+  { who: 'me', say: 'So I kept it. I burned the fence, and the beds, and the doors of the other houses. I thought: She has to see a light when she comes back.', do: [['cam', 'to', by, 0.8]] },
+  { who: 'otter', say: 'Mrrp.', do: [['cam', 'to', 'otter', 0.8], ['otter', 'walk', [2.3, 2.7]]] },
+  { who: 'me', say: "And then it went out, and I left. What if she came the next day? I think about that every time somebody here says that they're sorry.", do: [['cam', 'to', by, 0.8]] },
+], [
+  { who: 'me', say: 'Joss came home. He was nine years late, and nobody was angry. They had even kept his bowl.', do: [['cam', 'to', by, 0.5]] },
+  { who: 'me', say: 'There is a note under our mat, otter cat. I wrote: Edda, the fire is out. I am going north until I find a light. Come after me.', do: [['cam', 'to', by, 0.8]] },
+  { who: 'me', say: 'I never told anybody about it. I was afraid that they would say: She will not come any more.', do: [['cam', 'to', by, 0.5]] },
+  { who: 'me', say: "But Kit didn't build that chair for people who are on time.", do: [['cam', 'to', by, 0.5]] },
+  { who: 'me', say: 'She is only late. And now there is a light again. She can see it from far away.', do: [['cam', 'to', by, 0.8]] },
+  { who: '', say: 'The otter cat stayed right next to {me} until the morning.', do: [['cam', 'to', by, 0.8]] },
+]];
