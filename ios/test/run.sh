@@ -5,6 +5,8 @@ set -u
 app=$1 out=$2 ios=$3; shift 3
 here=$(cd "$(dirname "$0")" && pwd) id=com.ottermeow.threefiresleft bad=0
 mkdir -p "$out"
+# simctl sometimes hangs for good, so no call gets more than three minutes.
+xcrun() { perl -e 'alarm shift; exec @ARGV' 180 xcrun "$@"; }
 seed='{"runs":6,"learn":3,"lesson":3,"tutor":2,"taught":true,"embers":777,"night":1,"heroes":["ash"],"hero":"ash"}'
 shot() { xcrun simctl io "$dev" screenshot --type=jpeg "$out/$tag-$1.jpg" >/dev/null 2>&1; }
 until_says() { for _ in $(seq "$2"); do grep -q "$1" "$log" && return 0; sleep 1; done; return 1; }
@@ -13,14 +15,14 @@ for what in "$@"; do
   tag=$(echo "$what" | tr ' :()' '-' ) printed=$out/$tag.log
   echo "::group::$what"
   dev=$(xcrun simctl create "test $tag" "$name" "com.apple.CoreSimulator.SimRuntime.$ios") || { bad=1; continue; }
-  xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b >/dev/null
+  echo "$(date +%T) made"; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b >/dev/null
   xcrun simctl install "$dev" "$app"
   log=$(xcrun simctl get_app_container "$dev" $id data)/Documents/probe.txt; mkdir -p "$(dirname "$log")"; : > "$log"
   export SIMCTL_CHILD_HTH_SAVE=$seed SIMCTL_CHILD_HTH_SCRIPT="$(cat "$here/play.js")"
   [[ $side ]] && export SIMCTL_CHILD_HTH_SIDE=1 || unset SIMCTL_CHILD_HTH_SIDE
-  xcrun simctl launch --console-pty "$dev" $id > "$printed" 2>&1 &
+  command xcrun simctl launch --console-pty "$dev" $id > "$printed" 2>&1 &
   sleep 3; shot 0-opening
-  sleep 5
+  echo "$(date +%T) opened"; sleep 5
   # An app that is gone by now has crashed. Say why instead of waiting for it.
   if ! kill -0 $! 2>/dev/null && ! grep -q 'PROBE result' "$log"; then
     echo "$what: ended by itself"; tail -40 "$printed"; sleep 10
