@@ -1,0 +1,28 @@
+// The tutorial: a small, safe run in which each step asks for one thing and waits until the player has done it.
+// text: what to do. start: sets the scene. done: true once it has been done. at: where to go. mark: which part of the screen to point at.
+import { SKILLS } from './data.js';
+// Whoever can't find a button is not kept waiting: after so many seconds the next step comes anyway.
+const PATIENT = 22;
+const near = (h, q, r) => q && Math.hypot(h.x - q.x, h.z - q.z) < r;
+const pack = (s, type, n, from) => { for (let i = 0; i < n; i++) { const q = from(i), e = s.spawn(type, q.x, q.z); if (e) e.born = .2; } };
+export const STEPS = [
+  { text: touch => touch ? '<b>Walk</b>Push the joystick to reach the yellow circle.' : '<b>Walk</b>Use W, A, S and D to reach the yellow circle.', mark: '#stick', at: (s, T) => T.spot,
+    start(s, T) { const a = s.trails[0]; T.spot = { x: Math.cos(a + .75) * 7.5, z: Math.sin(a + .75) * 7.5 }; }, done: (s, T) => near(s.hero, T.spot, 1.7) },
+  { text: () => '<b>Fight</b>You attack on your own. Keep moving so they cannot reach you.',
+    start(s) { const h = s.hero; pack(s, 'imp', 7, i => ({ x: h.x + Math.cos(i * .9) * 9, z: h.z + Math.sin(i * .9) * 9 })); }, done: s => !s.enemies.length },
+  { text: () => '<b>Grow stronger</b>Walk over the glowing gems. Enough of them and you choose something new.', at: s => s.gems[0],
+    start(s) { const h = s.hero, a = Math.atan2(-h.z, -h.x); s.gems = s.gems.filter(g => g.kind === 'xp'); for (let i = 0; i < 6; i++) s.gems.push({ x: h.x + Math.cos(a + (i - 2.5) * .3) * 5, z: h.z + Math.sin(a + (i - 2.5) * .3) * 5, kind: 'xp', v: 1 }); },
+    done(s, T) { if (!s.gems.length && !T.chose) { T.chose = true; s.level = 2; s.pending = 1; return false; } return T.chose && !s.pending; } },
+  { text: touch => `<b>Dash</b>Blue ground is about to freeze. ${touch ? 'Tap the big arrow button' : 'Press Space'} to get out.`, mark: '#dash',
+    start(s, T) { s.hero.dashCd = 0; T.dash = s.tally.dash; T.wait = .3; }, tick(s, T, dt) { if ((T.wait -= dt) > 0) return; T.wait = 3.4; s.teles.push({ id: -1, type: 'ring', x: s.hero.x, z: s.hero.z, r: 2.8, t: 0, dur: 2, soft: 1, by: 'powder', dmg: 4 }); }, done: (s, T) => s.tally.dash > T.dash && s.hero.dash <= 0 || T.age > PATIENT },
+  { text: (touch, s) => `<b>${SKILLS[s.skill].name}</b>${touch ? 'The small button beside it is' : 'Q is'} your second way out. Try it.`, mark: '#skill',
+    start(s) { s.teles.length = 0; s.skillCd = 0; }, done: (s, T) => s.skillCd > 0 && !(s.hero.air > 0) && !(s.rush > 0) || T.age > PATIENT },
+  { text: (touch, s, T) => near(s.hero, T.site, 3.2) ? `<b>Build</b>${touch ? 'Tap the tower you want' : 'Press 1, 2, 3 or 4'}. The number is its price in timber.` : '<b>Build</b>Towers stand only on ringed sites. Walk up to the marked one.', at: (s, T) => T.site,
+    start(s, T) { s.wood = Math.max(s.wood, 60); T.site = s.sites.filter(q => q.trail === 0 && !q.tower).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0] || s.sites[0]; }, done: s => s.built > 0 },
+  { text: () => '<b>Protect the hearth</b>Husks walk past you to put the fire out. Stop them. If it goes out, you lose.', mark: '.hh', at: s => s.enemies[0],
+    start(s) { pack(s, 'husk', 7, i => { const q = s.trailAt(0, 17 + i * 1.5); return { x: q.x + (i % 2 ? .7 : -.7), z: q.z }; }); for (const e of s.enemies) e.trail = 0; }, done: s => !s.enemies.length },
+  { text: touch => `<b>Make it stronger</b>Go back to your tower and ${touch ? 'tap the yellow button' : 'press F'} to raise it.`, at: s => s.towers[0],
+    start(s) { s.wood = Math.max(s.wood, 150); }, done: s => s.upgraded > 0 },
+];
+// Nothing here can end the run or start anything the step did not ask for.
+export function guard(s) { s.xp = 0; if (s.hero.hp < 40) s.hero.hp = 40; if (s.hearth.hp < s.hearth.max * .5) s.hearth.hp = s.hearth.max * .5; s.over = null; s.charge = 0; s.wood = Math.max(s.wood, 0); }
