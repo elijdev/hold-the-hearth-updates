@@ -48,6 +48,9 @@ final class GameController: UIViewController, WKNavigationDelegate, WKScriptMess
     private func open() {
         let control = web.configuration.userContentController
         control.removeAllUserScripts()
+        #if DEBUG
+        control.addUserScript(WKUserScript(source: Probe.watch, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #endif
         control.addUserScript(WKUserScript(source: bridge(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web.load(URLRequest(url: GameFiles.start))
     }

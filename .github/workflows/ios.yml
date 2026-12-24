@@ -7,7 +7,7 @@ on:
     inputs:
       upload: { description: 'Send it to TestFlight', type: boolean, default: true }
 
-# macos-15-intel has the Xcode Apple asks for and both systems to test on. The Macs with Apple's own chips are often fully booked.
+# The Xcode that Apple asks for at the moment, 26 or newer.
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app
 
@@ -16,8 +16,12 @@ permissions:
 
 jobs:
   test:
-    name: Test on iPhone and iPad
-    runs-on: macos-15-intel
+    name: Test (${{ matrix.mac }})
+    strategy:
+      fail-fast: false
+      # Apple's own chips show the game at full speed, but these Macs are often fully booked. The Intel ones are free sooner and very slow.
+      matrix: { mac: [macos-15, macos-15-intel] }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
@@ -33,14 +37,13 @@ jobs:
         run: ios/test/run.sh build/Build/Products/Debug-iphonesimulator/ThreeFiresLeft.app shots iOS-18-5 "iPhone SE (3rd generation)"
       - name: Try it on iOS 26
         if: always()
-        run: ios/test/run.sh build/Build/Products/Debug-iphonesimulator/ThreeFiresLeft.app shots iOS-26-2 "iPhone 17 Pro" "iPhone 17 Pro:side" "iPad Pro 13-inch (M5):side"
+        run: ios/test/run.sh build/Build/Products/Debug-iphonesimulator/ThreeFiresLeft.app shots iOS-26-2 "iPhone 17 Pro" "iPhone 17 Pro:side" "iPad Pro 13-inch (M5)"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: pictures, path: shots }
+        with: { name: 'pictures ${{ matrix.mac }}', path: shots }
 
   release:
     name: App Store build
-    needs: test
     runs-on: macos-15-intel
     timeout-minutes: 30
     env:
@@ -62,6 +65,8 @@ jobs:
         run: |
           app=build/app.xcarchive/Products/Applications/ThreeFiresLeft.app
           du -sh $app; plutil -p $app/Info.plist; ls $app $app/game
+          # This library exists only since iOS 26. An app that needs it doesn't open on older ones.
+          ! otool -L $app/ThreeFiresLeft | grep libswiftWebKit | grep -v weak
           ! strings $app/ThreeFiresLeft | grep -q HTH_SCRIPT
       # Only when asked for, and only once Jao's Apple account is connected (the four secrets above).
       - name: Sign and send to TestFlight

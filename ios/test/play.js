@@ -8,6 +8,7 @@ const gl = document.createElement('canvas').getContext('webgl2'); out.gl = gl ? 
 out.fonts = [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family).join(); out.buzz = navigator.vibrate(30);
 const a = new AudioContext(); await wait(1); out.audio = a.state; a.close();
 out.ads = window.hthAds ? await Promise.race([window.hthAds.init().catch(String), wait(20).then(() => 'no answer')]) : 'none';
+out.board = await (async () => { try { if (!crypto.subtle) return 'no crypto'; const { HOST } = await import('fires://game/js/board.js'); return (await fetch(HOST + '/board?day=' + new Date().toISOString().slice(0, 10))).status; } catch (e) { return String(e); } })();
 await wait(6);
 $('#free').click(); await wait(1.5); $('#go')?.click(); await wait(4);
 out.playing = !$('#hud').hidden;

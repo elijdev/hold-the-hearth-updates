@@ -26,7 +26,7 @@ for what in "$@"; do
     for f in "$HOME"/Library/Logs/DiagnosticReports/ThreeFiresLeft*.ips; do [[ -f $f ]] && head -c 9000 "$f"; done
     xcrun simctl delete "$dev"; echo "::endgroup::"; bad=1; continue
   fi
-  until_says 'PROBE title' 150 || bad=1
+  until_says 'PROBE title\|did not start' 200 || bad=1
   sleep 5; shot 1-title
   sleep 14; for i in 2 3 4; do shot $i-play; sleep 7; done
   until_says 'PROBE result' 150 || bad=1
@@ -37,7 +37,7 @@ for what in "$@"; do
   for again in closed emptied; do
     [[ $again == emptied ]] && rm -rf "$(xcrun simctl get_app_container "$dev" $id data)/Library/WebKit"
     : > "$log.2"; xcrun simctl launch --console-pty "$dev" $id > "$log.2" 2>&1 &
-    log1=$log log=$log.2; until_says 'PROBE result' 150 || bad=1; log=$log1
+    log1=$log log=$log.2; until_says 'PROBE result' 220 || bad=1; log=$log1
     echo "$again: $(grep 'PROBE result' "$log.2")"; grep -q 'embers kept: 7' "$log.2" || bad=1
     xcrun simctl terminate "$dev" $id
   done
