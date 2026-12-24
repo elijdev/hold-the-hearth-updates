@@ -7,7 +7,7 @@ on:
     inputs:
       upload: { description: 'Send it to TestFlight', type: boolean, default: true }
 
-# macos-15 has the Xcode Apple asks for and both systems to test on. Its newer sister, macos-26, is often fully booked.
+# macos-15-intel has the Xcode Apple asks for and both systems to test on. The Macs with Apple's own chips are often fully booked.
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app
 
@@ -17,8 +17,8 @@ permissions:
 jobs:
   test:
     name: Test on iPhone and iPad
-    runs-on: macos-15
-    timeout-minutes: 60
+    runs-on: macos-15-intel
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       # The game itself is always the newest published version, from the default branch.
@@ -27,7 +27,7 @@ jobs:
       - run: node ios/tools/game.mjs published
       - run: xcodebuild -version; xcrun simctl list devicetypes runtimes | cat
       - name: Build
-        run: xcodebuild -project ios/ThreeFiresLeft.xcodeproj -scheme ThreeFiresLeft -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
+        run: xcodebuild -project ios/ThreeFiresLeft.xcodeproj -scheme ThreeFiresLeft -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO -quiet build
       # One Mac for everything, because a second one often doesn't become free.
       - name: Try it on iOS 18
         run: ios/test/run.sh build/Build/Products/Debug-iphonesimulator/ThreeFiresLeft.app shots iOS-18-5 "iPhone SE (3rd generation)"
@@ -41,7 +41,7 @@ jobs:
   release:
     name: App Store build
     needs: test
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     env:
       KEY: ${{ secrets.APPLE_KEY }}

@@ -29,7 +29,8 @@ for what in "$@"; do
   until_says 'PROBE title' 150 || bad=1
   sleep 5; shot 1-title
   sleep 14; for i in 2 3 4; do shot $i-play; sleep 7; done
-  until_says 'PROBE result' 90 || bad=1
+  until_says 'PROBE result' 150 || bad=1
+  sleep 9; shot 6-ad
   xcrun simctl terminate "$dev" $id; unset SIMCTL_CHILD_HTH_SAVE
   # Progress: after closing the app, and again after iOS has thrown away the web view's storage.
   export SIMCTL_CHILD_HTH_SCRIPT='return "embers kept: " + JSON.parse(localStorage.getItem("hold-the-hearth.v1")).embers'
@@ -44,7 +45,7 @@ for what in "$@"; do
   grep PROBE "$log"; grep -q '"playing":true' "$log" && grep -q '"faults":\[\]' "$log" || bad=1
   xcrun simctl shutdown "$dev"; xcrun simctl delete "$dev"
   # The pictures also go into the log, small, for whoever can read the log but not download the files.
-  for i in 1-title 3-play 5-home; do sips -Z 1000 -s format jpeg -s formatOptions 60 "$out/$tag-$i.jpg" --out /tmp/small.jpg >/dev/null && echo "PICTURE $tag-$i $(base64 -i /tmp/small.jpg | tr -d '\n')"; done
+  for i in 1-title 3-play 4-play 6-ad 5-home; do sips -Z 1000 -s format jpeg -s formatOptions 60 "$out/$tag-$i.jpg" --out /tmp/small.jpg >/dev/null && echo "PICTURE $tag-$i $(base64 -i /tmp/small.jpg | tr -d '\n')"; done
   echo "::endgroup::"; echo "$what: $(grep 'PROBE result' "$log")"
 done
 exit $bad
