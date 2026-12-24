@@ -16,13 +16,7 @@ permissions:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: 'iOS 26', runtime: iOS-26-2, devices: '"iPhone 17 Pro" "iPhone 17 Pro:side" "iPad Pro 13-inch (M5):side"' }
-          - { name: 'iOS 18', runtime: iOS-18-5, devices: '"iPhone SE (3rd generation)"' }
-    name: Test on ${{ matrix.name }}
+    name: Test on iPhone and iPad
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -34,11 +28,15 @@ jobs:
       - run: xcodebuild -version; xcrun simctl list devicetypes runtimes | cat
       - name: Build
         run: xcodebuild -project ios/ThreeFiresLeft.xcodeproj -scheme ThreeFiresLeft -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
-      - name: Try it
-        run: ios/test/run.sh build/Build/Products/Debug-iphonesimulator/ThreeFiresLeft.app shots ${{ matrix.runtime }} ${{ matrix.devices }}
+      # One Mac for everything, because a second one often doesn't become free.
+      - name: Try it on iOS 26
+        run: ios/test/run.sh build/Build/Products/Debug-iphonesimulator/ThreeFiresLeft.app shots iOS-26-2 "iPhone 17 Pro" "iPhone 17 Pro:side" "iPad Pro 13-inch (M5):side"
+      - name: Try it on iOS 18
+        if: always()
+        run: ios/test/run.sh build/Build/Products/Debug-iphonesimulator/ThreeFiresLeft.app shots iOS-18-5 "iPhone SE (3rd generation)"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'pictures ${{ matrix.name }}', path: shots }
+        with: { name: pictures, path: shots }
 
   release:
     name: App Store build
