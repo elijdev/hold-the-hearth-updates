@@ -5,9 +5,10 @@ import { CHORDS } from './tune.js';
 // The music moves in steps of BAR seconds, one chord each. LEAD: the silence before the first note. FADE: how long two tunes sound together while one hands over to the other.
 const EIGHTH = 60 / 112 / 3, BAR = 12 * EIGHTH, TICK = EIGHTH / 2, LEAD = .1, FADE = 2 * BAR;
 // Which file and how loud. steps: there are several of it, taken in turn.
-const NAMES = { chop: ['chop', .9], step: ['step', .8, 3], snow: ['snow', .8, 3], planks: ['wood', .8, 3], tap: ['tap', .8] };
+const NAMES = { chop: ['chop', .9], step: ['step', .8, 3], snow: ['snow', .8, 3], planks: ['wood', .8, 3], tap: ['tap', .8], door: ['build', .55] };
 // What everybody's letters are tapped on, and how many steps up or down from C. The deeper somebody is, the lower.
 const KEYS = { kit: ['k_wood', 0], osk: ['k_log', -5], marta: ['k_pot', -3], agnes: ['k_cup', -5], joss: ['k_nail', 0], nell: ['k_boat', 0], pim: ['k_spoon', 5], corin: ['k_string', 0], tam: ['k_log', -8], button: ['k_bone', 4], cold: ['k_ice', -5], far: ['k_ice', -8], '': ['k_ember', 0] };
+const MINE = { wood: ['k_wood', 2], cup: ['k_cup', 2], string: ['k_string', 4], pot: ['k_pot', 2] }; KEYS.me = MINE.wood;
 let ctx, master, veil, out, mus, talk, bed, cue, always = false, levels = [.7, .8, .8], hushed = false, resting = 0, players = [], tune = null, want = null, coming = 0, left = {}, air = {}, near = 1, slot = 0, step = 2;
 const buf = {}, last = {}, nth = {};
 const live = () => ctx && (always || ctx.state === 'running'), gain = (to, v = 1) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
@@ -34,6 +35,8 @@ function entry(k, T) {
 function sound(S, to, at, rate, loud, b = buf.sfx) { const s = ctx.createBufferSource(), g = gain(to, 0), T = S[1] / rate, e = Math.min(.08, T * .25); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + .003); g.gain.setValueAtTime(loud, at + T - e); g.gain.linearRampToValueAtTime(0, at + T); s.buffer = b; s.playbackRate.value = rate; s.connect(g); s.start(at, S[0], S[1]); s.onended = () => g.disconnect(); }
 export const audio = {
   ear: null,
+  // What the player's own letters are tapped on.
+  mine(k) { KEYS.me = MINE[k] || MINE.wood; },
   unlock() {
     if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; this.use(new A()); }
     if (ctx.state !== 'running' && !hushed) ctx.resume().catch(() => {});

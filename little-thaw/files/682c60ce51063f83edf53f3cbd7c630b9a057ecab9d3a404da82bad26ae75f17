@@ -6,6 +6,7 @@ export * from './world.js';
 export const HEROES = {};
 export const FOLK = {
   kit:   { name: 'Kit', s: .98, coat: 0x5cc4ae, body: 'hood' },
+  me:    { name: 'You', s: .99, coat: 0x3f8f86, body: 'rogue' }, // the player's own character. dress() in me.js fills this in.
   marta: { name: 'Marta', s: 1.02, coat: 0xd08a3c, body: 'rogue' },
   osk:   { name: 'Osk', s: 1.16, coat: 0x55703f, body: 'barb' },
   agnes: { name: 'Agnes', s: .95, coat: 0x35506e, body: 'hood' },
@@ -18,7 +19,7 @@ export const FOLK = {
 };
 export const GUESTS = {};
 export const ENEMIES = { imp: { name: 'Button' }, snuffer: { name: 'The late one' } };
-export const NAMES = { kit: 'Kit', marta: 'Marta', osk: 'Osk', agnes: 'Agnes', joss: 'Joss', cold: 'Somebody in the dark', button: 'Button', nell: 'Nell', pim: 'Pim', corin: 'Corin', tam: 'Tam', far: 'Somebody with a rope', otter: 'Otter cat' };
+export const NAMES = { me: 'You', kit: 'Kit', marta: 'Marta', osk: 'Osk', agnes: 'Agnes', joss: 'Joss', cold: 'Somebody in the dark', button: 'Button', nell: 'Nell', pim: 'Pim', corin: 'Corin', tam: 'Tam', far: 'Somebody with a rope', otter: 'Otter cat' };
 export const TOWN = ['marta', 'osk', 'agnes'], TOWN2 = ['nell', 'pim', 'corin'];
 
 // ---- the place ---- The fire is at 0, 0. x goes right, z comes towards the camera.
@@ -28,6 +29,7 @@ export const PLACES = {
   agnes: { x: 14.6, z: -1.2, model: 'home', s: 3.4, a: -.75, r: 2.1, door: [12.1, .6] },
   shed:  { x: -14.6, z: 12.4, model: 'woodshed', s: 2.1, a: 1.1, r: 2.1 },
   well:  { x: -5.8, z: -8.6, model: 'well', s: 2, a: .3, r: 1.2 },
+  mine:  { x: -15.4, z: .4, model: 'home', s: 3.1, a: .75, r: 2, door: [-13, 2.2] }, // empty until the player gets it
 };
 export const BELL = { x: 4.3, z: -9.6 }, POT = { x: 5.3, z: -1.3 }, POND = { x: 13, z: 8.8, r: 3.7 };
 // Seats around the fire: [x, z]. The first two are side by side. Kit sits on the third, whoever is left on the fourth.
@@ -35,9 +37,9 @@ export const SEATS = [[-3.8, -1.35], [-2.25, -3.4], [4.15, .5], [2.4, -3.3]], LA
 export const BEDS = [5.6, 8.5].flatMap(z => [-5.4, -8.2, -11, -13.8].map(x => ({ x, z })));
 // The four lamps on the road to the north. off: how far beside the road.
 export const LAMPS = [...[[-2.1, -13.5], [2.1, -18.5], [-2.1, -23.5], [2.1, -28.5]].map(([x, z]) => ({ x, z })), ...ICELAMPS]; // the last three stand on the ice of the lake
-export const TREES = [[-13, 1.4], [-15.4, -2], [-3.4, -12.6], [-8.6, -12.2], [9.4, -12.4], [14, -7.4], [18.2, 2.6], [8.6, 13.4], [3.2, 13.4], [-2.6, 13.8], [-9, 13.6], [-18.4, 5.6], [18.4, 13.8], [-17.6, -8.4], [6.6, -16.6], [-7.4, -18],
+export const TREES = [[-19.8, -2.4], [-20.6, 2], [-3.4, -12.6], [-8.6, -12.2], [9.4, -12.4], [14, -7.4], [18.2, 2.6], [8.6, 13.4], [3.2, 13.4], [-2.6, 13.8], [-9, 13.6], [-18.4, 5.6], [18.4, 13.8], [-17.6, -8.4], [6.6, -16.6], [-7.4, -18],
   /* by the small fires and in Stillwater */ [-46.5, -5], [-55, 3], [-48, 1.5], [-64, 16.5], [-68, 25], [37, -3], [41, 2], [-2.5, 36], [8.5, 37], [9.5, -48], [-2.5, -55], [-28.5, -99], [-37, -91], [40, -99], [66, -92], [62, -76], [36, -77], [47, -71], [62.5, -146]].map(([x, z]) => ({ x, z }));
-export const BUSHES = [[8.2, 6], [10.4, 3.6], [-14.6, 4.4], [5.4, 10.6], [-6.8, 11.8], [12, -10.6], [-45, 3], [-57, 6.5], [-3, 46.5], [38, 2.5], [59, -74], [39, -75]].map(([x, z], i) => ({ x, z, kind: i % 2 ? 'mushroom' : 'berry' }));
+export const BUSHES = [[8.2, 6], [10.4, 3.6], [-17.6, 3.7], [5.4, 10.6], [-6.8, 11.8], [12, -10.6], [-45, 3], [-57, 6.5], [-3, 46.5], [38, 2.5], [59, -74], [39, -75]].map(([x, z], i) => ({ x, z, kind: i % 2 ? 'mushroom' : 'berry' }));
 export const HIDDEN = LOST;
 
 // ---- things ----

@@ -1,0 +1,185 @@
+// The rooms behind the doors of the village. Each one is furnished by whoever lives in it, and changes with what has happened (s, the state of the game).
+// A room is open towards the camera like a doll's house: x goes right, z comes towards the camera, 0, 0 is the middle of the floor. The way out is the mat at the front.
+// Words that belong to the things in here are in homes.js. No rules in here.
+import { T, G, merge } from './models.js';
+import { join } from './kit.js';
+import { COATS } from './me.js';
+const { sin, cos, PI } = Math;
+const WOOD = 0xa4553a, DARK = 0x6e3a2a, PALE = 0xc98a55, IRON = 0x5c6164, BLACK = 0x3d4244, CREAM = 0xf0e4c4, BRASS = 0xc9963e, STONE = 0x8b8f8c, STONES = [0x8b8f8c, 0x7c817e, 0x979b96, 0x858a80], PAPER = 0xf4ead0, BREAD = 0xc98a45, STRAW = 0xc9b48a;
+export const SIZE = { w: 10, d: 7.2, h: 3.7 };
+const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), mix = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k).getHex();
+// Moves a list of parts as one piece: [parts, x, y, z, turn].
+const shift = (parts, x = 0, y = 0, z = 0) => parts.map(([g, c, p = [0, 0, 0], ...r]) => [g, c, [p[0] + x, p[1] + y, p[2] + z], ...r]);
+
+// ---- furniture ---- Each one stands on the floor around 0, 0 and looks towards the camera.
+const table = (w, d, h = 1, top = WOOD) => [[G.box(w, .12, d), top, [0, h - .06, 0]], ...range(4, i => [G.box(w / 4 - .02, .02, d - .06), i % 2 ? mix(top, 0xffffff, .1) : mix(top, 0xffffff, .04), [(i - 1.5) * w / 4, h + .005, 0]]), [G.box(w - .3, .14, d - .3), DARK, [0, h - .18, 0]], ...[-1, 1].flatMap(x => [-1, 1].map(z => [G.box(.16, h - .1, .16), DARK, [x * (w / 2 - .16), (h - .1) / 2, z * (d / 2 - .16)]]))];
+const seat = (h = .62) => [[G.cyl(.36, .33, .1, 10), PALE, [0, h, 0]], ...range(3, i => [G.cyl(.05, .06, h, 6), DARK, [sin(i * 2.1) * .22, h / 2, cos(i * 2.1) * .22], [cos(i * 2.1) * -.14, 0, sin(i * 2.1) * .14]])];
+// A bed with its head at the back. patch: the colours of the quilt. made: is it neat?
+const bed = (patch, { w = 1.7, l = 2.7, made = true, wood = WOOD } = {}) => [[G.box(w, .22, l), wood, [0, .36, 0]], [G.box(w + .12, 1.25, .16), wood, [0, .62, -l / 2]], [G.box(w + .12, .7, .14), wood, [0, .38, l / 2]], ...[-1, 1].flatMap(x => [[-1, 1.42], [1, .86]].map(([z, h]) => [G.box(.18, h, .18), DARK, [x * w / 2, h / 2, z * l / 2]])), [G.box(w - .1, .24, l - .16), CREAM, [0, .56, 0]], [G.box(w - .5, .2, .5), 0xfaf3e2, [0, .74, -l / 2 + .42], [-.16, 0, made ? 0 : .08]],
+  ...range(12, i => { const cx = i % 3, cz = Math.floor(i / 3), a = (w + .06) / 3, b = (l - 1.02) / 4; return [G.box(a - .01, .12, b - .01), patch[(cx + cz * 2) % patch.length], [(cx - 1) * a, .7 + (made ? 0 : ((i * 7) % 5) * .025), -l / 2 + .98 + (cz + .5) * b], made ? undefined : [((i * 3) % 4 - 1.5) * .05, 0, ((i * 5) % 4 - 1.5) * .05]]; }), ...[-1, 1].map(x => [G.box(.05, .3, l - 1.04), patch[0], [x * (w / 2 + .03), .6, .44]])];
+const chest = (c = WOOD, w = 1.3) => [[G.box(w, .55, .8), c, [0, .3, 0]], [G.cyl(.4, .4, w, 8), c, [0, .56, 0], [0, 0, PI / 2], [.62, 1, 1]], ...[-.36, .36].map(x => [G.box(.1, .62, .84), IRON, [x * w, .32, 0]]), [G.box(.18, .2, .06), BRASS, [0, .52, .42]]];
+const plank = (w, y, d = .42) => [[G.box(w, .08, d), PALE, [0, y, 0]], ...[-1, 1].map(x => [G.box(.07, .26, d * .7), DARK, [x * (w / 2 - .22), y - .15, -.04]])];
+const jar = (x, y, z, c, s = 1) => [[G.cyl(.12 * s, .13 * s, .28 * s, 9), c, [x, y + .14 * s, z]], [G.cyl(.09 * s, .1 * s, .06 * s, 8), PALE, [x, y + .31 * s, z]]];
+const bowl = (x, y, z, c = 0xb97a48, s = 1) => [[G.cyl(.21 * s, .12 * s, .13 * s, 11), c, [x, y + .065 * s, z]], [G.cyl(.175 * s, .175 * s, .02, 11), mix(c, 0, .35), [x, y + .13 * s, z]]];
+const cup = (x, y, z, c, a = 0) => [[G.cyl(.1, .085, .18, 9), c, [x, y + .09, z]], [G.cyl(.08, .08, .01, 9), mix(c, 0, .5), [x, y + .182, z]], [G.ring(.055, .018, 8), c, [x + cos(a) * .12, y + .09, z - sin(a) * .12], [0, a, 0]]];
+const book = (x, y, z, c, h = .34, w = .08) => [[G.box(w, h, .26), c, [x, y + h / 2, z]], [G.box(w - .025, h - .03, .02), PAPER, [x, y + h / 2, z + .125]]];
+const loaf = (x, y, z, a = 0, s = 1) => [[G.ball(.2 * s, 1), BREAD, [x, y + .1 * s, z], [0, a, 0], [1.5, .75, 1]], ...[-.12, 0, .12].map(k => [G.box(.03, .02, .22 * s), 0xe9c48c, [x + cos(a) * k * s, y + .245 * s, z - sin(a) * k * s], [0, a + .5, 0]])];
+const candle = (x, y, z) => [[G.cyl(.14, .16, .04, 10), BRASS, [x, y + .02, z]], [G.cyl(.055, .06, .24, 8), 0xf4ead0, [x, y + .16, z]], [G.cone(.035, .13, 6), 0xffc850, [x, y + .36, z], , 1, 1]];
+const rug = (w, d, a, b) => [[G.box(w, .03, d), a, [0, .02, 0]], [G.box(w - .3, .035, d - .3), b, [0, .022, 0]], [G.box(w - .55, .04, d - .55), a, [0, .024, 0]], ...[-1, 1].flatMap(k => range(Math.round(w / .22), i => [G.box(.05, .02, .16), b, [-w / 2 + .11 + i * .22, .02, k * (d / 2 + .07)]]))];
+const round = (r, cs) => cs.map((c, i) => [G.cyl(r * (1 - i / cs.length), r * (1 - i / cs.length), .03, 24), c, [0, .02 + i * .006, 0]]);
+const herbs = (x, y, z, c, n = 5) => [[G.cyl(.012, .012, .2, 4), STRAW, [x, y - .1, z]], ...range(n, i => [G.cone(.055, .36, 4), i % 2 ? c : mix(c, 0, .16), [x + (i - (n - 1) / 2) * .05, y - .34, z + (i % 2) * .05], [PI, 0, (i - (n - 1) / 2) * .16]])];
+const pan = (x, y, z, r = .24, c = 0xb8693f) => [[G.cyl(r, r * .92, .09, 14), c, [x, y, z], [PI / 2, 0, 0]], [G.cyl(r * .84, r * .84, .02, 14), mix(c, 0, .35), [x, y, z + .045], [PI / 2, 0, 0]], [G.box(.05, .42, .03), BLACK, [x, y + r + .17, z]]];
+const frame = (x, y, z, w, h, inner, c = DARK) => [[G.box(w, h, .05), c, [x, y, z]], [G.box(w - .12, h - .12, .02), PAPER, [x, y, z + .03]], ...inner.map(([g, k, p, ...r]) => [g, k, [x + p[0], y + p[1], z + .045], ...r])];
+const logs = (n = 6) => range(n, i => { const row = i < 3 ? 0 : i < 5 ? 1 : 2, k = i - [0, 3, 5][row]; return [[G.cyl(.13, .13, .9, 7), i % 2 ? 0x7d5238 : 0x8a5c3f, [(k - 1 + row * .5) * .28, .14 + row * .24, 0], [PI / 2, i, 0]], [G.cyl(.105, .105, .92, 7), 0xd0a070, [(k - 1 + row * .5) * .28, .14 + row * .24, 0], [PI / 2, i, 0]]]; }).flat();
+const sack = (c = 0xd6c19a) => [[G.ball(.46, 1), c, [0, .4, 0], , [1, .92, .86]], [G.cyl(.12, .2, .2, 7), c, [0, .84, 0]], [G.ring(.13, .03, 8), WOOD, [0, .79, 0], [PI / 2, 0, 0]]];
+const tub = (inside, r = .5, h = .8, c = WOOD) => [[G.cyl(r, r * .86, h, 12), c, [0, h / 2, 0]], ...[.18, .74].map(k => [G.cyl(r * (.88 + k * .15), r * (.87 + k * .15), .07, 12), IRON, [0, h * k, 0]]), [G.cyl(r * .88, r * .88, .02, 12), inside, [0, h + .005, 0]]];
+const nail = (x, y, z, a, b) => [[G.cyl(.013, .01, .2, 4), 0xaab2b5, [x, y, z], [a, b, 0]]];
+// A small window in the back wall. The glass itself is added by the room, so that it has the light of the day.
+const windowFrame = (w, h, cloth) => [[G.box(w + .3, .13, .24), WOOD, [0, h / 2 + .06, .06]], [G.box(w + .44, .12, .44), PALE, [0, -h / 2 - .06, .16]], ...[-1, 1].map(x => [G.box(.13, h, .22), WOOD, [x * (w / 2 + .06), 0, .06]]), [G.box(.07, h, .1), WOOD, [0, 0, .06]], [G.box(w, .07, .1), WOOD, [0, .05, .06]], ...(cloth ? [[G.cyl(.035, .035, w + .9, 6), DARK, [0, h / 2 + .24, .24], [0, 0, PI / 2]], ...[-1, 1].flatMap(x => range(4, i => [G.box(.13, h + .2, .07), i % 2 ? cloth : mix(cloth, 0, .12), [x * (w / 2 + .32 - i * .115), .1, .22 + (i % 2) * .03]]))] : [])];
+// A fireplace of field stones against the back wall. The flames are added by the room.
+const hearth = (mantel = DARK, h = 3.7) => [...range(26, i => { const row = Math.floor(i / 2), side = i % 2 ? 1 : -1, y = .16 + row * .29; return y > 1.5 ? null : [G.box(.5 + (row % 2) * .08, .27, .74), STONES[(i * 3 + row) % 4], [side * (1.02 - (row % 2) * .04), y, 0], [0, 0, 0]]; }).filter(Boolean), [G.box(2.7, .3, .9), 0x7c817e, [0, 1.66, .02]], [G.box(2.9, .14, 1.02), mantel, [0, 1.88, .04]], [G.box(1.6, 1.62, .1), 0x2c2523, [0, .8, -.34]], [G.box(2.5, .1, 1.5), 0x767c79, [0, .05, .34]], ...range(6, i => [G.box(1.9 - i * .06, .3, .62), STONES[i % 4], [0, 2.1 + i * .295, -.06]]).filter(q => q[2][1] < h), ...[-.34, 0, .34].map((x, i) => [G.cyl(.09, .1, 1, 7), i % 2 ? 0x7a4c34 : DARK, [x * .5, .28 + (i === 1 ? .12 : 0), .05], [PI / 2 - .1, 0, x]]), [G.cyl(.4, .46, .06, 10), 0xff7a2b, [0, .14, .05], , , 1]];
+
+// ---- the walls ---- floor and walls in the colours of whoever lives here. boards: painted planks in place of plaster, stone: a wall of field stones
+function shell({ floor = PALE, wall = CREAM, beam = DARK, foot = null, how = 'plaster' }) {
+  const { w, d, h } = SIZE, P = [], n = 13, t = .26; P.push([G.box(w + t * 2, .5, d + t), mix(floor, 0x1a1210, .6), [0, -.27, -t / 2]]);
+  if (how === 'stone') { let k = 0; for (let z = -d / 2; z < d / 2 - .1; z += .9) for (let x = -w / 2 - (k++ % 2) * .55; x < w / 2; x += 1.25) { const a = Math.max(x, -w / 2), b = Math.min(x + 1.25, w / 2); if (b - a > .15) P.push([G.box(b - a - .05, .05, .85), mix(floor, k * 3 + Math.round(x * 7) & 1 ? 0xffffff : 0, .03 + ((Math.round(x * 5) + k * 3) % 4) * .03), [(a + b) / 2, 0, z + .45]]); } }
+  else for (let i = 0; i < n; i++) { const z = -d / 2 + (i + .5) * d / n, cut = ((i * 37) % 10 - 5) * .7; for (const [a, b] of [[-w / 2, cut], [cut, w / 2]]) P.push([G.box(b - a - .03, .05, d / n - .025), mix(floor, i % 3 ? 0 : 0xffffff, .03 + ((i * 7 + (a > -4 ? 3 : 0)) % 4) * .035), [(a + b) / 2, 0, z]]); }
+  const side = (len, put) => { // one wall, built along x and then put into its place
+    const Q = []; if (how === 'plaster') { Q.push([G.box(len, h, t), wall, [0, h / 2, 0]]); if (foot) Q.push(...range(Math.round(len / .42), i => [G.box(len / Math.round(len / .42) - .03, 1.15, .06), mix(foot, 0, (i * 5 % 4) * .03), [-len / 2 + (i + .5) * len / Math.round(len / .42), .575, t / 2 + .03]]), [G.box(len, .1, .12), beam, [0, 1.18, t / 2 + .05]]); }
+    if (how === 'boards') Q.push([G.box(len, h, t * .8), mix(wall, 0, .3), [0, h / 2, 0]], ...range(11, i => [G.box(len, h / 11 - .025, .06), mix(wall, i % 2 ? 0 : 0xffffff, .02 + (i * 5 % 3) * .035), [0, (i + .5) * h / 11, t * .4 + .03]]));
+    if (how === 'stone') { Q.push([G.box(len, h, t * .8), mix(wall, 0, .4), [0, h / 2, 0]]); for (let r = 0; r < 9; r++) for (let x = -len / 2 - (r % 2) * .5; x < len / 2; x += 1.02) { const a = Math.max(x, -len / 2), b = Math.min(x + 1.02, len / 2); if (b - a > .12) Q.push([G.box(b - a - .05, h / 9 - .05, .1), mix(wall, (r + Math.round(x * 3)) % 3 ? 0 : 0xffffff, .02 + (Math.abs(Math.round(x * 7 + r * 3)) % 4) * .04), [(a + b) / 2, (r + .5) * h / 9, t * .4 + .03]]); } }
+    Q.push([G.box(len + .1, .2, t + .16), beam, [0, h + .02, 0]], [G.box(len, .16, .1), mix(beam, 0, .12), [0, .08, t / 2 + .04]]); return put(Q); };
+  const L = [[merge(P)]]; side(w, Q => L.push([merge(Q), [0, 0, -d / 2 - t / 2]])); side(d, Q => L.push([merge(Q), [-w / 2 - t / 2, 0, 0], [0, PI / 2, 0]])); side(d, Q => L.push([merge(Q), [w / 2 + t / 2, 0, 0], [0, -PI / 2, 0]]));
+  L.push([merge([...[-1, 1].flatMap(x => [[G.box(.3, h + .2, .3), beam, [x * w / 2, h / 2, -d / 2]], [G.box(.3, h + .24, .34), beam, [x * (w / 2 + .12), h / 2, d / 2 - .02]]]), ...(how === 'plaster' ? [-w / 6, w / 6].map(x => [G.box(.2, h, .1), beam, [x, h / 2, -d / 2 + .02]]) : [])])]);
+  L.push([merge([[G.box(1.7, .05, .8), 0x8a6a4a, [0, .04, d / 2 - .5]], ...range(5, i => [G.box(.06, .055, .8), 0x6e5238, [-.68 + i * .34, .042, d / 2 - .5]])])]); return L;
+}
+
+// ---- the homes ---- Gives: the pieces, what nobody walks through (solid: [x, z, half as wide, half as deep]), where the fire burns, the window glass, candles, and seats.
+const B = -SIZE.d / 2, R0 = SIZE.w / 2;
+class Room {
+  constructor(look) { this.list = shell(look); this.solid = []; this.glass = []; this.candles = []; this.seats = {}; this.tint = look.tint || 0xffc89a; }
+  add(parts, x = 0, z = 0, a = 0, solid = null, y = 0, s = 1) { this.list.push([Array.isArray(parts) ? merge(parts) : parts, [x, y, z], [0, a, 0], s]); if (solid) this.solid.push([x, z, ...solid]); return this; }
+  model(name, x, z, a, s, solid, y = 0) { this.list.push([name, [x, y, z], [0, a, 0], s]); if (solid) this.solid.push([x, z, ...solid]); return this; }
+  window(x, y, w, h, cloth, wall = 'back') { const at = wall === 'back' ? [x, y, B + .02] : [wall === 'left' ? -R0 + .02 : R0 - .02, y, x], a = wall === 'back' ? 0 : wall === 'left' ? PI / 2 : -PI / 2; this.list.push([merge(windowFrame(w, h, cloth)), at, [0, a, 0]]); this.glass.push({ at, a, w, h }); return this; }
+  fire(x, z, big = 1, y = .2) { this.hearth = { x, z, big, y }; return this; }
+  candle(x, y, z) { this.list.push([merge(candle(x, y, z))]); this.candles.push([x, y + .38, z]); return this; }
+}
+const told = (s, p) => s.told[p] || 0, done = (s, k) => s.task[k]?.n || 0;
+
+const HOMES = {
+  // Marta bakes. Everything in here is warm, a little too much, and meant for more people than there are.
+  marta(s) {
+    const r = new Room({ floor: 0xc48a58, wall: 0xf0cf9c, foot: 0xb0603c, beam: 0x7a4330 });
+    // the bread oven, a dome of bricks with a mouth
+    const oven = [[G.box(2.9, .95, 1.7), 0xa65a42, [0, .48, 0]], ...range(3, y => range(5, x => [G.box(.5, .25, .05), [0xb5674b, 0x9c523c, 0xbe7254][(x + y) % 3], [-1.13 + x * .565, .2 + y * .3, .86]])).flat(), [G.box(3.05, .14, 1.86), 0x8b8f8c, [0, 1, 0]], [G.ball(1.3, 2), 0xc27a58, [0, 1.05, -.05], , [1, .92, .66]], [G.box(.9, 2.4, .7), 0xb5674b, [0, 2.6, -.35]], [G.cyl(.5, .5, .2, 14), 0x5a3328, [0, 1.42, .72], [PI / 2, 0, 0], [1, 1, .84]], [G.cyl(.4, .4, .24, 14), 0xff8a35, [0, 1.38, .72], [PI / 2, 0, 0], [1, 1, .8], .8], [G.box(.84, .5, .06), 0x3a2420, [0, .44, .87]]];
+    r.add(oven, -3, B + .95, 0, [1.55, .95]).fire(-3, B + 1.75, .5, 1.16); r.add(logs(6), -3, B + 1.65, 0, null, .14, .5); r.add([[G.cyl(.035, .035, 2.2, 6), PALE, [0, 1.1, 0]], [G.box(.42, .62, .04), PALE, [0, 2.4, 0]]], -1.2, B + .3, 0, null); // the wooden peel leans beside it
+    r.window(.45, 2.3, 1.5, 1.15, 0xc8503c); r.add([[G.ball(.13, 1), 0xc23a30, [.1, .1, 0]], [G.cyl(.01, .01, .09, 4), DARK, [.1, .24, 0]], ...(done(s, 'marta') > 0 ? [[G.ball(.12, 1), 0xd8a23a, [-.3, .1, .02]], [G.ball(.12, 1), 0xb83a34, [-.54, .1, -.02]]] : [])], .45, B + .3, 0, null, 1.72);
+    // the cupboard with too many bowls
+    r.add([[G.box(2.1, 1.1, .6), 0xa85a3a, [0, .55, 0]], ...[-.5, .5].flatMap(x => [[G.box(.9, .8, .05), 0xb96a46, [x, .55, .31]], [G.ball(.05, 1), BRASS, [x * .3, .6, .36]]]), [G.box(2.25, .1, .72), PALE, [0, 1.13, 0]], [G.box(2.1, 1.75, .1), 0x8c4630, [0, 2, -.24]], ...[-1, 1].map(x => [G.box(.1, 1.75, .44), 0xa85a3a, [x * 1.02, 2, -.06]]), ...[1.72, 2.32, 2.9].map(y => [G.box(2.1, .07, .46), PALE, [0, y, -.04]]), ...range(5, i => bowl(-.8 + i * .4, 1.76, 0, [0xd8a23a, 0x5a8f8a, 0xc8603c, 0xe6d3a8, 0x6f8f4a][i], .85)).flat(), ...range(4, i => jar(-.75 + i * .5, 2.36, 0, [0xb5432f, 0xd8a23a, 0x7a3f5c, 0x8a5a2c][i], 1.1)).flat(), ...bowl(-.7, 1.18, .1, 0xc8603c), ...bowl(-.1, 1.18, .1, 0xd8a23a), ...bowl(.5, 1.18, .1, 0x5a8f8a, 1.15)], 3.1, B + .36, 0, [1.15, .42]);
+    // pans and garlic over the big table
+    r.add([[G.cyl(.05, .05, 2.6, 6), DARK, [0, 0, 0], [0, 0, PI / 2]], ...pan(-.95, -.62, 0), ...pan(-.32, -.66, 0, .28, 0xc98046), ...pan(.3, -.56, 0, .19), ...herbs(.75, 0, 0, 0x7f9a55), ...range(5, i => [G.ball(.075, 1), 0xf4ead8, [1.12 + (i % 2) * .08, -.16 - i * .11, .02]])], -.1, B + .5, 0, null, 3.35);
+    // the table where the bread is made
+    r.add([...table(3, 1.4, 1, 0xc98a55), [G.box(1.1, .025, .7), 0xf6efdf, [-.4, 1.03, .1], [0, .2, 0]], [G.ball(.26, 1), 0xf0dcb4, [-.4, 1.12, .1], , [1.3, .62, 1]], [G.cyl(.075, .075, .6, 8), PALE, [.25, 1.1, .3], [PI / 2, .9, 0]], ...loaf(1, 1.02, -.3, .3), ...loaf(1.05, 1.02, .2, -.4), ...loaf(.98, 1.24, -.05, 1.2, .9), ...jar(-1.2, 1.02, -.4, 0xe6d3a8, 1.3), ...bowl(-1.1, 1.02, .28, 0x5a8f8a, 1.2)], -.4, .35, 0, [1.6, .82]);
+    r.add(sack(), -4.35, .3, .3, [.5, .5]).add(sack(0xcbb58c), -4.2, 1.25, 1, [.5, .5]).add(tub(0xf0e6d0, .42, .7), -4.4, -.75, 0, [.45, .45]);
+    r.add(bed([0xd8803a, 0xf0d9a0, 0xb5432f, 0x7f9a55]), 3.95, 1.35, 0, [1, 1.45]); r.add(rug(1.9, 1.2, 0xb5432f, 0xf0d9a0), 1.7, 2.3, .06);
+    if (s.keep.basket) r.add([[G.cyl(.34, .26, .34, 10), 0xc9a05c, [0, 0, 0]], [G.ring(.3, .03, 12), 0xa87c40, [0, .2, 0]]], 4.72, -1.35, 0, null, 2.2);
+    r.candle(3.98, 1.14, B + .4); r.owner = [-.7, -.62, 0]; return r;
+  },
+  // Osk is a smith. Nine winters of nails, a chair in place of a bed, and one bed that nobody may touch.
+  osk(s) {
+    const r = new Room({ floor: 0x8a817a, wall: 0x9d958b, beam: 0x55382c, how: 'stone', tint: 0xffb070 });
+    r.add([[G.box(2.6, 1, 1.8), 0x74706c, [0, .5, 0]], ...range(9, i => [G.box(.8, .28, .06), STONES[i % 4], [-.87 + (i % 3) * .87, .2 + Math.floor(i / 3) * .3, .9]]), [G.box(2.1, .1, 1.3), 0x3a302c, [0, 1.02, 0]], ...range(14, i => [G.ball(.15, 0), i % 3 ? 0xff7a2b : 0x4a3a34, [sin(i * 2.4) * .6 * ((i % 4 + 1) / 4), 1.1, cos(i * 2.4) * .38 * ((i % 4 + 1) / 4)], [i, i, 0], 1, i % 3 ? .9 : 0]), [G.cyl(.55, 1.5, 1.1, 4), 0x5b5552, [0, 2.75, -.1], [0, PI / 4, 0], [1, 1, .72]], [G.box(.8, .7, .6), 0x5b5552, [0, 3.5, -.1]]], -3.2, B + 1, 0, [1.4, 1]).fire(-3.2, B + 1, .55, 1.1);
+    r.add([[G.box(.9, .16, .7), WOOD, [0, .95, 0]], [G.box(.86, .34, .62), 0x4a3028, [0, 1.16, 0], [.12, 0, 0]], [G.box(.9, .1, .7), WOOD, [0, 1.38, .03], [.2, 0, 0]], [G.cyl(.05, .1, .7, 6), IRON, [-.7, 1.05, -.1], [0, 0, 1.4]], ...[-.35, .35].map(x => [G.box(.12, .9, .6), DARK, [x, .45, 0]])], -1.25, B + .8, 0, [.55, .45]);
+    // the anvil on its block
+    r.add([[G.cyl(.44, .5, .66, 10), 0x7d5238, [0, .33, 0]], [G.cyl(.45, .45, .06, 10), IRON, [0, .55, 0]], [G.box(.42, .16, .34), 0x4a5054, [0, .73, 0]], [G.box(.26, .16, .24), 0x4a5054, [0, .87, 0]], [G.box(.72, .18, .36), 0x5a6266, [0, 1.03, 0]], [G.cone(.15, .5, 8), 0x5a6266, [-.58, 1.04, 0], [0, 0, 1.571]], [G.cyl(.03, .035, .44, 6), 0xff8a3a, [.1, 1.15, .02], [0, .4, 1.571], 1, .7]], -1.6, .15, 0, [.62, .5]);
+    // the nails: tubs and boxes full of them
+    const heap = (n, r0, y) => [[G.ball(r0, 1), 0x7a8286, [0, y, 0], , [1, .34, 1]], ...range(n, i => nail(sin(i * 2.4) * r0 * .8 * Math.sqrt(i / n), y + .16 - .14 * i / n, cos(i * 2.4) * r0 * .8 * Math.sqrt(i / n), 1.2 + (i % 5) * .2, i * 1.7)[0])];
+    for (const [x, z, q] of [[-4.4, .1, .5], [-4.45, 1.15, .46], [-3.6, .75, .4], [-4.4, 2.1, .42]]) r.add([...tub(0x6a7276, q, .74 * q / .46), ...heap(26, q * .86, .74 * q / .46 + .03)], x, z, x + z, [q, q]);
+    r.add([[G.box(.9, .3, .6), PALE, [0, .16, 0]], ...heap(16, .32, .32)], -3.5, 1.75, .3, [.5, .35]);
+    // the workbench. When the little moon has come back, lanterns hang over it.
+    const moon = done(s, 'osk') >= 2, lamp = (x, y, c) => [[G.cyl(.01, .01, 3.4 - y, 4), IRON, [x, y + .3 + (3.4 - y) / 2, 0]], [G.cone(.2, .16, 6), IRON, [x, y + .36, 0]], [G.cyl(.15, .17, .34, 6), c, [x, y + .1, 0], , , .95], ...range(6, i => [G.box(.03, .36, .03), BLACK, [x + sin(i * 1.047) * .165, y + .1, cos(i * 1.047) * .165]]), [G.cyl(.2, .2, .06, 6), IRON, [x, y - .1, 0]]];
+    r.add([...table(2.8, .9, 1.02, 0x8a5238), [G.box(.3, .24, .22), IRON, [-1.1, 1.14, .2]], [G.box(.05, .05, .44), PALE, [-.55, 1.06, .1], [0, .7, 0]], [G.box(.2, .1, .1), IRON, [-.68, 1.08, -.05], [0, .7, 0]], ...(moon ? [[G.ring(.16, .05, 14), 0xb9c4c8, [.2, 1.08, .1], [PI / 2, 0, 0]], [G.cyl(.15, .17, .34, 6), 0x8a9296, [.75, 1.2, 0]], [G.cone(.2, .16, 6), IRON, [.75, 1.44, 0]]] : [[G.cyl(.1, .1, .04, 8), 0x7a5a4a, [.4, 1.05, .1]]])], 2, B + .55, 0, [1.45, .5]);
+    r.add([[G.box(.3, .16, .06), DARK, [0, 0, 0]], [G.cyl(.028, .028, .2, 5), PALE, [0, 0, .1], [PI / 2, 0, 0]]], 3.75, B + .1, 0, null, 1.35); r.add([[G.box(2.6, .1, .08), DARK, [0, 0, 0]], ...range(7, i => [[G.cyl(.028, .028, .62, 6), PALE, [-1.1 + i * .37, -.36, .06]], [[G.box(.3, .13, .13), IRON, [-1.1 + i * .37, -.68, .06]], [G.box(.07, .3, .05), IRON, [-1.1 + i * .37, -.78, .06]], [G.ring(.1, .03, 8), IRON, [-1.1 + i * .37, -.76, .06]]][i % 3]]).flat()], 2, B + .1, 0, null, 2.9);
+    if (moon) r.add([...lamp(-.9, 2.15, 0xffc860), ...lamp(0, 2.4, 0xffb04a), ...lamp(.85, 2.05, 0xffd27a)], 2, B + .95, 0, null);
+    // the bed of Joss, made every morning, and a wooden horse on it. The marks on the post show how he grew.
+    r.add([...bed([0x4a86a0, 0xd6c19a, 0x4a86a0, 0x7ba7b8], { w: 1.5, l: 2.5, made: !s.flags.home, wood: 0x8a5238 }), ...(s.flags.home ? [] : shift([[G.box(.34, .17, .13), PALE, [0, .3, 0]], [G.box(.1, .24, .12), PALE, [.16, .44, 0], [0, 0, -.4]], [G.box(.2, .1, .1), PALE, [.24, .55, 0], [0, 0, -.2]], ...[-.12, .12].flatMap(x => [-.05, .05].map(z => [G.box(.05, .22, .04), PALE, [x, .11, z]]))], .1, .77, .35))], 4.1, 1.5, 0, [.85, 1.35]);
+    r.add([[G.box(.18, 3, .12), PALE, [0, 1.5, 0]], ...range(8, i => [G.box(.14 + (i % 2) * .04, .025, .02), 0x3a2a22, [0, .75 + i * .17 + (i > 5 ? .06 : 0), .07]])], 4.86, -.35, -PI / 2, null);
+    r.add([[G.box(1.1, .16, .9), DARK, [0, .56, 0]], [G.box(1.1, 1.3, .16), DARK, [0, 1.1, -.42], [-.12, 0, 0]], ...[-.5, .5].flatMap(x => [[G.box(.13, .12, .9), WOOD, [x, .95, 0]], [G.box(.13, .95, .13), WOOD, [x, .48, .38]], [G.box(.13, .56, .13), WOOD, [x, .28, -.38]]]), [G.box(1, .1, .84), 0x55703f, [0, .67, .02]], [G.box(.95, .9, .08), 0x6f8a55, [.02, 1.15, -.3], [-.12, 0, 0]]], 1.35, -.65, -.75, [.6, .55]); // where he really sleeps
+    if (s.flags.home) r.add(seat(), .3, 1.3, 0, [.38, .38]).add([[G.cyl(.028, .028, .5, 6), PALE, [0, .7, 0], [0, 0, 1.4]], [G.box(.14, .2, .14), IRON, [.24, .72, 0]]], .3, 1.3, .5);
+    r.owner = [-1.6, -.72, 0]; return r;
+  },
+  // Agnes rang the bell. Few things, each in its place, and a chair at the window.
+  agnes(s) {
+    const r = new Room({ floor: 0x8a5a44, wall: 0xc3cfc9, foot: 0x56707c, beam: 0x49545c });
+    // a small iron stove
+    r.add([[G.box(1.5, .1, 1.2), 0x767c79, [0, .05, 0]], [G.cyl(.5, .55, 1.15, 10), BLACK, [0, .78, 0]], [G.cyl(.58, .58, .08, 10), 0x565e62, [0, 1.38, 0]], [G.cyl(.14, .14, 2.3, 8), BLACK, [0, 2.55, -.2]], [G.box(.42, .36, .08), 0xff8a35, [0, .72, .5], , , .85], ...range(3, i => [G.box(.05, .4, .06), BLACK, [-.13 + i * .13, .72, .55]]), ...range(4, i => [G.cyl(.05, .06, .22, 5), BLACK, [sin(i * 1.57 + .78) * .42, .2, cos(i * 1.57 + .78) * .42]]), [G.cyl(.19, .23, .24, 10), 0x9a5a3c, [.12, 1.54, 0]], [G.cyl(.03, .05, .24, 6), 0x9a5a3c, [.36, 1.58, 0], [0, 0, -.9]], [G.ring(.15, .02, 10), DARK, [.12, 1.7, 0]]], 3.7, B + .85, 0, [.75, .7]).fire(3.7, B + 1.3, .28, .5);
+    // the window she listens at, with the candle Osk can see
+    r.window(-.3, 2.15, 1.7, 1.5, 0x35506e, 'left'); r.candle(-4.66, 1.46, -.62); r.seats.window = ['chair', -3.6, -.3, -62];
+    // the list of who watches the fire, still as it was on that night
+    const chalk = 0xe9ecdf; r.add([[G.box(1.9, 1.5, .08), WOOD, [0, 0, 0]], [G.box(1.7, 1.3, .04), 0x35403c, [0, 0, .04]], ...range(5, i => [[G.box([.5, .42, .56, .44, .38][i], .05, .012), chalk, [-.5, .46 - i * .23, .068]], ...range(3, k => (i * 3 + k * 2) % 4 < 3 ? [G.box(.12, .04, .012), mix(chalk, 0x35403c, .25), [.05 + k * .26, .46 - i * .23, .068]] : null).filter(Boolean)]).flat(), [G.ring(.36, .018, 18), chalk, [-.5, -.46, .07], , [1, .42, 1]]], -2.6, B + .1, 0, null, 2.2);
+    // the bells, from big to small, and the ropes
+    r.add([...plank(2.5, 0), ...range(7, i => { const k = 1 - i * .11, x = -1.02 + i * .335; return [[G.cyl(.05 * k, .16 * k, .26 * k, 10), i % 3 ? BRASS : 0xa8a49a, [x, .04 + .13 * k, .02]], [G.cyl(.165 * k, .18 * k, .04, 10), i % 3 ? 0xa87c30 : 0x8a867c, [x, .06, .02]], [G.ring(.045 * k, .015, 8), IRON, [x, .08 + .27 * k, .02]]]; }).flat()], .7, B + .26, 0, null, 2.75);
+    r.add([[G.box(2.3, .1, .08), DARK, [0, 0, 0]], ...range(4, i => [[G.cyl(.03, .03, .16, 5), PALE, [-.85 + i * .57, 0, .1], [PI / 2, 0, 0]], ...(i < 3 || done(s, 'agnes') >= 3 ? range(3, k => [new T.TorusGeometry(.2 + k * .02, .035, 5, 14), i === 3 ? 0xb6a765 : STRAW, [-.85 + i * .57, -.24 - k * .02, .1 + k * .05], [0, .1 * k, 0], [.8, 1.25, 1]]) : [])]).flat()], .7, B + .1, 0, null, 2.35);
+    // two cups on a very clean table
+    const both = told(s, 'osk_agnes') >= 2; r.add([...table(1.8, 1.15, .98, 0x9a6248), [G.box(.9, .015, 1.17), 0xe9ecdf, [0, 1.02, 0]], ...cup(-.4, 1.03, .1, 0x5a7f9a, PI), ...(both ? cup(.45, 1.03, .05, 0x7a9a6a, 0) : []), [G.cyl(.16, .2, .22, 10), 0xe9ecdf, [.02, 1.14, -.25]], [G.cyl(.02, .035, .2, 6), 0xe9ecdf, [.2, 1.17, -.25], [0, 0, -.8]]], .5, .1, 0, [1, .68]);
+    r.add(seat(), -.75, .55, 0, [.36, .36]); if (both) r.add(seat(), 1.85, .45, 0, [.36, .36]); r.add(round(1.5, [0x56707c, 0xc3cfc9, 0x7a9aa6, 0xc3cfc9, 0x56707c]), .5, .2);
+    r.add(bed([0x35506e, 0x35506e, 0x4d6a88], { w: 1.5 }), 4.05, 1.6, 0, [.85, 1.45]); r.add(chest(0x5a7280, 1.1), -4.2, 2.2, PI / 2, [.5, .65]);
+    r.add([[G.box(.7, .06, .5), 0x8c5a42, [0, 0, 0]], [G.box(.3, .03, .4), PAPER, [-.12, .04, 0], [0, .2, 0]], ...(done(s, 'agnes') >= 3 ? [[G.box(.26, .02, .18), 0xe6d3a8, [.16, .05, .06], [0, -.3, 0]], [G.ball(.03, 0), 0xb5432f, [.16, .065, .06]]] : [])], 4.72, -.6, -PI / 2, null, 1.25); // a letter to a daughter by the sea
+    r.owner = 'window'; return r;
+  },
+  // The player's own house: almost empty at first. It fills with what the player has found, been given and written down.
+  me(s) {
+    const c = s.me ? COATS[s.me.coat] : 0x3f8f86, r = new Room({ floor: 0xb98a62, wall: 0xe3d3b4, beam: 0x7d5440 });
+    r.add(hearth(0x7d5440), 0, B + .5, 0, [1.4, .75]).fire(0, B + .52); r.window(-3.2, 2.25, 1.4, 1.2, mix(c, 0xffffff, .3)); r.window(-.2, 2.2, 1.3, 1.1, null, 'right');
+    r.add(bed([c, 0xf0e2c0, mix(c, 0xffffff, .35), 0xd8b06a]), -3.95, 1.2, 0, [1, 1.45]); r.add(logs(6), 2, B + .6, .1, [.5, .5]);
+    r.add([...table(1.7, 1.1, .98, 0xb0764e), ...bowl(-.3, 1.02, .1, 0xc8a070), ...(s.stories ? candle(.45, 1.02, -.1) : [])], 1.9, .35, 0, [.95, .65]); if (s.stories) r.candles.push([2.35, 1.4, .25]); r.seats.mine = ['chair', .55, .5, 80];
+    // the key of the old house, on a nail next to the door post
+    r.add([[G.cyl(.02, .02, .14, 5), IRON, [0, .1, 0], [PI / 2, 0, 0]], [G.ring(.09, .025, 10), BRASS, [0, 0, .06]], [G.cyl(.022, .022, .32, 6), BRASS, [0, -.24, .06]], [G.box(.11, .05, .03), BRASS, [.05, -.36, .06]], [G.box(.08, .05, .03), BRASS, [.04, -.28, .06]]], -1.85, B + .08, 0, null, 2.4, 1.25);
+    // letters from Kit, notes from the stone towers
+    r.add([...plank(2.5, 0), ...range(Math.min(9, s.cairns.length), i => [G.ball(.1 + (i * 3 % 3) * .02, 0), STONES[i % 4], [-1.05 + i * .24, .11, .06], [i, i * 2, 0], [1.2, .8, 1]])], 3.35, B + .26, 0, null, 2.45); if (s.mail) r.add(range(Math.min(5, s.mail), i => [[G.box(.42, .3, .015), i % 2 ? 0xf4ead0 : 0xeadcba, [-.8 + i * .42, .04 * (i % 2), .01 + i * .004], [0, 0, (i % 3 - 1) * .09]], [G.ball(.03, 0), 0x5cc4ae, [-.8 + i * .42, .15 + .04 * (i % 2), .03]]]).flat(), 3.35, B + .06, 0, null, 3.05);
+    if (told(s, 'nell_pim')) r.add(frame(0, 0, 0, .7, .55, [[G.ball(.09, 1), 0xf0b040, [.17, .12, 0], , [1, 1, .1]], [G.cyl(.02, .02, .3, 4), 0x4a86a0, [-.1, -.05, 0]], [G.box(.4, .05, .01), 0x4a86a0, [0, -.18, 0]]]), -4.94, -1.35, PI / 2, null, 2.1);
+    if (told(s, 'agnes_marta') >= 1) r.add(rug(2.2, 1.4, mix(c, 0, .1), 0xf0e2c0), 0, 1.9, 0); if (done(s, 'osk') >= 2) { r.add([[G.cyl(.01, .01, .9, 4), IRON, [0, .7, 0]], [G.cone(.2, .16, 6), IRON, [0, .26, 0]], [G.cyl(.15, .17, .34, 6), 0xffc860, [0, 0, 0], , , .95], [G.cyl(.2, .2, .06, 6), IRON, [0, -.2, 0]]], -1.9, B + 1.2, 0, null, 2.6); }
+    r.add(chest(0x9a5a3c), 3.9, 2.1, -.35, [.7, .5]); r.basket = [2.6, B + 1.9]; return r;
+  },
+  // Nell runs the ferry. She burned the table and the chairs, and kept everything that belongs to the water.
+  nell(s) {
+    const wood = done(s, 'nell') >= 1, oar = done(s, 'nell') >= 2, tam = !!s.flags.still, r = new Room({ floor: 0xa88a6c, wall: 0x7fa3a3, beam: 0x5a4438, how: 'boards' });
+    r.add(hearth(0x5a4438), -.4, B + .5, 0, [1.4, .75]).fire(-.4, B + .52, wood ? 1 : .7); r.window(-3.3, 2.25, 1.5, 1.2, 0xd6c19a);
+    // where the table stood, the boards are still light
+    if (!tam) { r.add([[G.box(2.2, .012, 1.3), 0xd0b594, [0, .032, 0]]], .7, .9); r.add([[G.box(.95, .7, .7), 0x9a6a48, [0, .35, 0]], ...[-.24, 0, .24].map(y => [G.box(.97, .03, .72), 0x7a4f36, [0, .36 + y, 0]]), [G.box(.8, .02, .72), 0xe9ecdf, [0, .715, 0], [0, .1, 0]], ...bowl(-.18, .73, .05, 0x5a8f8a), ...bowl(.22, .73, -.08, 0xd8a23a, .8)], .9, .7, .12, [.55, .42]); }
+    else { r.add([...table(2.3, 1.3, 1, 0xd0a070), ...range(4, i => bowl(-.7 + i * .47, 1.02, (i % 2 - .5) * .5, [0x5a8f8a, 0x7a3f4c, 0xd8a23a, 0x8a6a3a][i], i === 2 ? .8 : 1)).flat()], .7, .9, 0, [1.25, .75]); for (const [x, z] of [[.15, -.2], [1.3, -.2], [.15, 2], [1.3, 2]]) r.add(seat(), x, z, 0, [.34, .34]); }
+    // oars and nets
+    const blade = [[G.cyl(.04, .045, 2.5, 7), PALE, [0, 0, 0]], [G.box(.26, .8, .05), 0x7a3f4c, [0, 1.45, 0]], [G.cyl(.055, .055, .2, 7), DARK, [0, -1.2, 0]]]; r.list.push([merge(blade), [3.2, 2.4, B + .12], [0, 0, 1.2], .9]); if (oar) r.list.push([merge(blade), [3.2, 2.4, B + .2], [0, 0, -1.2], .9]);
+    r.add([...range(9, i => [G.cyl(.012, .012, 1.9, 4), STRAW, [-.96 + i * .24, -.62 - sin(i / 8 * PI) * .2, 0], [0, 0, (i - 4) * .04]]), ...range(7, i => [G.cyl(.012, .012, 2.1, 4), STRAW, [0, -i * .27 - .05, .01], [0, 0, PI / 2]]), ...range(5, i => [G.ball(.09, 1), i % 2 ? 0xc8503c : PALE, [-.95 + i * .47, .05 - sin(i / 4 * PI) * .12, .06]])], 4.84, .9, -PI / 2, null, 3.1); r.add([[G.cyl(.52, .62, .34, 12), STRAW, [0, .18, 0]], ...range(3, i => [new T.TorusGeometry(.42 - i * .06, .05, 5, 16), i % 2 ? 0xb39c70 : STRAW, [0, .36 + i * .06, 0], [PI / 2, 0, 0]])], 4.2, .9, 0, [.6, .6]);
+    // the coat of Tam on its hook, and his boots below
+    r.add([[G.box(1.3, .12, .08), DARK, [0, 0, 0]], ...[-.4, .4].map(x => [G.cyl(.03, .03, .18, 5), PALE, [x, 0, .1], [PI / 2, 0, 0]]), ...(tam ? [] : [[G.box(.62, 1.15, .2), 0x3f7f86, [-.4, -.68, .14]], ...[-1, 1].map(k => [G.box(.17, .85, .18), 0x37727a, [-.4 + k * .38, -.55, .14], [0, 0, k * .14]]), [G.box(.3, .16, .24), 0x2f636a, [-.4, -.1, .15]], ...range(3, i => [G.ball(.035, 0), BRASS, [-.4, -.4 - i * .26, .25]])]), [G.cone(.24, .22, 8), 0x7a3f4c, [.4, -.16, .14]]], 2.1, B + .1, 0, null, 2.35);
+    if (!tam) r.add([-.13, .13].flatMap(x => [[G.box(.2, .5, .22), 0x4a3a30, [x, .28, 0]], [G.box(.2, .16, .4), 0x4a3a30, [x, .1, .08]]]), 1.72, B + .4, 0, [.3, .3]);
+    r.add(bed([0x7a3f4c, 0xd6c19a, 0x3f7f86, 0xb0685c], { w: 1.9 }), -3.85, .1, 0, [1.05, 1.45]);
+    // Pim sleeps in a boat
+    r.add([[G.box(.9, .1, 1.7), WOOD, [0, .24, 0]], ...[-1, 1].flatMap(k => [[G.box(.09, .46, 1.7), 0xc8503c, [k * .48, .44, 0], [0, 0, k * -.2]], [G.box(.12, .06, 1.72), CREAM, [k * .54, .68, 0]], [G.box(.09, .46, .72), 0xc8503c, [k * .25, .44, 1.12], [0, k * -.72, k * -.1]]]), [G.box(.96, .46, .09), 0xc8503c, [0, .44, -.86]], [G.box(.84, .18, 1.6), CREAM, [0, .4, 0]], [G.box(.9, .14, 1.05), 0xe0b040, [0, .52, .25]], [G.box(.56, .14, .3), 0xfaf3e2, [0, .55, -.6]], ...[-.4, .4].map(z => [G.box(1, .1, .12), DARK, [0, .07, z]])], -1.75, 2.1, 1.25, [.95, .6]);
+    r.add([[0, 0, 0xf0b040, 0x4a86a0], [.75, .12, 0xc8503c, 0x6f9a4a], [1.45, -.06, 0x4a86a0, 0xf0b040]].flatMap(([x, y, a, b], i) => [[G.box(.6, .46, .015), PAPER, [x, y, 0], [0, 0, (i - 1) * .07]], [G.ball(.08, 1), a, [x - .12, y + .08, .015], , [1, 1, .1]], [G.box(.36, .04, .01), b, [x + .02, y - .12, .015], [0, 0, .1]], [G.box(.04, .2, .01), b, [x + .12, y - .02, .015]]]), -4.86, .75, PI / 2, null, 2.15);
+    if (wood) r.add([...logs(6), ...shift(logs(6), .95)], 2.95, B + .75, .06, [1, .5]); if (tam || s.keep.jar) r.add([[G.cyl(.14, .14, .34, 10), 0x9fd0da, [0, .17, 0]], [G.cyl(.1, .12, .06, 8), PALE, [0, .37, 0]]], -3.3, B + .3, 0, null, 1.66); r.candle(.55, 1.95, B + .5); r.owner = [3.5, .9, 90]; r.child = [2.75, 2.55, -20]; r.third = [-.4, B + 2.1, 180]; return r;
+  },
+  // Corin is a fiddler and only passing through. That was nine years ago. The bag is still packed.
+  corin(s) {
+    const gone = !!s.flags.still, strings = done(s, 'corin') >= 1, stays = told(s, 'corin_nell') >= 1, r = new Room({ floor: 0x9a6a48, wall: 0xb9b98c, foot: 0x6d5236, beam: 0x55382c });
+    r.add(hearth(0x55382c), 3.1, B + .5, 0, [1.4, .75]).fire(3.1, B + .52);
+    // the counter of the inn, and what is left behind it
+    r.add([[G.box(3.6, 1.15, .7), 0x7d5238, [0, .57, 0]], ...range(6, i => [G.box(.54, .8, .05), 0x8f6043, [-1.45 + i * .58, .56, .36]]), [G.box(3.8, .12, .9), 0xb0764e, [0, 1.2, 0]], ...[-1.3, -.9, .2].flatMap((x, i) => cup(x, 1.26, (i % 2) * .2 - .05, [0xb0764e, 0xa86a44, 0xc9963e][i], i)), [G.box(.62, .08, .44), 0x7a3f4c, [1.1, 1.3, .05], [0, -.15, 0]], [G.box(.56, .04, .38), PAPER, [1.1, 1.35, .05], [0, -.15, 0]]], -2.4, B + 1.75, 0, [1.95, .5]);
+    r.add([...plank(3.2, 0), ...range(8, i => (i * 5) % 8 < 5 ? (i % 2 ? jar(-1.4 + i * .4, .04, 0, [0x4f7a55, 0x7a3f4c, 0x8a5a2c, 0x5a7f8a][i % 4], 1.25) : bowl(-1.4 + i * .4, .04, 0, 0xa87850)) : []).flat()], -2.6, B + .26, 0, null, 2.6); r.add([[G.cyl(.5, .5, 1.1, 12), WOOD, [0, .55, 0], [PI / 2, 0, 0]], ...[-.4, .4].map(z => [G.cyl(.52, .52, .08, 12), IRON, [0, .55, z], [PI / 2, 0, 0]]), [G.cyl(.05, .05, .2, 6), BRASS, [0, .3, .62], [PI / 2, 0, 0]], ...[-.35, .35].map(x => [G.box(.2, .3, 1), DARK, [x, .15, 0]])], -4.1, B + .7, 0, null);
+    r.window(.35, 2.3, 1.2, 1.1, 0x8a6a3a);
+    // a table with its stools turned over: nobody comes
+    r.add([...table(1.9, 1.2, .98, 0x8f6043), ...[-.5, .5].flatMap(x => [[G.cyl(.34, .31, .1, 10), PALE, [x, 1.06, 0]], ...range(3, i => [G.cyl(.05, .045, .55, 6), DARK, [x + sin(i * 2.1) * .2, 1.36, cos(i * 2.1) * .2], [cos(i * 2.1) * .14, 0, sin(i * 2.1) * -.14]])])], -3.55, 1.3, .1, [1.05, .7]);
+    // his corner: a bed that is only slept on, not in, and the bag
+    r.add(bed([0x8a6a3a, 0x6f8a55, 0xd6c19a], { w: 1.4, l: 2.4, made: gone, wood: 0x7d5238 }), 4.15, 1.55, 0, [.8, 1.3]);
+    if (!gone) r.add([[G.box(.95, .68, .5), 0x7a5a34, [0, .36, 0]], [G.box(.97, .34, .54), 0x8f6d42, [0, .6, 0]], ...[-.26, .26].map(x => [G.box(.09, .5, .56), 0x4a3322, [x, .5, .01]]), ...(stays ? [[G.box(.6, .1, .3), 0x6f8a55, [.2, .82, 0], [0, .3, .15]]] : [[G.cyl(.18, .18, 1.1, 9), 0x6f8a55, [0, .94, 0], [0, 0, PI / 2]], ...[-.3, .3].map(x => [G.cyl(.19, .19, .06, 9), 0x4a3322, [x, .94, 0], [0, 0, PI / 2]])])], stays ? 2.9 : 1.9, stays ? 1.1 : 2.75, -.3, [.55, .35]);
+    // so many times has he written: tomorrow
+    r.add([...range(9, k => range(5, i => i < 4 ? [G.box(.028, .26, .012), 0xf0ead8, [k % 5 * .5 + i * .085 - 1.1, (k < 5 ? .22 : -.22) + (i % 2) * .01, .01], [0, 0, (i % 3 - 1) * .05]] : [G.box(.4, .028, .012), 0xf0ead8, [k % 5 * .5 - .97, (k < 5 ? .22 : -.22), .016], [0, 0, .5]])).flat()], 4.84, -.6, -PI / 2, null, 2.3);
+    // the fiddle on the wall, with strings or without
+    if (!gone) r.list.push([merge([[G.ball(.24, 1), 0xb0602c, [0, -.22, 0], , [1, 1, .3]], [G.ball(.19, 1), 0xb0602c, [0, .1, 0], , [1, 1, .3]], [G.box(.07, .6, .05), DARK, [0, .5, .05]], [G.box(.12, .14, .06), DARK, [0, .84, .03]], ...(strings ? [-.02, 0, .02].map(x => [G.box(.008, 1, .008), 0xf4ead0, [x, .24, .1]]) : []), [G.box(.14, .03, .05), 0x4a3322, [0, -.12, .09]], [G.cyl(.012, .012, 1.05, 4), PALE, [.36, .1, .02], [0, 0, .06]]]), [1.55, 2.2, B + .1], [0, 0, .18], 1.05]);
+    if (!gone) r.add([[G.cyl(.01, .01, 2.6, 4), STRAW, [0, 0, 0], [0, 0, PI / 2]], ...[[-.8, 0xc8503c], [-.45, 0xd8a23a], [.3, 0x5a7f8a]].flatMap(([x, c]) => [[G.box(.16, .42, .05), c, [x, -.22, 0]], [G.box(.28, .15, .05), c, [x + .07, -.42, 0]], [G.box(.17, .07, .055), CREAM, [x, -.05, 0]]])], 3.1, B + 1.15, 0, null, 1.65); // the socks dry over the fire
+    if (!gone) r.add([[G.cyl(.24, .24, .04, 12), CREAM, [0, 1.32, 0]], [G.ball(.15, 1), 0xd8963c, [0, 1.42, 0], , [1.15, .7, 1.15]], [G.ball(.08, 1), 0xf0c060, [.02, 1.52, 0], , [1.2, .4, 1.2]]], -3.7, B + 1.75, 0, null, -.04);
+    r.seats.his = ['chair', 1.15, .3, 35]; r.add(round(1.2, [0x7a3f4c, 0xd6c19a, 0x6f8a55]), 1.3, .6); r.owner = 'his'; r.candle(3.9, 1.95, B + .5); return r;
+  },
+};
+export function furnish(k, s) { const r = HOMES[k](s), g = join(r.list); return { ...r, geo: g, k }; }
