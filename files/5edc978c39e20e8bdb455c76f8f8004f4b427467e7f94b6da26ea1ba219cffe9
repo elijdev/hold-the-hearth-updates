@@ -1,0 +1,25 @@
+// Where towers may stand. One rule for every map, drawn by hand or by chance: beside a road, clear of everything else, with enough road in reach.
+export const SITE = { road: 3.5, far: 5.2, hearth: 6.8, apart: 5.4, reach: 8.5, cover: 9 };
+const hyp = Math.hypot;
+// Every road as points half a step apart, seen from the hearth. A lane is only drawn, but nothing stands on it either.
+export function roads(sim) {
+  const walk = (far, at) => Array.from({ length: Math.floor((far - 2.5) * 2) }, (_, i) => at(2.5 + i / 2));
+  return { trails: sim.trails.map((_, i) => walk(34, d => sim.trailAt(i, d))), lanes: (sim.lanes || []).map(l => walk(Math.min(34, l.to), d => ({ x: Math.cos(l.a) * d, z: Math.sin(l.a) * d }))) };
+}
+const least = (q, road) => { let m = 1e9; for (const p of road) { const d = (p.x - q.x) ** 2 + (p.z - q.z) ** 2; if (d < m) m = d; } return Math.sqrt(m); };
+// How far a place is from the middle of the nearest road, which trail that is, and how many steps of trail a tower there can reach.
+export function look(q, R) {
+  let gap = 1e9, trail = -1, near = 1e9, cover = 0; R.trails.forEach((t, i) => { const d = least(q, t); if (d < near) { near = d; trail = i; } for (const p of t) if (hyp(p.x - q.x, p.z - q.z) < SITE.reach) cover += .5; }); gap = near; for (const l of R.lanes) gap = Math.min(gap, least(q, l));
+  return { gap, near, trail, cover };
+}
+// Places along the trails for a map made by chance: an inner and an outer one on every trail, on changing sides, then more across the road until there are enough.
+export function lay(sim, r, want) {
+  const R = roads(sim), n = sim.trails.length, out = [], side = sim.trails.map(() => r() < .5 ? -1 : 1);
+  const site = (i, d, s, tries = 10) => { for (let k = 0; k < tries; k++) {
+    const D = d + (r() - .5) * (1.6 + k * .5), o = (k % 4 === 3 ? -s : s) * (3.7 + r() * .5), c = sim.trailAt(i, D), e = sim.trailAt(i, D + .5), l = hyp(e.x - c.x, e.z - c.z) || 1, q = { x: c.x - (e.z - c.z) / l * o, z: c.z + (e.x - c.x) / l * o }, h = hyp(q.x, q.z), v = look(q, R);
+    if (h > SITE.hearth && h < 22 && v.gap > SITE.road && out.every(p => hyp(p.x - q.x, p.z - q.z) > SITE.apart)) { q.trail = v.trail; q.outer = h > 12; out.push(q); return true; }
+  } return false; };
+  for (const [j, d] of (n === 2 ? [8.6, 13.8, 19.5] : [8.8, 16]).entries()) for (let i = 0; i < n; i++) site(i, d, j % 2 ? -side[i] : side[i]);
+  for (const d of [11.5, 9, 18.5, 14, 21]) for (let i = 0; i < n && out.length < want; i++) site(i, d, d === 9 || d === 18.5 ? -side[i] : side[i], 6);
+  return out;
+}
