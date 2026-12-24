@@ -24,6 +24,8 @@ export const weight = type => WEIGHT[type] || any, of = (w, k) => w[k] ?? any[k]
 const beats = {}; const beat = clip => beats[clip] ||= (() => {
   const [a, n] = CLIPS[clip], N = (n - 1) * 2, y = (row, j) => { const t = tapeOf(row), o = j * 12 + 4, r = SKELETON.rest[j]; return t[o] * r[12] + t[o + 1] * r[13] + t[o + 2] * r[14] + t[o + 3]; }; let c1 = 0, s1 = 0, c2 = 0, s2 = 0;
   for (let i = 0; i < N; i++) { const w = i / N * 2 * PI, d = y(a * 2 + i, 17) - y(a * 2 + i, 21), h = y(a * 2 + i, 1); c1 += d * cos(w); s1 += d * sin(w); c2 += h * cos(2 * w); s2 += h * sin(2 * w); } return { side: atan2(s1, c1), up: atan2(s2, c2) }; })();
+// Which foot came down last, 0 or 1. It changes in the picture in which the hips are lowest, so a step is heard when it is seen. cyc: how far the clip is, in turns.
+export const planted = (clip, cyc) => { const n = Math.floor(cyc * 2 - beat(clip).up / (2 * PI) - .5); return (n % 2 + 2) % 2; };
 // The body's part of a step. cyc: how far the clip is, in turns; w: how much it walks. Fills o with roll (rz), twist (ry), lift (y) and press (1 = none).
 export function step(type, clip, cyc, w, o) {
   const g = weight(type), b = beat(clip), c = cyc * 2 * PI, side = cos(c - b.side), up = .5 + .5 * cos(2 * c - b.up), limp = g.limp ? 1 + g.limp * side : 1;
@@ -92,11 +94,4 @@ function fly(e, tm, wind, near, w) {
   const bite = near * (.5 + .5 * sin(t * 13)); o.k = clamp((big ? .1 : .14) + .08 * sin(t * 3.1) + bite * .8 + max(0, wind) * .6, 0, 1); if (near > 0) { o.z += bite * .22; o.rx += .12 * near; } o.up = clamp(w, 0, 1);
   if (e.spin > 0) { o.ry += (2 - e.spin) * 2 * PI; o.up = .25; o.b = .7; o.y += .25 * sin(min(1, e.spin, (2 - e.spin) * 2) * PI / 2); } // she whirls once around while the lights fly off
   if (e.stun > 0) { o.rz += sin(tm * 6 + e.ph) * .3; o.k = .5; } give(e, g, A); return o;
-}
-// A monster that has been beaten. k: 0 to 1, how far; fills o in the same way. It is thrown back, comes down, bounces once and sinks.
-export function fall(e, tm) {
-  const k = min(1, e.t / e.dur), spook = SPOOKS.includes(e.type), sink = max(0, k * 3 - 2), air = min(1, k * 2.1), n = k < .476 ? sin(air * PI) : k < .7 ? sin((k - .476) / .224 * PI) * .22 : 0; o.x = o.z = 0; o.wide = o.press = 1; o.rx = o.ry = o.rz = 0; o.sink = sink; o.y = n * (e.lift || .4) * min(1, e.r + .3) - sink * .6; o.ry = e.a;
-  if (k > .43 && k < .56) { const q = sin((k - .43) / .13 * PI); o.press = 1 - .16 * q; o.wide = 1 + .1 * q; } // lands
-  if (spook) { const r = ease(k * 1.7); o.a = tm + e.x; o.b = 0; o.k = -min(.999, k * 1.9) || -.001; o.up = 0; o.rx = -1.15 * r; o.rz = (e.spin || .6) * .9 * r; o.y = max(.42 * (1 - (k * 2.1) ** 2), 0) * (k < .476 ? 1 : 0) + n * (e.lift || .4) * .8 - .34 * r - sink * .5; return o; } // the fire goes out and the skull drops
-  o.a = o.b = frame('die', e.t * (e.r > 1 ? 1 : 1.6), false); o.k = 0; o.up = 0; if (e.lift > .8) o.rz = e.spin * .45 * sin(min(1, k * 1.8) * PI / 2); return o;
 }

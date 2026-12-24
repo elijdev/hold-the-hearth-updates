@@ -5,7 +5,7 @@ const BAR = 6 * 60 / 112 / 3, LEAD = .1;            // one 6/8 bar at 112, and t
 const BARS = { title: 72, fight: 32, tune: 32, drums: 16, danger: 16, boss: 32, king: 32, hit: 0, win: 0, lose: 0, village: 48, journey: 48, tale: 32, warm: 32, song: 32, calm: 32, late: 32 }; // loop length, 0 plays once
 // How loud each recording is played, measured against the music of a fight. What is heard all the time (steps, hits on the fire) lies under the music, what happens now and then may stand
 // just above it, and only a power, a fallen boss or the call of the last monster is really loud.
-const TRIM = { leaf0: .7, leaf1: .56, leaf2: .5, step_bram: .3, tread: .34, hoof: .7, gem: .75, hurt: .68, hearth: .8, douse: .5, heavy: .72, boom: .66, slam: .8, meteor: .75, spark: .75, mortar: .75, barrel: .62, stomp: .75, broken: .75, quakeboom: .72, crowd: .8, crack: .7,
+const TRIM = { thaw0: .62, thaw1: .58, thaw2: .56, thawbig: .56, leaf0: .7, leaf1: .56, leaf2: .5, step_bram: .3, tread: .34, hoof: .7, gem: .75, hurt: .68, hearth: .8, douse: .5, heavy: .72, boom: .66, slam: .8, meteor: .75, spark: .75, mortar: .75, barrel: .62, stomp: .75, broken: .75, quakeboom: .72, crowd: .8, crack: .7,
   dash_ash: .55, dash_bram: .5, dash_wren: .6, dash_odile: .62, leap: .55, land: .5, blink: .55, rush: .55, power_ash: .75, power_bram: .78, power_wren: .8, power_odile: .72, charge: .7, event: .4, arrive: .6, heal: .5, ready: .75, frenzy: .55, chest: .62, wave: .62, doom: .62, slain: .82, fanfare: .75, level: .8, champ: .85, pick: .8, fuse: .78, relight: .8, rise: .5, fade: .6, grave: .6, twang: .75, slide: .8 };
 let ctx, out, mus, talk, said, veil, dip, levels = [1, .8, 1, .8], fx = null, hushed = false; const last = {}, turn = {};
 export const audio = {
@@ -31,11 +31,11 @@ export const audio = {
   // Takes turns between recordings of the same thing, so a crowd never sounds like one sample.
   any(name, n, v = 1, rate = 1, from = null, at = 0) { const i = turn[name] = ((turn[name] ?? -1) + 1 + Math.floor(Math.random() * (n - 1))) % n; this.hit(name + i, v, rate, at, from); },
   play(k, e = {}) {
-    if (!ctx || !levels[0] || !levels[2] || ctx.state !== 'running') return; const now = ctx.currentTime, big = k === 'kill' && e.r > .7, id = big ? 'heavy' : k, gap = { hit: .06, kill: .05, heavy: .12, gem: .04, shoot: .09, tshoot: .1, boom: .09, pulse: .25, strike: .1, tread: .3, hearth: .3, spit: .15, thud: .12, douse: .1, step: .12, zap: .1 }[id] || .02; if (now - (last[id] ?? -1) < gap) return; last[id] = now;
+    if (!ctx || !levels[0] || !levels[2] || ctx.state !== 'running') return; const now = ctx.currentTime, big = k === 'kill' && e.r > .7, id = big ? 'heavy' : k, gap = { hit: .06, kill: .1, heavy: .12, gem: .04, shoot: .09, tshoot: .1, boom: .09, pulse: .25, strike: .1, tread: .3, hearth: .3, spit: .15, thud: .12, douse: .1, step: .12, zap: .1 }[id] || .02; if (now - (last[id] ?? -1) < gap) return; last[id] = now;
     const r = .93 + Math.random() * .14;
     switch (k) {
       case 'hit': this.any('hit', 3, .8, r, e); if (e.crit) this.any('punch', 3, .7, r, e); break;
-      case 'kill': if (big) { this.hit('heavy', 1, r, 0, e); this.hit('debris', .7, r, .12, e); } else this.any('kill', 3, e.r > .5 ? 1 : .85, e.r > .5 ? r * .9 : r, e); break;
+      case 'kill': if (big) { this.hit('heavy', 1, r, 0, e); this.hit('thawbig', .7, r, .12, e); } else this.any('thaw', 3, e.r > .5 ? 1 : .85, e.r > .5 ? r * .9 : r, e); break;
       case 'tread': this.hit('tread', e.boss ? .8 : .4, r * (e.boss ? .85 : 1.05), 0, e); break;
       // Gems climb the scale of the music while you keep picking them up.
       case 'gem': { this.gemN = now - (this.gemT || 0) < .6 ? Math.min(11, (this.gemN ?? -1) + 1) : 0; this.gemT = now; const st = [0, 3, 5, 7, 10][this.gemN % 5] + 12 * Math.floor(this.gemN / 5) - 12; this.hit('gem', .9, 2 ** (st / 12)); break; }
@@ -99,7 +99,7 @@ export const audio = {
 };
 // The heroes' newer weapons: which sound, how loud, how high.
 const SOUNDS = { meteor: ['meteor', .9, 1], breath: ['breath', .8, 1], stomp: ['quake', .9, 1], log: ['log', .85, 1], gale: ['gale', .9, 1], spear: ['spear', .8, 1], static: ['static', .8, 1] };
-const VOL = { title: 1.2, fight: .72, tune: .8, drums: .75, danger: 1, boss: 1.15, king: .85, village: 1.1, journey: 1.1, tale: 1.05, warm: 1.15, song: 1.15, calm: 1, late: .8 };
+const VOL = { title: 1.2, fight: .72, tune: .8, drums: .75, danger: 1, boss: 1.15, king: .85, village: 1.1, journey: 1.1, tale: 1.2, warm: 1.15, song: 1.15, calm: 1, late: .8 };
 const LAYERS = { fight: ['fight', 'tune', 'drums'], king: ['boss', 'king'], late: ['late', 'drums'] }, buf = {}, score = { now: 'none', t0: 0, hold: 0, fight: 0, soft: false, log: [] }; let voices = [];
 // Files are fetched as soon as the page opens, before any tap, so the first allowed moment already has music.
 const file = async k => { const r = await fetch(`music/${k}.mp3`); if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }, early = { title: file('title'), sfx: file('sfx') }; for (const k in early) early[k].catch(() => {});
