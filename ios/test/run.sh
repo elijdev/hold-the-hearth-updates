@@ -19,6 +19,13 @@ for what in "$@"; do
   [[ $side ]] && export SIMCTL_CHILD_HTH_SIDE=1 || unset SIMCTL_CHILD_HTH_SIDE
   xcrun simctl launch --console-pty "$dev" $id > "$log" 2>&1 &
   sleep 3; shot 0-opening
+  sleep 5
+  # An app that is gone by now has crashed. Say why instead of waiting for it.
+  if ! kill -0 $! 2>/dev/null && ! grep -q 'PROBE result' "$log"; then
+    echo "$what: ended by itself"; tail -40 "$log"; sleep 10
+    for f in "$HOME"/Library/Logs/DiagnosticReports/ThreeFiresLeft*.ips; do [[ -f $f ]] && head -c 9000 "$f"; done
+    xcrun simctl delete "$dev"; echo "::endgroup::"; bad=1; continue
+  fi
   until_says 'PROBE title' 150 || bad=1
   sleep 5; shot 1-title
   sleep 14; for i in 2 3 4; do shot $i-play; sleep 7; done
