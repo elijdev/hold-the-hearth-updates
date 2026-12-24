@@ -1,0 +1,153 @@
+// Love: the ember lantern, what the four of them say to it, the ways that lead further, the second chair, the wedding and living together. What is needed for each step is counted in rules.js.
+// Same form of lines as bonds.js: [who, words, more stage directions]. No graphics in here. No line ever says he or she about the player.
+//
+// Joss, Corin, Hanne and Runa can fall in love with the player, whoever the player is. Everybody else says no, each in their own way. Kit is a friend, always.
+
+export const HEARTS = ['joss', 'corin', 'hanne', 'runa'];
+const LATE = ' The late chair is for whoever is still on the way. This one is for somebody who stays.';
+
+// ---- the lantern is given too early, or to somebody else ----
+export const NO = {
+  marta: 'Oh, dear! That is a lantern for somebody who makes your heart jump. I only make your belly warm. Keep it safe, and when you know who gets it, I will bake the cake.',
+  osk: 'Hm. No. It is well made, and that is why the right one should get it. I am the wrong one.',
+  agnes: 'You are very kind, but I am much too old for amber. Give it to somebody who still blushes. I will not tell anybody.',
+  button: 'That is a heart lantern! I cannot take it. I have looked everywhere in here, and I have no heart. But I can hold it for a moment. ... All right. Here it is.',
+  nell: 'I already have one with a lamp. He puts his wet boots in the middle of the room. Give that to somebody who is still free.',
+  tam: 'My friend, Nell would throw me back into the lake! Give it to somebody who makes you forget to count.',
+  pim: 'Is that for the person you want to marry? Then it is not for me. I am going to have a boat.',
+};
+export const NOTYET = {
+  joss: 'I know what that is. You only give it away once. I am so glad that you thought of me. But let us get to know each other a little better first, all right?',
+  corin: 'Not yet, {me}. I have only just learned how to stay in one place. Let me practise for a while. And then ask me again. Please do ask me again.',
+  hanne: 'I know what that means. I would like to walk a few more ways with you first. I want to know you so well that I could draw you with my eyes closed.',
+  runa: 'Is that for me? My ears are hot! Let us wait a little. I do everything much too fast, and this one thing I want to do slowly.',
+};
+export const LEAVING = 'Do not give that to somebody who is leaving tomorrow, {me}. Keep it. Perhaps there will be a day when I can stop saying that.';
+export const TAKEN = {
+  joss: 'You have already given one of these away, {me}. Look after that flame. I know how fast one goes out.', corin: 'There is already a flame that burns for you. I have heard the song. It is a good one.',
+  hanne: 'I have already drawn you on the map, and next to you, there is somebody else. The line is very straight.', runa: 'You already have somebody who looks at you like that! And I look at you like a friend, and that is a big thing, too.',
+};
+export const AGAIN = { joss: 'One is enough, {me}. Yours has not gone out for a single night.', corin: 'Another one? I already walk into things, because I look at the first one all the time.', hanne: 'I only need one. If there were two, I would walk to the wrong one.', runa: 'Two of them? I nearly hug the first one to pieces every evening!' };
+
+export const LOVE = {
+  joss: {
+    yes: [['joss', 'A lantern. There is amber in the little door. It looks as if the light had been in there for a long time.'], ['me', 'I made it for somebody. And the whole time, I was thinking of you.'], ['joss', 'For nine years, I walked towards every light that I saw. None of them was for me.'], ['me', 'This one is.'], ['joss', '... My heart is so loud. Can you hear it? That is embarrassing.'], ['me', 'I can only hear mine.'], ['joss', 'I like you, {me}. I have liked you since you said good morning to me, as if I had always been here.', [['joss', 'clasp', 'me']]], ['joss', 'May I carry it through the whole village tonight? I want everybody to ask me who gave it to me.', [['joss', 'cheer']]]],
+    ways: [
+      { set: { me: [-.5, -26.4, 170], who: [.9, -26.7, 200] }, say: [['joss', 'This is where I always stopped, at the last lamp. It was dark, and I stood here and looked at the fire down there.'], ['me', 'And I sat down there, and I thought that the dark was looking at me.'], ['joss', 'It was. The dark thought that you had a kind face.'], ['me', 'Is it still cold for you here?'], ['joss', 'Give me your hand. ... Now it is only cold on one side.', [['me', 'clasp', 'joss']]], ['joss', 'I want to come here with you once every winter. And then we turn around and go home together. That is the most important part.']] },
+      { set: { me: [-.9, 5.3, 35], who: [.6, 5.2, -35], ground: 1 }, say: [['joss', 'I slept in my bed last night. The whole night!'], ['me', 'Next to the wall, where you cannot see a fire?'], ['joss', 'I put your lantern on the chair. Every time I opened my eyes, there was a light, and I knew who had made it.'], ['me', 'I am so proud of you, Joss.'], ['joss', 'Father came in to see if I was still alive. He looked at the lantern, and he said: Hm. And then he said: Good lantern.'], ['me', 'From Osk, that is a whole speech!'], ['joss', 'I know. I heard him practise it.']] },
+      { set: { me: [9.2, 3.2, -60], who: [7.9, 3.8, 120] }, say: [['joss', 'Can I ask you something? What are you most afraid of?'], ['me', 'That I fall asleep, and the fire goes out. And you?'], ['joss', 'That somebody says: Wait here, I will be right back.'], ['me', 'Then I will never say that to you. I will say: Come with me.'], ['joss', 'And I will say to you: Go to sleep. I am awake.'], ['me', 'That sounds like a promise.'], ['joss', 'It is one. I have not made many. I looked for this one for a long time.', [['joss', 'clasp', 'me']]]] },
+    ],
+    ask: [['me', 'I have made something for you, Joss. It is a chair.'], ['joss', 'It is beautiful! Who is it for? The late chair is still there.'], ['me', 'It stays there.' + LATE], ['me', 'Will you marry me, Joss?'], ['joss', '... Yes. YES! Did you hear that, out there in the snow? I said yes!', [['joss', 'cheer']]], ['joss', 'Tomorrow evening, at the fire? I waited for nine years, so I can wait until tomorrow. But not one day longer.']],
+    vow: 'I was late for nine years. Today I was here an hour before everybody else. I am staying, {me}. That is all that I wanted to say.',
+    first: [['joss', 'Good morning. I have been awake for an hour, but I did not want to move.'], ['me', 'Why not?'], ['joss', 'You were asleep, and the fire was burning, and nobody had to watch it. I had never seen that before.'], ['me', 'And who put new wood on it?'], ['joss', 'The otter cat.'], ['otter', 'Mrrp?'], ['joss', 'All right. It was me. But only once!']],
+    court: [
+      { when: () => true, say: [['joss', 'Button asked me what love is. I did not know what to say.'], ['me', 'And what did you say?'], ['joss', 'I said: You know the feeling when you see a light from very far away? He said: Yes, that is a lamp.']] },
+      { when: () => true, say: [['me', 'What are you looking at?'], ['joss', 'At you. I looked at a small fire from far away for so long. I like it better from close up.']] },
+      { when: () => true, last: true, say: [['joss', 'Your lantern hangs next to my bed. Father has already asked me twice if it needs a better hook.']] },
+    ],
+    wed: [
+      { when: () => true, say: [['joss', 'I made our bed today. Father looked in through the window, and he had to sit down.'], ['me', 'Was it so neat?'], ['joss', 'It was terrible. But I did it myself.']] },
+      { when: () => true, say: [['joss', 'Four o’clock in the morning, {me}. You were awake again. I heard you.'], ['me', 'I only wanted to look at the fire.'], ['joss', 'Next time, wake me up. Then we can look at it together, and it takes only half as long.']] },
+      { when: () => true, last: true, say: [['joss', 'I walked around the village today, and then I walked home. Home, {me}! I say it as often as I can.']] },
+      { when: () => true, last: true, say: [['joss', 'There is bread under the cloth, and the kettle is still warm. I hope you did not forget to eat.']] },
+    ],
+    nights: [[['joss', 'The best seat of the whole fire. Do you know why?'], ['me', 'Because it is out of the wind?'], ['joss', 'Because it is next to yours.']], [['me', 'Are you cold?'], ['joss', 'No. But come closer anyway.']]],
+    thing: { text: 'Look at the little stone tower', alone: [['', 'A little tower of stones stands on the chest. The lowest stone is new, and somebody has scratched two letters into it.'], ['me', 'He has built one here, too. But this one does not have to show the way to anybody.']], home: [['me', 'You have built a tower in our house!'], ['joss', 'It is the eleventh one. The others all said: I am on my way.'], ['me', 'And what does this one say?'], ['joss', 'It says: Take off your shoes. We are at home.']] },
+  },
+  corin: {
+    yes: [['corin', 'A lantern? For the road?'], ['me', 'No. For here. So that you find the way back to me when it is dark.'], ['corin', '... I know a hundred songs about this moment, {me}. And I cannot remember a single one.'], ['me', 'Then say it without a song.'], ['corin', 'I like you. I came back because this is my home. But I walked faster because of you. There! It does not even rhyme.'], ['me', 'It is my favourite one.', [['me', 'clasp', 'corin']]], ['corin', 'It was terrible! I will practise it. Every day, if you let me.', [['corin', 'cheer']]]],
+    ways: [
+      { set: { me: [1.2, -18, 180], who: [-.4, -18.2, 160] }, say: [['corin', 'When I was young, I thought that love is something you sing about when you are far away from it.'], ['me', 'And now?'], ['corin', 'Now I am standing right next to it, and I have nothing to sing. It is very quiet in here. I like it.'], ['me', 'You are humming, Corin.'], ['corin', '... That is only the way I breathe. It has always been a little musical.']] },
+      { set: { me: [6, 3.2, 60], who: [7.3, 3.6, -110] }, say: [['corin', 'I have written to Wren about you.'], ['me', 'What did you write?'], ['corin', 'That there is somebody who knocks three times now, and loudly. She sent me one line back: Do not be late this time.'], ['me', 'I like her already.'], ['corin', 'She wants to come and see you one day. I have warned her that you talk to a cat.'], ['otter', 'Mrrp!'], ['corin', 'And that it answers.']] },
+      { set: { me: [-1.6, 6.6, 70], who: [-.2, 6.3, -100] }, say: [['corin', 'My bag was always ready. For nine years, it stood next to the door. Do you know what is in it now?'], ['me', 'Your shirts?'], ['corin', 'Onions. Nell needed something to keep them in.'], ['corin', 'I looked at it, and I waited until I would be afraid. But nothing happened. There was only the smell of onions.'], ['me', 'I am so glad that you are staying, Corin.'], ['corin', 'I am not staying, {me}. You stay when you could also go. I simply live here. With you in it.', [['corin', 'clasp', 'me']]]] },
+    ],
+    ask: [['me', 'You always said that you need a reason to stay. So I have made you one.'], ['corin', 'That is a chair.'], ['me', 'Yes.' + LATE], ['me', 'Will you marry me, Corin?'], ['corin', 'Do you know what you are asking for? I sing in the mornings. Loudly!'], ['me', 'I know, Corin.'], ['corin', 'Then yes. With every verse that I have: yes!', [['corin', 'cheer']]], ['corin', 'Let us do it at your fire in Little Thaw, tomorrow evening. I will be there before anybody can start a song without me.']],
+    vow: 'I have played at forty weddings, and I always stood next to the door, with my bag. Today I do not even know where my bag is. I am here, {me}. Until the last verse.',
+    first: [['corin', 'Good morning! I have written a song for our first breakfast. It has twelve verses.'], ['me', 'Twelve?'], ['corin', 'One for every time that you turned over last night and took the blanket with you.'], ['me', 'I am so sorry, Corin.'], ['corin', 'Do not be sorry. The seventh one is very moving.'], ['otter', 'Mrrp.'], ['corin', 'You see? The cat was awake, too.']],
+    court: [
+      { when: () => true, say: [['corin', 'Nell has raised the price of my room. It is two songs a day now.'], ['me', 'Why?'], ['corin', 'She says that they are happier now, and that I need less time for them.']] },
+      { when: () => true, say: [['corin', 'Pim asked me why I am smiling at the lake. I said that I was not smiling at the lake.'], ['me', 'And what did Pim say?'], ['corin', 'Eleven more questions.']] },
+      { when: () => true, last: true, say: [['corin', 'Your lantern hangs in the window of the inn. It is the only inn in the world where the guest puts out the light for somebody else to come.']] },
+    ],
+    wed: [
+      { when: () => true, say: [['corin', 'I told Marta that I am leaving tomorrow. Just to hear how it sounds now.'], ['me', 'And how did it sound?'], ['corin', 'Like somebody else. And then she hit me with a wooden spoon.']] },
+      { when: () => true, say: [['me', 'What are you writing?'], ['corin', 'A song about our door. It squeaks in F.'], ['me', 'Shall I ask Osk for some oil?'], ['corin', 'Do not dare. It is the best part.']] },
+      { when: () => true, last: true, say: [['corin', 'I hung my coat on the hook today, and I did not even think about it. Only when I was in bed. And then I had to get up and look at it.']] },
+      { when: s => !!s.flags.home && !!s.flags.button, last: true, say: [['corin', 'Joss and Button have asked me to teach them to sing. One of them has no lungs. It is not the one you think.']] },
+      { when: () => true, last: true, say: [['corin', 'I play to the garden in the mornings. The carrots like slow songs.']] },
+    ],
+    nights: [[['corin', 'Shall I play something?'], ['me', 'In a moment. First, only sit here with me.'], ['corin', '... That was a very good song.']], [['corin', 'I have sat at so many fires, and I always looked at the road behind them.'], ['me', 'And now?'], ['corin', 'What road?']]],
+    thing: { text: 'Look at the fiddle on the wall', alone: [['', 'The fiddle hangs over the chest. There is no bag next to it. There is no bag in the whole house.'], ['me', 'I looked for it once. He really does not know where it is.']], home: [['me', 'Does the fiddle like it here?'], ['corin', 'It was out of tune for the first three days. It always is when it is happy.'], ['me', 'And you?'], ['corin', 'I have been out of tune for a week.']] },
+  },
+  hanne: {
+    yes: [['hanne', 'A light? Where does it belong?'], ['me', 'In the white spot. Where you sleep. So that I always know where you are.'], ['hanne', '... Nobody has ever wanted to find me before. I have always been the one who looks.'], ['me', 'Do you like it?'], ['hanne', 'I am counting my heartbeat. It is much too fast. Something is wrong with me. Or nothing at all.'], ['hanne', 'I like you, {me}. I have known it for eleven days. I only wanted to be sure that it was not a mistake in the measuring.', [['hanne', 'clasp', 'me']]], ['hanne', 'I will hang it over my door. When you come, always go to the left. No. To the right! You see? This is what you do to me.']],
+    ways: [
+      { set: { me: [-11.4, 1.6, 60], who: [-10, 1.9, -100] }, say: [['hanne', 'I have measured something. From my door to your door, it is a hundred and twelve steps.'], ['me', 'That is quite far.'], ['hanne', 'Yesterday, it was only ninety. I did not take another way. I think that I was running.'], ['me', 'With all your maps?'], ['hanne', 'I dropped two of them, and I did not go back for them. That has never happened to me before.'], ['me', 'We can go and get them together.'], ['hanne', 'Yes. But slowly. I want it to take at least two hundred steps.']], }, 
+      { set: { me: [-.9, 5.3, 35], who: [.6, 5.2, -35], ground: 1 }, say: [['hanne', 'When I was little, I drew our house. My mother said: You have forgotten the door.'], ['hanne', 'I said: No. I just do not know how people come in.'], ['me', 'And how do they come in?'], ['hanne', 'You knock, and you say that you have brought some bread. I have learned that here.'], ['me', 'You have never brought any bread, Hanne.'], ['hanne', 'I always do! But the way is so long, and it smells so good, and then I am at your door, and I only have the cloth.']] },
+      { set: { me: [9.2, 3.2, -60], who: [7.9, 3.8, 120] }, say: [['hanne', 'Last night, I took out the old map, the one with the thirty-one red lines. I wanted to burn it.', [['hanne', 'hold', 'chart']]], ['me', 'Did you do it?'], ['hanne', 'No. I turned it around. The back is white. There is room for a whole new map.'], ['me', 'What will you draw on it?'], ['hanne', 'All the places that we will go to together, and the way that leads back from each of them. I have already drawn that part. It has your chimney.']] },
+    ],
+    ask: [['me', 'I have made something, Hanne. You can measure it if you like.'], ['hanne', 'A chair. One leg is a little shorter than the others. ... Why are your hands shaking?'], ['me', 'Because it is for you.' + LATE], ['me', 'Will you marry me?'], ['hanne', 'For how long?'], ['me', 'For always.'], ['hanne', 'I cannot draw that. There is no paper that is big enough.'], ['hanne', 'Yes! I mean yes! Somebody has to write that down before I get lost again!', [['hanne', 'jump']]], ['hanne', 'Tomorrow evening, at the fire. That is twenty-one steps from your door. Even I will find it.']],
+    vow: 'I have drawn a hundred places, and I have never written the word “home” next to one of them. Yesterday I wrote it. It is a little crooked, {me}, and you are in it.',
+    first: [['hanne', 'I woke up, and I knew where I was. At once! Do you know how strange that is?'], ['me', 'Where are you?'], ['hanne', 'At home. Five steps from the fire, one step from you, and half a step on top of the otter cat.'], ['otter', 'Mrrp!'], ['hanne', 'I have already said sorry three times. It wants fish.']],
+    court: [
+      { when: () => true, say: [['hanne', 'I have walked past your house four times today.'], ['me', 'Did you get lost?'], ['hanne', 'No. That is what is so strange about it.']] },
+      { when: () => true, say: [['hanne', 'I have started a list of the things that cannot be measured. Fog. Soup. You.'], ['me', 'Did I come after the soup?'], ['hanne', 'It is in the order of size. The biggest thing comes last.']] },
+      { when: () => true, last: true, say: [['hanne', 'When I am out in the forest, I climb onto a stone and look for your light. Then I know in which direction I am happy.']] },
+    ],
+    wed: [
+      { when: () => true, say: [['hanne', 'I have measured our house. It is much bigger on the inside than on the outside.'], ['me', 'That is not possible.'], ['hanne', 'I know. I have measured it five times. I think that it is because of you.']] },
+      { when: () => true, say: [['me', 'You are home early!'], ['hanne', 'I wanted to walk to the crossroads and draw the stones there. And then I thought of the soup.'], ['me', 'We have no soup.'], ['hanne', 'I thought of you, holding a spoon. That was enough.']] },
+      { when: () => true, last: true, say: [['hanne', 'I leave in three days. ... No. I do not. I only wanted to see your face.']] },
+      { when: () => true, last: true, say: [['hanne', 'I drew our bed on the big map. Agnes says that this does not belong on a map. I made it a very small bed.']] },
+    ],
+    nights: [[['hanne', 'Eleven people, one cat and one fire. I have counted them twice, and nobody is missing.'], ['me', 'Did you count yourself?'], ['hanne', '... No. I always forget that one.']], [['hanne', 'Which star is that?'], ['me', 'I do not know. You are the one who draws maps.'], ['hanne', 'I only draw the ground. Up there, I am as lost as everybody else. It is very relaxing.']]],
+    thing: { text: 'Look at the big map', alone: [['', 'Hanne’s big map hangs on the wall. From every place, a thin line leads back to a small house with smoke over it.'], ['me', 'All of them end at our door. She has even drawn the mat.']], home: [['me', 'There is a new line on the map!'], ['hanne', 'That is the way to the well. You went there this morning.'], ['me', 'You draw it when I go to the well?'], ['hanne', 'Only when you come back.']] },
+  },
+  runa: {
+    yes: [['runa', 'Is it made of glass? Then put it down before I touch it! ... Oh. Oh, it is warm.'], ['me', 'I made it for you. Because you are warm, too.'], ['runa', '... {me}, I can carry four sacks up a ladder. And now my knees are soft. What have you done?'], ['me', 'I like you, Runa.'], ['runa', 'HA! ... Sorry. That was too loud. I like you, too! I have told the mouse about it every single evening.', [['runa', 'jump']]], ['runa', 'Give me your hands. I will hold them very carefully.', [['runa', 'clasp', 'me']]]],
+    ways: [
+      { set: { me: [47.2, -9.2, 160], who: [48.6, -9.4, 200] }, say: [['runa', 'Be quiet for a moment. Yes, me too! Do you feel that in your feet?'], ['me', 'The ground is humming!'], ['runa', 'The whole mill does that when the wheel turns. When I was little, I fell asleep with my back against the wall.'], ['runa', 'I live all alone in there, and it has never felt empty. I thought that it was because of the wheel.'], ['me', 'And was it?'], ['runa', 'No. It is because you always come by. You never even ask if you may. Please never start asking.']] },
+      { set: { me: [9.5, 1.7, 80], who: [10.9, 1.4, -100] }, say: [['runa', 'I have broken three cups this week.'], ['me', 'Are you angry about something?'], ['runa', 'No! I think of you, and then I hold them too tightly.'], ['me', 'We can get you wooden ones.'], ['runa', 'You do not mind? People always say: Not so loud, Runa. Not so fast, Runa. Sit down, Runa.'], ['me', 'Be as loud as you like. Then I always know where you are.'], ['runa', '... That is the nicest thing that anybody has ever said to me. And I am not going to shout now. You see? I am whispering.']] },
+      { set: { me: [-.9, 5.3, 35], who: [.6, 5.2, -35], ground: 1 }, say: [['runa', 'Father has answered me. He wants to know everything about you.', [['runa', 'hold', 'letter']]], ['me', 'What does he want to know?'], ['runa', 'If you can carry a sack. If you eat a proper breakfast. And if you laugh at my jokes, or if you only nod.'], ['me', 'And what did you write to him?'], ['runa', 'One sack. Two breakfasts. And that you start to laugh before I have finished.'], ['runa', 'Now he has sent me a letter with only one line in it. It says: Then what are you waiting for?']] },
+    ],
+    ask: [['me', 'I have made something for you, Runa. It is quite heavy.'], ['runa', 'Then give it to me! Is that a chair? That is a chair! Who is it for?'], ['me', 'For you.' + LATE], ['me', 'Will you marry me, Runa?'], ['runa', '... Is it strong? Will it break if somebody is very, very happy on it?'], ['me', 'Osk gave me eleven nails for it.'], ['runa', 'YES! Then yes! Oh no, now I have woken up the whole forest!', [['runa', 'jump']]], ['runa', 'Tomorrow evening, at the fire! I will bring the flour for the cake. And a handkerchief. A very big one.']],
+    vow: 'I had a speech. I learned it by heart while I was carrying sacks, and now it is gone! {me}, when something is too heavy for you, I will carry it. And when something is too heavy for me, you hold the other end. That was it. That was the whole speech.',
+    first: [['runa', 'Good morning! I have made pancakes. And then I made some more pancakes.'], ['me', 'How many are there?'], ['runa', 'I stopped counting when they were as high as the cat. ... Was I too loud?'], ['me', 'You were exactly right.'], ['runa', 'I sang, too. The otter cat went and hid under the bed.'], ['otter', 'Mrrp.'], ['me', 'And then it came back for the pancakes.']],
+    court: [
+      { when: () => true, say: [['runa', 'I have told Marta about us. I wanted to tell her quietly.'], ['me', 'And did you?'], ['runa', 'Osk came out of the forge and said congratulations. So, no.']] },
+      { when: () => true, say: [['runa', 'Guess how heavy you are.'], ['me', 'Why?'], ['runa', 'About two and a half sacks. I only looked at you, I promise! It is a miller’s thing.']] },
+      { when: () => true, last: true, say: [['runa', 'I have hung your lantern up very high, so that I cannot walk into it. I have walked into it twice.']] },
+    ],
+    wed: [
+      { when: () => true, say: [['runa', 'Gustav has moved in with us.'], ['me', 'Gustav? The mouse?'], ['runa', 'He was lonely at the mill! I have introduced him to the otter cat. They have agreed not to look at each other.']] },
+      { when: () => true, say: [['runa', 'I carried you to bed last night. You fell asleep at the table.'], ['me', 'You carried me?'], ['runa', 'Two and a half sacks! I told you so. I have a very good eye for that.']] },
+      { when: () => true, last: true, say: [['runa', 'I have to go to the mill, but I will be back before the bread has cooled down. I am always back before the bread has cooled down.']] },
+      { when: () => true, last: true, say: [['runa', 'I sang while I was working, and nobody said anything! I think that they have got used to me. Or they have wax in their ears.']] },
+    ],
+    nights: [[['runa', 'I am so happy that I have to hold on to the chair.'], ['me', 'Osk’s nails will hold it.'], ['runa', 'It creaked a little. But it was a friendly creak.']], [['runa', '...'], ['me', 'You are very quiet tonight.'], ['runa', 'I am listening to how nice it is.']]],
+    thing: { text: 'Look at the flour sack', alone: [['', 'A sack from the mill leans against the chest, and next to it, there is a very small piece of cheese on a very small plate.'], ['me', 'Good evening, Gustav.']], home: [['me', 'Why is there cheese on the floor?'], ['runa', 'It is not on the floor. It is on a plate, on the floor. Gustav has good manners.'], ['me', 'Does he get breakfast, too?'], ['runa', 'He is family now. The first piece always belongs to the family.']] },
+  },
+};
+// What whoever lives with the player has already done in the morning.
+export const HELP = { joss: ['wood', 3, 'Joss has already cut some wood.'], corin: ['berry', 3, 'Corin has picked some berries.'], hanne: ['herb', 2, 'Hanne has found some mint on the way.'], runa: ['turnip', 2, 'Runa has brought some turnips.'] };
+
+// ---- the wedding ---- k: who marries the player, name: what they are called, has: who else is there. Everybody stands in front of the fire of Little Thaw.
+export function wedding(k, name, has) {
+  const L = [], say = (who, words, ...more) => L.push({ who, say: words, do: more }), mid = [0, 5.2], if_ = (w, f) => has(w) && f();
+  say('', 'Nobody in Little Thaw had anything important to do that evening. And if somebody had, they had forgotten it.', ['cam', 'to', mid, 0]);
+  say('kit', 'I ran the whole way! I only fell down twice! Am I late?', ['cam', 'to', 'kit', .8], ['kit', 'wave', 'me']);
+  say('marta', 'Nobody is late today, dear. There is a bowl for you, and it is still hot.', ['cam', 'to', 'marta', .8]);
+  say('osk', 'I am supposed to say something. So. A fire needs two pieces of wood. One alone goes out. ... That was all.', ['cam', 'to', 'osk', .8]);
+  say('marta', 'That was beautiful, Osk. Now I am going to cry into the cake.', ['cam', 'to', [-3.2, 4.8], .4]);
+  if (k === 'joss') say('osk', 'And I made this one’s bed for nine years, when nobody slept in it. I am glad that it is too small now.', ['cam', 'to', 'osk', .8], ['osk', 'nod']);
+  say(k, LOVE[k].vow, ['cam', 'to', mid, .9], [k, 'face', 'me'], ['me', 'face', k]);
+  say('me', `I kept a fire alone once, and it went out. I do not want to do it alone any more. Where you are, ${name}, that is where I am at home.`, ['cam', 'to', mid, 1]);
+  say('agnes', 'Then I will ring now. Once for each of you, and once for the fire.', ['cam', 'to', 'agnes', .8]);
+  L.push({ do: [['cam', 'to', mid, .9], ['me', 'clasp', k], [k, 'clasp', 'me'], ['world', 'ring'], ['wait', 1.2], ['world', 'petals'], ['wait', 2.6]] });
+  if_('pim', () => say('pim', 'Now? Can I cheer now? HOORAY!', ['cam', 'to', 'pim', .8], ['pim', 'jump']));
+  if_('button', () => say('button', 'I have something in my eye! And I do not even have an eye!', ['cam', 'to', 'button', .8]));
+  say('kit', 'I just want to say that somebody had to bring the first piece of wood here. I am not saying who. It was me.', ['cam', 'to', 'kit', .8], ['kit', 'cheer']);
+  say('otter', 'Mrrp!', ['cam', 'to', mid, .9]);
+  say('', 'They sat side by side until the last log had burned down. Then nobody wanted to be the first to go home, and so they all stayed a little longer.', ['cam', 'to', [0, 3], 0]);
+  return L;
+}

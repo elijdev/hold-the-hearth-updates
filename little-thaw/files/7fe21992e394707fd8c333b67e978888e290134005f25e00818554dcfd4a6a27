@@ -120,3 +120,9 @@ button.row.hot { background: var(--fire); color: #38220f; } button.row.hot small
 .pots { display: grid; grid-template-columns: repeat(8, minmax(0, 42px)); gap: 7px; } .pots button { aspect-ratio: 1; border-radius: 50%; background: var(--c); border: 3px solid #ffffff1f; } .pots [aria-checked=true] { border-color: #fff4e0; box-shadow: 0 0 0 3px var(--fire); }
 .drawer .btn { margin-top: 12px; }
 @media (orientation: landscape) { .drawer { left: auto; transform: none; right: calc(14px + var(--r)); top: calc(12px + var(--t)); bottom: calc(12px + var(--b)); width: min(48vw, 420px); } .choice { height: auto; flex: 1; min-height: 0; } #name { left: calc((100vw - min(48vw, 420px)) / 2); width: min(38vw, 270px); } .mirror label { left: calc((100vw - min(48vw, 420px)) / 2); } .choice h3 { margin: 9px 0 5px; } }
+
+/* friendship: small flames, and things to give */
+.warmth { display: flex; flex: none !important; color: var(--fire); } .warmth i { display: flex; opacity: .22; } .warmth i.on { opacity: 1; }
+button.cell { min-height: 92px; color: inherit; font: inherit; font-size: 15px; } button.cell small { color: var(--soft); font-size: 14px; } button.cell.loved { box-shadow: inset 0 0 0 2px var(--fire); }
+@media (max-width: 350px) { .tabs { gap: 0; padding-right: 34px; } .tabs button { padding-left: 7px !important; padding-right: 7px !important; } }
+button.quiet { border: 0; background: none; color: var(--soft); font: inherit; text-decoration: underline; padding: 8px 0 2px; }

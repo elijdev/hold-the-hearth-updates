@@ -1,0 +1,95 @@
+// Hanne and Runa, two grown-ups who come to live here once there is light again, and Corin's way back. Same form of lines as story.js (scenes) and people.js (talks).
+//
+// The truth: Hanne draws maps. She has walked through the dark years with a red pencil and crossed out one village after the other. There is a white spot on every map she makes: she never draws the place where
+// she sleeps, because she has never stayed anywhere. Little Thaw is the first name she has to write back in. She lives in the forester's hut in the Old Wood.
+// Runa is the miller's daughter. The wheel stopped in the first winter, and her family went to the sea. Her father's hands are too bad to come back. She has written to him that the wheel is already turning. It is not.
+
+export const HANNE_COMES = [
+  { who: 'hanne', say: 'Forty-one, forty-two, forty-three steps. And then there should be nothing here.', do: [['cam', 'to', [-3.6, 5.4], .4], ['hanne', 'hold', 'paper'], ['hanne', 'walk', [-2.6, 5.4]]] },
+  { who: 'me', say: 'Good morning! Can I help you?', do: [['cam', 'to', [-.8, 5.3], .4], ['me', 'face', 'hanne']] },
+  { who: 'hanne', say: 'Please do not move. You are standing on a white spot.', do: [['cam', 'to', [-.8, 5.3], .5]] },
+  { who: 'me', say: 'I am standing in front of our fire.', do: [['cam', 'to', 'me', .5]] },
+  { who: 'hanne', say: 'Yes! That is the problem. I crossed this village out six years ago. There was no light, so I took my red pencil, and I was very sad for one evening.', do: [['cam', 'to', 'hanne', .6]] },
+  { who: 'me', say: 'You were a little too early.', do: [['cam', 'to', [-.8, 5.3], .5]] },
+  { who: 'hanne', say: 'I have never been so happy to be wrong. I am Hanne. I draw maps. May I stay for three days and measure everything?', do: [['cam', 'to', 'hanne', .7], ['hanne', 'bow']] },
+  { who: 'me', say: 'There is a hut in the Old Wood, next to the small fire. Nobody lives in it.', do: [['cam', 'to', [-.8, 5.3], .5], ['me', 'point', [-20, 0]]] },
+  { who: 'hanne', say: 'A hut! With a roof? Then perhaps four days.', do: [['cam', 'to', 'hanne', .6]] },
+];
+export const RUNA_COMES = [
+  { who: 'runa', say: 'Hello! Is this the village with the fire? Oh, silly question. I can see it.', do: [['cam', 'to', [4.6, 5.2], .4], ['runa', 'hold', 'sack'], ['runa', 'walk', [3.6, 5.6]]] },
+  { who: 'me', say: 'That sack is bigger than you are!', do: [['cam', 'to', [2, 5.3], .4], ['me', 'face', 'runa']] },
+  { who: 'runa', say: 'It is only grain. I carried it here from the sea, and it told me no jokes at all. I am Runa. My father is the miller.', do: [['cam', 'to', [2, 5.3], .5]] },
+  { who: 'marta', say: 'Little Runa? You used to sit on my flour sacks and eat raisins!', do: [['cam', 'to', [1.4, 5], .3], ['marta', 'walk', [2.3, 3.9]], ['marta', 'face', 'runa']] },
+  { who: 'runa', say: 'Marta! I still do that. I only need stronger sacks now.', do: [['cam', 'to', [2.8, 4.9], .5], ['runa', 'putdown'], ['runa', 'wave', 'marta']] },
+  { who: 'runa', say: 'A trader told us that somebody lit a fire next to our mill. Father could not sleep for a week. So here I am.', do: [['cam', 'to', 'runa', .6]] },
+  { who: 'me', say: 'That was me. I needed the river to run again.', do: [['cam', 'to', [2, 5.3], .5]] },
+  { who: 'runa', say: 'And it does! Now somebody only has to tell the wheel. It is as stubborn as my whole family.', do: [['cam', 'to', 'runa', .6], ['runa', 'cheer']] },
+];
+export const CORIN_BACK = [
+  { who: 'corin', say: 'Good morning! Is there still a room free at the inn?', do: [['cam', 'to', [-1.4, 5.3], .4], ['corin', 'walk', [-1.6, 5.5]]] },
+  { who: 'me', say: 'Corin! You came back!', do: [['cam', 'to', [-.2, 5.3], .4], ['me', 'face', 'corin'], ['me', 'cheer']] },
+  { who: 'corin', say: 'I knocked at her door, {me}. Three times, and loudly. I had learned that from somebody.', do: [['cam', 'to', [-.2, 5.3], .5]] },
+  { who: 'me', say: 'And what did Wren say?', do: [['cam', 'to', [-.2, 5.3], .5]] },
+  { who: 'corin', say: 'She said: You are late. Then she threw a honey bun at my head. And then she did not let go of me until the evening.', do: [['cam', 'to', 'corin', .6]] },
+  { who: 'corin', say: 'She has a whole life there, with her own fire. She does not need me to stay. She only needs to know where I am.', do: [['cam', 'to', 'corin', .7]] },
+  { who: 'me', say: 'And where are you?', do: [['cam', 'to', [-.2, 5.3], .5]] },
+  { who: 'corin', say: 'Here. I have told her that I live in Stillwater. I said it out loud, and nothing bad happened.', do: [['cam', 'to', 'corin', .7]] },
+  { who: 'corin', say: 'I am going to pay for my room, {me}. All nine years. In songs, of course.', do: [['cam', 'to', [-.2, 5.3], .5]] },
+];
+
+const n = (s, k) => s.moments[k]?.n || 0;
+export const TALK3 = {
+  hanne: [
+    { when: () => true, say: [['hanne', 'Do you know how many steps it is from your door to the fire?'], ['me', 'No.'], ['hanne', 'Twenty-one. But yesterday morning you took nineteen. You were hungry.']] },
+    { when: s => Object.keys(s.camps).length >= 5, say: [['hanne', 'I climbed up the hill last night and counted the lights. There are so many that I had to start again.'], ['me', 'Was that annoying?'], ['hanne', 'It was wonderful. I started again four times.']] },
+    { when: s => s.cairns.length >= 5, say: [['hanne', 'Those stone towers are not on any map. I asked who built them, and everybody looked at their shoes.'], ['me', 'That is a long story.'], ['hanne', 'The best places have one. I will leave some room for it at the edge.']] },
+    { when: s => n(s, 'hanne') >= 2, say: [['hanne', 'I got lost this morning.'], ['me', 'You? In the forest?'], ['hanne', 'No, never in the forest! Between Marta’s house and the well. She called me in for bread, and then I did not know any more where I was going.']] },
+    { when: () => true, last: true, say: [['hanne', 'I am leaving in three days. Did I say that yesterday, too? Then it is still three days.']] },
+    { when: () => true, last: true, say: [['hanne', 'That bush is in the wrong place. No, wait. My map is in the wrong place.']] },
+    { when: () => true, last: true, say: [['hanne', 'An owl lives above my door. We have agreed that I sleep at night, and that it does not.']] },
+  ],
+  runa: [
+    { when: () => true, say: [['runa', 'Good morning! I have already carried eleven stones, and I have only dropped one on my foot.'], ['me', 'Did it hurt?'], ['runa', 'The stone is fine.']] },
+    { when: s => !s.flags.wheel, say: [['me', 'How is the wheel?'], ['runa', 'Big. Heavy. Full of old ice. I talk to it every morning.'], ['me', 'Does it answer?'], ['runa', 'It creaked yesterday! I nearly kissed it.']] },
+    { when: s => !!s.flags.wheel, say: [['runa', 'Listen! No, not to me. Behind me, very far away. Do you hear that? Clack, clack, clack.'], ['me', 'I only hear you breathing.'], ['runa', 'Then you have to come closer to the mill. It is the best sound in the world. And my breathing is number two.']] },
+    { when: s => s.flags.home, say: [['runa', 'Joss and I had a race with two sacks of grain. He won.'], ['me', 'Is he so strong?'], ['runa', 'No, but I had to stop, because there was a beetle on the road. You cannot step over a beetle with a sack. You do not see where it goes.']] },
+    { when: () => true, last: true, say: [['runa', 'If you need something carried, call me. If you need something quiet, call somebody else.']] },
+    { when: () => true, last: true, say: [['runa', 'There is a mouse in the mill. I should chase it away. I have named it Gustav, so now I cannot.']] },
+    { when: () => true, last: true, say: [['runa', 'Marta still has the raisins in the same jar. Nine years, and I found them in the dark.']] },
+  ],
+};
+
+const ROOTS = ['turnip', 'leek', 'pumpkin', 'carrot', 'cabbage'], FISH = ['fish', 'perch', 'char', 'pike'];
+export const TASTES3 = {
+  hanne: { love: ['feather', 'snowdrop', 'amber'], like: ['candle', 'shell', 'cone', 'berry', 'apple', 'rosehip', 'sunflower', 'jam', 'flute', 'carving', 'chestnut', 'herb'], no: FISH,
+    for: { feather: 'What a good quill that will be! With this one, I will only draw rivers. It has the right mood for it.', snowdrop: 'Where did you find it? No, really, exactly where? I want to put a small dot there.', amber: 'It is older than every map in the world. And you just put it into your pocket!', fish: 'My maps already smell of smoke. Please do not make them smell of fish, too.' },
+    likes: ['How nice! I will write down the date.', 'Thank you. I have a small box for things like this. It is nearly full of you.'], ok: 'Interesting. Thank you, {me}.' },
+  runa: { love: ['honey', 'chestnut', 'sunflower'], like: [...ROOTS, ...FISH, 'apple', 'berry', 'mushroom', 'jam', 'carving', 'iron', 'candle', 'wreath', 'cone', 'herb'], no: ['shells', 'amber'],
+    for: { honey: 'Honey! Stand back, I am going to eat it with my hands. ... You can have the other half.', chestnut: 'They look like little sleeping mice! Are you sure that they are not? Good. Then I will eat them.', sunflower: 'It is as tall as I was when I left! And it looks at everybody. I like that in a flower.', shells: 'It is lovely, but I break necklaces just by breathing. Give it to somebody with a longer neck.', amber: 'It is so pretty that I am afraid of my own hands. Keep it safe, will you?' },
+    likes: ["That's just what I needed! How did you know?", 'Ha! You are spoiling me. Do not stop.'], ok: 'Thank you! I will find out what it is good for.' },
+};
+export const MOMENTS3 = {
+  hanne: [
+    { say: [['hanne', 'May I ask you something for my map? What do people call this path?'], ['me', 'Nobody calls it anything. It is just the path.'], ['hanne', 'A path without a name! That is how things get lost. What do you do on it?'], ['me', 'I carry wood, and I fall over the otter cat.'], ['hanne', 'Otter Cat Stumble. Good. Now it can never disappear again.']], gives: { bag: { feather: 1 } } },
+    { set: { me: [2.4, 8.4, 60], who: [3.8, 7.9, -100] }, say: [['me', 'What are the red lines on your map?', [['hanne', 'hold', 'chart']]], ['hanne', 'Those are villages. When I came to a place and there was no light, I crossed it out.'], ['me', 'There are so many.'], ['hanne', 'Thirty-one. I knew all the names by heart, so that at least somebody did.'], ['hanne', 'I always thought that I was making maps for people who travel. But I think I was making a list for somebody who would come and light them again.'], ['me', 'Two of them are burning now.'], ['hanne', 'Yes. Do you know how hard it is to rub out red pencil? I have a blister. I am very proud of it.']] },
+    { set: { me: [-11, 2.6, 60], who: [-9.7, 2.9, -90] }, say: [['me', 'There is a white spot here, in the Old Wood. Did you forget something?'], ['hanne', 'No. That is where I sleep. I never draw that.'], ['me', 'Why not?'], ['hanne', 'Because the next week I sleep somewhere else, and then it would be wrong. A map should not be wrong.'], ['me', 'You have been here for a lot longer than three days, Hanne.'], ['hanne', 'I know. I have counted it again and again, and there is no mistake in it. It is very confusing.']] },
+    { say: [['hanne', 'It is finished. My first map in nine years without a red line.', [['hanne', 'give', 'chart', 'me']]], ['me', 'There is my garden! And the late chair! And who is this small dot by the well?'], ['hanne', 'That is Osk. He never moves, so I put him in.'], ['me', 'And here, in the forest, somebody has drawn a hut.'], ['hanne', 'Yes. With ink.']], keep: 'inkmap' },
+  ],
+  runa: [
+    { say: [['runa', 'Hold out your arm. Bend it. Good. You carry wood, and you do it with the left side.'], ['me', 'How do you know that?'], ['runa', 'I have carried sacks since I was four. Everybody has a sack side. Yours is the kind one.'], ['me', 'What is a kind side?'], ['runa', 'It is the one where you leave room for somebody else to help.']], gives: { bag: { chestnut: 3 } } },
+    { set: { me: [9.5, 1.7, 80], who: [10.9, 1.4, -100] }, say: [['runa', 'Can I tell you something stupid?'], ['me', 'Of course.'], ['runa', 'I wrote to my father that the wheel is turning. He was so happy that he danced with the neighbour.'], ['me', 'But it is not turning.'], ['runa', 'No. I have pushed it, and I have pulled it, and I have insulted it. And now I lie awake and think: What if he comes to see it?'], ['me', 'How many people have pushed?'], ['runa', '... One. Only me. Oh. Is that how you do it here? You just ask?'], ['me', 'It took us nine winters to find out. You can have it for free.']], gives: { flag: 'push' } },
+    { when: s => !!s.flags.push && !!s.camps.mill, set: { me: [47.6, -9.7, 110], who: [48.7, -11.2, 100], with: { osk: [49.1, -9.7, 130], agnes: [46.5, -8.6, 100] } }, say: [['runa', 'I asked them, {me}. And they just came! Osk has brought his arms, and Agnes has brought a rope.'], ['osk', 'It is the ice in the axle. I will push here.', [['osk', 'reach', [50.2, -10.7], 9]]], ['agnes', 'And I will count. You are all terrible at counting.'], ['me', 'Then we push on three.'], ['agnes', 'One. Two. And three!', [['runa', 'reach', [50.2, -11.6], 5], ['me', 'point', [50.4, -11]], ['wait', 1.4], ['world', 'wheel'], ['wait', 1.6]]], ['runa', 'It is turning! {me}, it is TURNING!', [['runa', 'jump']]], ['osk', 'Hm. Good wheel.'], ['me', 'Now your letter is true, Runa.'], ['runa', 'Yes! I am going to write him the same letter again. But this time, I will be able to sleep.']], gives: { flag: 'wheel' } },
+    { say: [['runa', 'The first real flour from our mill. I sifted it three times, and I only sneezed into it once. Not into this one.', [['runa', 'give', 'sack', 'me']]], ['me', 'It is so fine! Like snow.'], ['runa', 'Like good snow. The kind you can make pancakes from.'], ['runa', 'Father says that the first sack always belongs to the family. So.'], ['me', 'So?'], ['runa', 'So carry it home, you slow thing! With your kind side!']], keep: 'flour' },
+  ],
+};
+export const TOKENS3 = { inkmap: ['Hanne’s map', 'Drawn with ink, and without a single red line.'], flour: ['The first flour', 'It belongs to the family. From Runa.'] };
+// Corin after his return. He does not say any more that he is leaving.
+export const CORIN_STAYS = [
+  { when: () => true, back: true, say: [['corin', 'I have paid for my room. Nine years, one song for each month. Nell counted them on her fingers.'], ['me', 'And now you owe her nothing?'], ['corin', 'Nothing at all! It is a terrible feeling. I am still here, and I have no excuse.']] },
+  { when: () => true, back: true, say: [['corin', 'Wren has my old scarf now. She said: So that you have to come back for it.'], ['me', 'She is clever.'], ['corin', 'She learned it from me. I left half of my things in every village. I never went back for any of them.']] },
+  { when: () => true, back: true, last: true, say: [['corin', 'Ask me what I am doing tomorrow. Go on, ask me! Nothing. I am doing nothing, right here.']] },
+  { when: () => true, back: true, last: true, say: [['corin', 'A fiddle is a very honest thing. It has been sounding cheerful for days, and I can do nothing about it.']] },
+];
+export const CORIN_LIKES = ['You are too good to me. I will not even say that I am leaving tomorrow.', 'I will put it on my shelf. I have a shelf now!'];
+// What he says in his third moment, once he is back.
+export const CORIN_THIRD = [['corin', 'Do you know why I never paid for my room, in all those nine years?'], ['me', 'Because you had no money?'], ['corin', 'Because a guest who has paid can leave. If you owe somebody something, you have a reason to stay.'], ['me', 'And now you have paid for everything.'], ['corin', 'Yes. And I am still here. It turns out that you can just stay because you like it. Without a reason!'], ['me', 'Who would have thought that?'], ['corin', 'You did. You told me so with your whole face, every single day.']];

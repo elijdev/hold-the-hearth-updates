@@ -1,11 +1,14 @@
 // The rules of Little Thaw: what a day costs, how the fire warms the ground, what grows, and who is ready to tell what. No graphics, so tools/play.mjs can play it.
-import { FIRE, COLD, CROPS, DISHES, BEDS, LAMPS, TREES, BUSHES, TAKES, REGROW, KEEP, TOWN, TOWN2, NAMES, HOMES, CAMPS, CAMP, CAIRNS, SPOTS, GROW, GIVES, ERRANDS, regionAt } from './data.js';
+import { FIRE, COLD, CROPS, DISHES, BEDS, LAMPS, TREES, BUSHES, TAKES, REGROW, KEEP, TOWN, TOWN2, NAMES, HOMES, FISHES, CRAFTS, ITEMS, CAMPS, CAMP, CAIRNS, SPOTS, GROW, GIVES, ERRANDS, regionAt } from './data.js';
+import { MOMENTS, taste } from './bonds.js';
+import { LOVE, HEARTS, HELP } from './love.js';
 
 export const fresh = () => ({
-  v: 2, day: 0, sun: 100, warm: FIRE.start, warm2: 0, wood: 0, bag: {}, seeds: { turnip: 0, leek: 0, pumpkin: 0 },
+  v: 2, day: 0, sun: 100, warm: FIRE.start, warm2: 0, wood: 0, bag: {}, seeds: Object.fromEntries(Object.keys(CROPS).map(k => [k, 0])),
   beds: BEDS.map(() => null), lamps: LAMPS.map(() => false), cut: TREES.map(() => 0), bushes: BUSHES.map(() => 1), keep: {}, dish: null,
   told: {}, seen: {}, talked: {}, flags: {}, stories: 0,
-  close: {}, task: {}, camps: {}, cairns: [], spots: {}, fed: 0, me: null, mail: 0, errand: {}, tools: {}, know: {}, found: { lt: 1 }, visits: 0, nights: 0, slept: 0, at: 'lt',
+  close: {}, task: {}, camps: {}, cairns: [], spots: {}, fed: 0, me: null, mail: 0, errand: {}, tools: {}, know: {}, found: { lt: 1 }, visits: 0, nights: 0, slept: 0, at: 'lt', bond: {}, moments: {}, gave: {}, gifts: {}, last: {}, tastes: {}, tokens: {}, love: null, wed: null, // love: who carries the player's lantern, how many ways they have gone, whether the chair is made. wed: who the player is married to.
+  // bond: points with each person, moments: how many they have had, tastes: what the player knows they like
 });
 // How many seconds somebody can stay out in the cold. A hot supper keeps you warm for most of the next day.
 export const FED = 35;
@@ -14,11 +17,14 @@ export const bears = s => COLD * (fed(s) ? 1.5 : 1);
 // Loads an old save into today's rules. In version 1 every pair had two stories, now there are three, and people had no wishes of their own.
 export function restore(old) {
   const f = fresh(), s = { ...f, ...old }; for (const k of ['lamps', 'cut', 'bushes']) s[k] = f[k].map((v, i) => old[k]?.[i] ?? v);
+  s.seeds = { ...f.seeds, ...old.seeds };
   if ((old.v || 1) < 2) {
     s.v = 2; const n = p => old.told?.[p] || 0; for (const p of ['osk_agnes', 'marta_osk', 'agnes_marta']) { s.told[p] = [0, 1, 3][n(p)]; s.close[p] = [0, 2, 9][n(p)]; } s.stories = ['osk_agnes', 'marta_osk', 'agnes_marta'].reduce((a, p) => a + s.told[p], 0); s.visits = old.stories >= 5 ? 3 : old.stories >= 3 ? 2 : old.stories >= 1 ? 1 : 0;
     const t = { osk: 0, marta: 0, agnes: 0 }; if (n('marta_osk') > 1) t.marta = 2; if (s.keep.clapper) { s.keep.rope = 1; t.agnes = 2; } if (s.keep.book) { s.keep.wrap = 1; t.marta = 3; } if (s.flags.home || Object.keys(s.told).length && allTold(s)) { t.osk = t.marta = t.agnes = 3; s.errand.letter = s.errand.bread = 1; s.tools = { axe: 1, lantern: 1, bell: 1 }; s.know = { agnes: 1, marta: 1, marta2: 1 }; } if (s.flags.home) { s.visits = 3; s.told.home = 1; }
     for (const k in t) s.task[k] = { n: t[k], asked: false, day: s.day - 1 };
   }
+  // Villages from before 0.7.0: whoever has been helped a lot already knows the player well.
+  if (!old.bond) for (const k in MOMENTS) { const n = (s.task[k]?.n || 0) * 3 + Object.keys(PAIRS).filter(p => PAIRS[p].who.includes(k)).reduce((a, p) => a + (s.told[p] || 0) * 2, 0); if (n) s.bond[k] = Math.min(30, n); }
   return s;
 }
 
@@ -45,8 +51,15 @@ export function feed(s, n = 1, town = 'lt') { const w = heat(s, town), k = Math.
 export function plant(s, i, crop) { if (!s.seeds[crop] || s.beds[i]) return false; s.seeds[crop]--; s.beds[i] = { crop, got: 0 }; spend(s, 'plant'); return true; }
 export function harvest(s, i) { const b = s.beds[i]; if (!ripe(b)) return 0; const n = CROPS[b.crop].gives; give(s, b.crop, n); s.seeds[b.crop]++; s.beds[i] = null; spend(s, 'harvest'); return n; }
 export function forage(s, i) { if (!s.bushes[i]) return null; s.bushes[i] = 0; const k = BUSHES[i].kind, n = k === 'berry' ? 3 : 2; give(s, k, n); spend(s, 'forage'); return [k, n]; }
-export const enough = (s, dish) => Object.entries(DISHES[dish].of).every(([k, n]) => (s.bag[k] || 0) >= n), knows = (s, dish) => !DISHES[dish].from || !!s.know[DISHES[dish].from];
-export function cook(s, dish) { if (!knows(s, dish) || !enough(s, dish) || s.dish) return false; for (const [k, n] of Object.entries(DISHES[dish].of)) s.bag[k] -= n; s.dish = dish; spend(s, 'cook'); return true; }
+// How many of something there are. For a dish, every fish is a fish.
+export const stock = (s, k) => k === 'wood' ? s.wood : k === 'fish' ? FISHES.reduce((n, q) => n + (s.bag[q] || 0), 0) : s.bag[k] || 0;
+const use = (s, k, n) => { if (k === 'wood') { s.wood -= n; return; } for (const q of k === 'fish' ? FISHES : [k]) { const m = Math.min(n, s.bag[q] || 0); if (m) s.bag[q] -= m; n -= m; } };
+export const enough = (s, dish) => Object.entries(DISHES[dish].of).every(([k, n]) => stock(s, k) >= n), knows = (s, dish) => !DISHES[dish].from || !!s.know[DISHES[dish].from];
+export function cook(s, dish) { if (!knows(s, dish) || !enough(s, dish) || s.dish) return false; for (const [k, n] of Object.entries(DISHES[dish].of)) use(s, k, n); s.dish = dish; spend(s, 'cook'); return true; }
+export const makes = (s, k) => Object.entries(CRAFTS[k]).every(([i, n]) => stock(s, i) >= n);
+export function craft(s, k) { if (!makes(s, k)) return false; for (const [i, n] of Object.entries(CRAFTS[k])) use(s, i, n); give(s, k); spend(s, 'craft'); return true; }
+// Which fish it is. Perch live in the warm pond, char in the deep lake, and the old pike is seldom hungry. r: a random number from 0 to 1.
+export const bites = (hole, r) => r < .08 ? 'pike' : r < (hole ? .42 : .36) ? hole ? 'char' : 'perch' : 'fish';
 // What grows in the open land.
 export const grown = (s, q) => s.spots[q.id] === undefined || s.day - s.spots[q.id] >= GROW[q.kind];
 export function pick(s, q) { s.spots[q.id] = s.day; give(s, q.kind, GIVES[q.kind]); spend(s, 'pick'); return GIVES[q.kind]; }
@@ -81,9 +94,35 @@ export const opens = (s, k) => { const t = task(s, k); return !!t && !asked(s, k
 export const brought = (s, k) => { const w = task(s, k)?.want; if (!w || !asked(s, k)) return false; return (!w.wood || s.wood >= w.wood) && (!w.bag || Object.entries(w.bag).every(([i, n]) => (s.bag[i] || 0) >= n)) && (!w.keep || !!s.keep[w.keep]) && (!w.errand || !!s.errand[w.errand]); };
 export function ask(s, k) { const t = task(s, k); s.task[k] = { ...(s.task[k] || { n: 0 }), asked: true }; if (!t.want) settle(s, k); return t; }
 export function settle(s, k) {
-  const t = task(s, k), w = t.want || {}; if (w.wood) s.wood -= w.wood; for (const i in w.bag || {}) s.bag[i] -= w.bag[i]; const g = t.gives || {}; if (g.tool) s.tools[g.tool] = 1; if (g.know) s.know[g.know] = 1; if (g.flag) s.flags[g.flag] = 1;
+  grow(s, k, 3);   const t = task(s, k), w = t.want || {}; if (w.wood) s.wood -= w.wood; for (const i in w.bag || {}) s.bag[i] -= w.bag[i]; const g = t.gives || {}; if (g.tool) s.tools[g.tool] = 1; if (g.know) s.know[g.know] = 1; if (g.flag) s.flags[g.flag] = 1;
   s.task[k] = { n: done(s, k) + 1, asked: false, day: s.day }; return t;
 }
+
+// ---- how well they know the player ---- Talking, presents, wishes and evenings add up. LEVELS: how many points each step takes.
+// Each step opens a moment that only the two of them share. Three nights lie between two of them with the same person, and the last two wait until the village itself has begun to talk (GATE: evenings with a story).
+export const LEVELS = [8, 22, 42, 68], KNOWN = ['You have just met', 'Good neighbours', 'Friends', 'Close friends', 'Like family'];
+const GATE = [0, 0, 3, 6], REST = 3;
+export const bond = (s, k) => s.bond[k] || 0, level = (s, k) => LEVELS.filter(n => bond(s, k) >= n).length;
+export function grow(s, k, n) { if (MOMENTS[k] && s.me) s.bond[k] = bond(s, k) + n; }
+export function moment(s, k) { const n = s.moments[k]?.n || 0, q = MOMENTS[k]?.[n]; const rest = s.day >= (s.moments[k]?.day ?? -9) + REST; return q && s.flags.gone && level(s, k) > n && s.stories >= GATE[n] && rest && (!q.when || q.when(s)) ? q : rest ? way(s, k) : null; }
+export function shared(s, k, q = moment(s, k)) { const n = s.moments[k]?.n || 0; if (q.way) { s.love.n++; s.moments[k] = { n, day: s.day }; return q; } const g = q.gives || {}; for (const c in g.seeds || {}) s.seeds[c] += g.seeds[c]; for (const i in g.bag || {}) give(s, i, g.bag[i]); if (g.know) s.know[g.know] = 1; if (g.flag) s.flags[g.flag] = 1; if (q.keep) s.tokens[q.keep] = 1; s.moments[k] = { n: n + 1, day: s.day }; return q; }
+// One present a day for each person. The same thing twice in a row counts for less. What a wish still needs is left out by the player's own judgement, not by the rules.
+// The lantern can be offered to everybody as long as the player is alone, the chair only to the one it was made for.
+export const gifts = (s, k) => Object.keys(ITEMS).filter(i => i !== 'wood' && s.bag[i] > 0 && (i !== 'ember' || !s.wed) && (i !== 'seat' || k && mayAsk(s, k))), mayGive = (s, k) => !!s.me && (!!s.flags.sw || !TOWN2.includes(k)) && !!MOMENTS[k] && !s.gave[k] && gifts(s, k).length > 0;
+export function present(s, k, item) { const q = taste(k, item); s.bag[item]--; s.gave[k] = 1; s.gifts[k] = (s.gifts[k] || 0) + 1; (s.tastes[k] ||= {})[item] = q; const again = s.last[k] === item; s.last[k] = item; grow(s, k, again ? { love: 2, like: 1, ok: 0, no: 0 }[q] : { love: 5, like: 3, ok: 1, no: 0 }[q]); return q; }
+
+// ---- love ---- One flame at a time. It begins with an ember lantern for a close friend. Then there are three ways to go together, each one after more days with each other (WAYS: points), and then a second chair can be made.
+// Corin takes the lantern only once he has stopped leaving.
+export const WAYS = [50, 68, 88], CLOSE = 3;
+export const loves = (s, k) => s.love?.who === k, heart = (s, k) => !HEARTS.includes(k) ? 'no' : loves(s, k) ? 'again' : s.love ? 'taken' : k === 'corin' && !s.flags.back ? 'leaving' : level(s, k) < CLOSE ? 'soon' : 'yes';
+const way = (s, k) => { const n = loves(s, k) && !s.wed ? s.love.n : 9, q = LOVE[k]?.ways[n]; return q && (s.moments[k]?.n || 0) >= 3 && bond(s, k) >= WAYS[n] && s.day > s.love.day + 1 ? Object.assign(q, { way: true }) : null; };
+export function kindleHeart(s, k) { s.bag.ember--; s.gave[k] = 1; s.love = { who: k, n: 0, day: s.day, asked: 0 }; grow(s, k, 3); s.moments[k] = { n: s.moments[k]?.n || 0, day: s.day }; }
+export const letGo = s => { s.love = null; delete s.bag.seat; };
+export const mayMake = (s, k) => k === 'ember' ? !s.love && !s.bag.ember : k === 'seat' ? !!s.love && !s.wed && s.love.n >= 3 && !s.love.asked && !s.bag.seat : true;
+export const mayAsk = (s, k) => loves(s, k) && !s.wed && s.love.n >= 3 && !s.love.asked;
+export function promise(s, k) { s.bag.seat--; s.gave[k] = 1; s.love.asked = s.day; grow(s, k, 5); }
+export const wedding = s => !!s.love?.asked && !s.wed && s.day > s.love.asked;
+export function marry(s) { s.wed = s.love.who; s.love.wed = s.day; }
 
 // ---- the evening ---- Two people who sit side by side get closer to each other.
 // Each story needs: close, how many warm suppers they have already had side by side. dish: 'any' is any hot one. task: what each of them has settled before. keep: a thing the player found. after: other stories.
@@ -128,9 +167,9 @@ export const whereIs = (s, x, z) => regionAt(x, z);
 // ---- the night ---- where: the fire the player sleeps at. Returns what happened, for the morning.
 export function sleep(s, where = 'lt') {
   const grew = s.beds.reduce((n, b, i) => { if (!b || ripe(b)) return n; const k = soak(s, i); b.got += k; return n + (k && ripe(b) ? 1 : 0); }, 0);
-  s.warm = Math.max(FIRE.low, s.warm - (s.flags.home ? FIRE.watched : FIRE.night)); if (s.flags.sw) s.warm2 = Math.max(FIRE.low, s.warm2 - (where === 'sw' && !s.flags.still ? FIRE.night : FIRE.watched)); s.day++; s.sun = 100; s.fed = s.dish ? 1 : 0; s.dish = null; s.talked = {}; s.at = where;
+  s.warm = Math.max(FIRE.low, s.warm - (s.flags.home ? FIRE.watched : FIRE.night)); if (s.flags.sw) s.warm2 = Math.max(FIRE.low, s.warm2 - (where === 'sw' && !s.flags.still ? FIRE.night : FIRE.watched)); s.day++; s.sun = 100; s.fed = s.dish ? 1 : 0; s.dish = null; s.talked = {}; s.gave = {}; s.at = where;
   s.cut = s.cut.map(n => Math.max(0, n - 1)); s.bushes = s.bushes.map(n => s.day % 2 ? 1 : n);
-  let extra = 0; if (s.flags.button) { extra = 2; s.wood += 2; } return { grew, extra };
+  let extra = 0; if (s.flags.button) { extra = 2; s.wood += 2; } const help = s.wed && where === 'lt' && s.day % 2 ? HELP[s.wed] : null; if (help) give(s, help[0], help[1]); return { grew, extra, help };
 }
 
 // ---- the journal ---- What the player knows. Each entry: [whose, text]. The first one is also shown at the top of the screen.
@@ -151,8 +190,13 @@ export function journal(s) {
   if (!s.flags.home) { if (s.told.osk_agnes && !roadLit(s)) add('lamp', `The lamps on the north road: ${s.lamps.slice(0, 4).filter(Boolean).length} of 4 are lit.`); const v = VISIT[s.visits]; if (s.visits && v && s.cairns.length < v.cairns) add('cold', 'Somebody builds stone towers all over the land. They might tell you who walks around in the dark.'); }
   else if (!s.flags.sw) add('sw', done(s, 'joss') ? 'Go to the village by the lake, past the crossroads in the north-east. Take a burning stick and some wood with you.' : 'Talk to Joss.');
   if (s.flags.sw && !s.flags.still) { if (!s.flags.tam) add('far', 'A rope runs from the jetty in Stillwater out over the ice. It is still tight.'); if (s.flags.tam && !iceLit(s)) add('lamp', `The lamps on the ice: ${s.lamps.slice(4).filter(Boolean).length} of 3 are lit.`); }
+  if (wedding(s)) out.unshift(['fire', 'Your wedding is tonight. Sit down by the fire in Little Thaw.']); else if (s.love && !s.wed && s.love.asked) out.unshift(['fire', 'Tomorrow evening, you will get married by the fire in Little Thaw.']);
+  if (s.love && s.love.n >= 3 && !s.love.asked && !s.wed) add(s.love.who, s.bag.seat ? `The second chair is ready. Give it to ${NAMES[s.love.who]}.` : 'There is a late chair by the fire. At your workbench, you could make one for somebody who stays, out of wood, reeds and old iron.');
+  if (s.flags.gone && s.day >= 8 && !s.flags.hanne && !s.camps.hut) add('fire', 'The forester’s hut in the Old Wood is empty. A small fire next to it might bring somebody.'); if (s.at === 'sw' && s.flags.mine && s.day >= 8 && (s.camps.hut && !s.flags.hanne || s.flags.hanne && s.camps.mill && !s.flags.runa)) add('fire', 'Spend a night in Little Thaw. Somebody new may have seen your small fires.'); if (s.flags.hanne && !s.flags.runa && !s.camps.mill) add('fire', 'Nobody lives at the Quiet Mill, east of the village. Light the small fire there, and somebody might see it.');
   return out;
 }
+// Who would like to share a moment, now that they know the player better.
+export const waiting = s => Object.keys(MOMENTS).filter(k => (people(s).includes(k) || !!s.flags.sw && people(s, 'sw').includes(k)) && !opens(s, k) && moment(s, k));
 // ---- what to do next ---- One sentence at the top of the screen.
 export function goal(s) {
   if (s.day <= 1 && !s.beds.some(Boolean) && s.seeds.turnip) return 'Plant Marta’s turnip seeds in the garden, left of the fire.';
@@ -161,8 +205,8 @@ export function goal(s) {
   if (s.sun < 1) return 'It is evening. Sit down by a fire.';
   if (s.me && !s.flags.gone && !s.seen.kit0) return 'Talk to Kit, who is leaving tomorrow.';
   if (s.day <= 1) return 'Look around, or sit by the fire to end the day.';
-  const now = Object.keys(PAIRS).find(p => ready(s, p) && (PAIRS[p].town === 'lt' || s.flags.sw)); if (finale(s) || finale2(s)) return journal(s)[0][1]; if (now) return `${and(now)} have something to tell. Sit down with them tonight.`;
-  const j = journal(s); if (j.length) return (j.find(([k]) => brought(s, k)) || j[0])[1]; const k = Object.keys(TASKS).find(k => opens(s, k)); if (k) return `${NAMES[k]} wants to talk to you.`;
+  const now = Object.keys(PAIRS).find(p => ready(s, p) && (PAIRS[p].town === 'lt' || s.flags.sw)); if (finale(s) || finale2(s) || wedding(s)) return journal(s)[0][1]; if (now) return `${and(now)} have something to tell. Sit down with them tonight.`;
+  const j = journal(s); if (j.length) return (j.find(([k]) => brought(s, k)) || j[0])[1]; const k = Object.keys(TASKS).find(k => opens(s, k)); if (k) return `${NAMES[k]} wants to talk to you.`; if (waiting(s).length) return `${NAMES[waiting(s)[0]]} would like to spend a moment with you.`;
   if (s.flags.still) return 'Both villages are awake. Stay as long as you like.'; return s.dish ? 'Supper is ready. Look around, or sit down by the fire.' : 'Cook something hot for tonight.';
 }
-export const people = (s, town = 'lt') => town === 'sw' ? [...TOWN2.filter(k => k !== 'corin' || !s.flags.still), ...(s.flags.still ? ['tam'] : [])] : [...TOWN, ...(s.flags.home ? ['joss'] : []), ...(s.flags.button ? ['button'] : []), ...(s.me && !s.flags.gone ? ['kit'] : [])];
+export const people = (s, town = 'lt') => town === 'sw' ? [...TOWN2.filter(k => k !== 'corin' || (!s.flags.still || s.flags.back) && s.wed !== 'corin'), ...(s.flags.still ? ['tam'] : [])] : [...TOWN, ...(s.flags.home ? ['joss'] : []), ...(s.flags.button ? ['button'] : []), ...['hanne', 'runa'].filter(k => s.flags[k]), ...(s.wed === 'corin' ? ['corin'] : []), ...(s.me && !s.flags.gone ? ['kit'] : [])];
