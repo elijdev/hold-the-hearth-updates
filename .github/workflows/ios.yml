@@ -19,12 +19,8 @@ permissions:
 
 jobs:
   test:
-    name: Test (${{ matrix.mac }})
-    strategy:
-      fail-fast: false
-      # Apple's own chips show the game at full speed, but these Macs are often fully booked. The Intel ones are free sooner and very slow.
-      matrix: { mac: [macos-15, macos-15-intel] }
-    runs-on: ${{ matrix.mac }}
+    name: Test on iPhone and iPad
+    runs-on: macos-15 # not macos-15-intel: without Apple's graphics the game hardly runs there
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
@@ -43,7 +39,7 @@ jobs:
         run: ios/test/run.sh build/Build/Products/Debug-iphonesimulator/ThreeFiresLeft.app shots iOS-26-2 "iPhone 17 Pro" "iPhone 17 Pro:side" "iPad Pro 13-inch (M5)"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'pictures ${{ matrix.mac }}', path: shots }
+        with: { name: pictures, path: shots }
 
   release:
     name: App Store build

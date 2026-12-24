@@ -10,19 +10,20 @@ shot() { xcrun simctl io "$dev" screenshot --type=jpeg "$out/$tag-$1.jpg" >/dev/
 until_says() { for _ in $(seq "$2"); do grep -q "$1" "$log" && return 0; sleep 1; done; return 1; }
 for what in "$@"; do
   name=${what%%:*} side=; [[ $what == *:side ]] && side=1
-  tag=$(echo "$what" | tr ' :()' '-' ) log=$out/$tag.log
+  tag=$(echo "$what" | tr ' :()' '-' ) printed=$out/$tag.log
   echo "::group::$what"
   dev=$(xcrun simctl create "test $tag" "$name" "com.apple.CoreSimulator.SimRuntime.$ios") || { bad=1; continue; }
   xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b >/dev/null
   xcrun simctl install "$dev" "$app"
+  log=$(xcrun simctl get_app_container "$dev" $id data)/Documents/probe.txt; mkdir -p "$(dirname "$log")"; : > "$log"
   export SIMCTL_CHILD_HTH_SAVE=$seed SIMCTL_CHILD_HTH_SCRIPT="$(cat "$here/play.js")"
   [[ $side ]] && export SIMCTL_CHILD_HTH_SIDE=1 || unset SIMCTL_CHILD_HTH_SIDE
-  xcrun simctl launch --console-pty "$dev" $id > "$log" 2>&1 &
+  xcrun simctl launch --console-pty "$dev" $id > "$printed" 2>&1 &
   sleep 3; shot 0-opening
   sleep 5
   # An app that is gone by now has crashed. Say why instead of waiting for it.
   if ! kill -0 $! 2>/dev/null && ! grep -q 'PROBE result' "$log"; then
-    echo "$what: ended by itself"; tail -40 "$log"; sleep 10
+    echo "$what: ended by itself"; tail -40 "$printed"; sleep 10
     for f in "$HOME"/Library/Logs/DiagnosticReports/ThreeFiresLeft*.ips; do [[ -f $f ]] && head -c 9000 "$f"; done
     xcrun simctl delete "$dev"; echo "::endgroup::"; bad=1; continue
   fi
@@ -36,16 +37,17 @@ for what in "$@"; do
   export SIMCTL_CHILD_HTH_SCRIPT='return "embers kept: " + JSON.parse(localStorage.getItem("hold-the-hearth.v1")).embers'
   for again in closed emptied; do
     [[ $again == emptied ]] && rm -rf "$(xcrun simctl get_app_container "$dev" $id data)/Library/WebKit"
-    : > "$log.2"; xcrun simctl launch --console-pty "$dev" $id > "$log.2" 2>&1 &
-    log1=$log log=$log.2; until_says 'PROBE result' 220 || bad=1; log=$log1
-    echo "$again: $(grep 'PROBE result' "$log.2")"; grep -q 'embers kept: 7' "$log.2" || bad=1
+    mv "$log" "$log.1"; : > "$log"; xcrun simctl launch "$dev" $id >/dev/null
+    until_says 'PROBE result' 220 || bad=1
+    echo "$again: $(grep 'PROBE result' "$log")"; grep -q 'embers kept: 7' "$log" || bad=1
+    [[ $again == closed ]] && mv "$log.1" "$out/$tag.txt"
     xcrun simctl terminate "$dev" $id
   done
   xcrun simctl launch "$dev" com.apple.springboard >/dev/null 2>&1; sleep 2; shot 5-home
-  grep PROBE "$log"; grep -q '"playing":true' "$log" && grep -q '"faults":\[\]' "$log" || bad=1
+  log=$out/$tag.txt; cat "$log"; grep -q '"playing":true' "$log" && grep -q '"faults":\[\]' "$log" || bad=1
   xcrun simctl shutdown "$dev"; xcrun simctl delete "$dev"
   # The pictures also go into the log, small, for whoever can read the log but not download the files.
-  for i in 1-title 3-play 4-play 6-ad 5-home; do sips -Z 1000 -s format jpeg -s formatOptions 60 "$out/$tag-$i.jpg" --out /tmp/small.jpg >/dev/null && echo "PICTURE $tag-$i $(base64 -i /tmp/small.jpg | tr -d '\n')"; done
+  for i in 1-title 2-play 3-play 6-ad 5-home; do sips -Z 1000 -s format jpeg -s formatOptions 60 "$out/$tag-$i.jpg" --out /tmp/small.jpg >/dev/null && echo "PICTURE $tag-$i $(base64 -i /tmp/small.jpg | tr -d '\n')"; done
   echo "::endgroup::"; echo "$what: $(grep 'PROBE result' "$log")"
 done
 exit $bad

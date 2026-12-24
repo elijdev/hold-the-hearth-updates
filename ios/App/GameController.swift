@@ -65,6 +65,13 @@ final class GameController: UIViewController, WKNavigationDelegate, WKScriptMess
           navigator.vibrate = ms => { app.postMessage({ buzz: Array.isArray(ms) ? Math.max(0, ...ms.filter((_, i) => i % 2 === 0)) : +ms || 0 }); return true; };
           // js/ads.js uses this when index.html names the provider 'app'.
           window.hthAds = { init: () => window.webkit.messageHandlers.ads.postMessage('init'), show: kind => window.webkit.messageHandlers.ads.postMessage(kind) };
+          // iOS can take the drawing surface away, mostly right after the start when the device is busy, or in the background. Usually it
+          // comes back by itself. While the game starts, or if it stays away, only loading the page again helps. Progress is saved.
+          const booting = () => !!document.querySelector('.boot'), tries = () => +sessionStorage.getItem('again') || 0;
+          const again = () => { if (tries() < 4) { sessionStorage.setItem('again', tries() + 1); location.reload(); } };
+          let away = 0;
+          addEventListener('webglcontextlost', () => { clearTimeout(away); away = setTimeout(again, booting() ? 300 : 5000); }, true);
+          addEventListener('webglcontextrestored', () => { if (!booting()) clearTimeout(away); }, true);
           const set = Storage.prototype.setItem;
           if (copy !== null && localStorage.getItem(key) === null) set.call(localStorage, key, copy);
           Storage.prototype.setItem = function (k, v) { set.call(this, k, v); if (this === localStorage && k === key) app.postMessage({ save: String(v) }); };
