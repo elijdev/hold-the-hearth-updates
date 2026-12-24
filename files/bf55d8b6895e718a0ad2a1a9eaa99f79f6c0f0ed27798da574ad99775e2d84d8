@@ -1,0 +1,52 @@
+// The light that somebody takes along: a torch, which is a stick from the fire, or a small lantern. It is carried in the left hand, so that the right one can point and wave.
+// Whoever needs both hands, or has a shield, hangs the lantern on the belt; whoever sits down puts it beside them. A torch can be stuck into the ground, and then it lights that place.
+import { T, G, merge, lampGeo } from './models.js';
+const { sin, cos, max, min, hypot, exp, atan2 } = Math, clamp = (v, a, b) => max(a, min(b, v)), ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+const STICK = () => merge([[G.cyl(.026, .036, .78, 6), 0x8a5a38, [0, .19, 0]], [G.cyl(.032, .03, .1, 6), 0x6e4630, [0, .02, 0]], [G.cyl(.068, .044, .2, 8), 0x5a4030, [0, .6, 0]], [G.cyl(.062, .062, .03, 8), 0x3a2a22, [0, .56, 0]], [G.cyl(.074, .074, .03, 8), 0x3a2a22, [0, .66, 0]]]), TIP = .7;
+// Three tongues, one inside the other, like the fire they come from.
+const FLAME = () => merge([[G.cone(.125, .34, 7), 0xf0761e, [0, .15, 0], , , .8], [G.cone(.085, .26, 6), 0xffa62e, [.018, .13, .05], [0, .5, 0], , 1], [G.cone(.05, .17, 5), 0xffe08a, [.01, .09, .085], , , 1]]);
+const BOTH = new Set(['cheer', 'warm', 'work', 'push', 'tap', 'fit', 'drum', 'roar', 'dance', 'shiver', 'stretch', 'clasp', 'ladle', 'ignite', 'knock', 'count', 'give']); // these need the left hand
+const AT = { torch: [.52, -.16, .4], wide: [.6, -.44, .2], lamp: [.42, -.1, .46] }, LEAN = { torch: new T.Vector3(.3, 1, .24).normalize(), wide: new T.Vector3(.85, 1, .1).normalize() }; // wide: held away from the brim of a big hat
+const Q = new T.Quaternion(), Q2 = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), V = new T.Vector3(), P = new T.Vector3(), D = new T.Vector3();
+
+export class Carried {
+  constructor(a, kind) {
+    this.a = a; this.kind = kind; const mat = a.st.view.lit; this.m = new T.Mesh(kind === 'torch' ? STICK() : lampGeo(a.lampSize = .68 * clamp(a.s / .85, .75, 1.15)), mat); this.m.castShadow = true; this.f = kind === 'torch' ? new T.Mesh(FLAME(), mat) : null;
+    for (const m of [this.m, this.f]) if (m) { m.visible = false; m.frustumCulled = false; a.st.view.scene.add(m); } this.lit = 1; this.glow = 1; this.k = 0; this.at = null; this.wind = new T.Vector3(); this.t = a.slot * 1.7; this.lean = kind === 'torch' && ['ash', 'queen', 'matron', 'sister', 'twin'].includes(a.id) ? LEAN.wide : LEAN.torch; this.down = 0; this.low = 0;
+  }
+  // Where it belongs just now: 'hand', 'belt', 'floor' (a lantern beside its owner) or 'earth' (a torch that was stuck into the ground).
+  get place() {
+    const a = this.a; if (this.planted) return 'earth'; if (this.kind === 'torch') return 'hand'; if (['sit', 'lie', 'fallen'].includes(a.state)) return 'floor';
+    return a.p.shape?.tool?.L || a.arms?.low !== undefined || a.held && a.held.hold.mode !== 'hand' || BOTH.has(a.hands?.kind) ? 'belt' : 'hand';
+  }
+  // The arm that carries it. low: the hand goes down to the hearth or to the ground.
+  pose(way) {
+    if (this.place === 'floor' && this.from && this.k < 1) { const u = sin(ease(this.k) * Math.PI); way.L = [.5 + .1 * u, -.3 - .4 * u, .4]; return; } /* sets it down beside them */
+    if (this.place !== 'hand' && !this.low) return; const a = this.a, p = this.lean === LEAN.wide ? AT.wide : AT[this.kind], n = a.moving ? sin(a.t * 7) * .018 : sin(a.t * 1.6) * .008, u = this.low; way.L = [p[0] + (.2 - p[0]) * u, p[1] + n + (-.5 - p[1]) * u, p[2] + (.52 - p[2]) * u]; if (way.grip?.L) delete way.grip.L;
+  }
+  draw(dt, seen) {
+    if (!this.low && this.size < 1) this.size = min(1, this.size + dt * 4); const a = this.a, st = a.st, at = this.place, s = a.s, c = cos(a.a), n = sin(a.a); this.t += dt; this.glow += ((this.lit ? 1 : 0) - this.glow) * min(1, dt * 5);
+    if (at !== this.was) { this.from = this.was && this.at ? { p: this.m.position.clone(), q: this.m.quaternion.clone() } : null; this.k = this.from ? 0 : 1; this.was = at; } this.k = min(1, this.k + dt * 2.6);
+    // the place it hangs from or is held at
+    if (at === 'hand') { a.p.palm('L', P); if (this.kind === 'torch') P.addScaledVector(this.lean, -.02); else P.y -= .05; a.world(P); } else if (at === 'belt') a.world(P.set(.43, .66, .1)); else if (at === 'floor') { const w = a.state === 'sit' ? a.world(P.set(.8, 0, .28)) : a.world(P.set(.8, 0, .2)); w.y = .665 * a.lampSize; } else P.copy(this.earth);
+    if (this.kind === 'torch') { D.copy(at === 'earth' ? UP : this.lean); if (at === 'earth') D.set(.05, 1, .04).normalize(); const u = this.low * (at === 'earth' ? 0 : 1); D.lerp(V.set(-.1, .55, 1).normalize(), u).normalize(); Q.setFromUnitVectors(UP, D); Q2.setFromAxisAngle(UP, at === 'earth' ? this.turn : a.a); Q.premultiply(Q2); }
+    else { // a pendulum: it stays behind when they set off and swings a little when they stop
+      const L = .34; if (!this.at || this.at.distanceTo(P) > 2) { this.at = P.clone(); this.at.y -= L; this.last = this.at.clone(); } const m = max(1, Math.ceil(dt * 90)), h = dt / m; for (let i = 0; i < m && h > 0; i++) { V.copy(this.at).sub(this.last).multiplyScalar(exp(-h * (at === 'hand' ? 3.4 : 9))); this.last.copy(this.at); this.at.add(V); this.at.y -= 24 * h * h; V.copy(this.at).sub(P); const f = hypot(V.x, V.z), most = L * .42; if (f > most) { V.x *= most / f; V.z *= most / f; } if (V.y > -.2) V.y = -.2; this.at.copy(P).add(V.setLength(L)); }
+      if (at === 'floor') { this.at.copy(P); this.at.y -= L; } D.copy(P).sub(this.at).normalize(); Q.setFromUnitVectors(UP, D); Q2.setFromAxisAngle(UP, a.a); Q.multiply(Q2); }
+    if (this.from && this.k < 1) { const u = ease(this.k); P.lerpVectors(this.from.p, P, u); Q.slerpQuaternions(this.from.q, Q, u); }
+    if (this.kind === 'lamp') P.y = max(P.y, .665 * a.lampSize); /* never into the ground */ const m = this.m, k = seen * (this.size ?? 1), was = m.position; m.position.copy(P); m.quaternion.copy(Q); m.scale.setScalar(max(.001, k)); m.visible = k > .02; if (this.kind === 'torch') this.at = P.clone();
+    // the flame, and what it does to the air
+    const tip = this.tip ||= new T.Vector3(), g = this.glow * k; D.copy(tip); if (this.kind === 'torch') tip.set(0, TIP * k, 0).applyQuaternion(Q).add(P); else tip.set(0, -.37 * k, 0).applyQuaternion(Q).add(P); if (dt > 0 && this.drawn) { V.copy(tip).sub(D).divideScalar(dt); this.wind.lerp(V, min(1, dt * 5)); } this.drawn = true;
+    const fx = st.view.fx; if (g > .03 && m.visible) { const w = 1 + sin(this.t * 11) * .045 + sin(this.t * 7.3) * .05; if (this.f) { const f = this.f; f.visible = true; f.position.copy(tip); D.set(-this.wind.x * .16, 1, -this.wind.z * .16); f.quaternion.setFromUnitVectors(UP, D.normalize()).multiply(Q2.setFromAxisAngle(UP, .3 + sin(this.t * 1.9) * .25)); f.scale.set(g * (2 - w), g * w * 1.12, g * (2 - w)); fx.put(0, tip.x, tip.y + .14, tip.z, 1.15 * w * g, 0xffa040, .42 * g); if ((this.spark = (this.spark || .4) - dt) < 0) { this.spark = .35 + Math.random() * .5; fx.add(6, tip.x, tip.y + .2, tip.z, { vx: (Math.random() - .5) * .35, vy: .9, vz: (Math.random() - .5) * .3, T: .8, a: .09, b: .02, col: 0xffc866, glow: .8, fade: .7, big: 1 }); } } else { const r = min(1.05, max(.3, tip.y * 1.5)); fx.put(0, tip.x, tip.y + .06, tip.z, r * w * g, 0xffb45a, .34 * g); } }
+    if (this.f && !(g > .03 && m.visible)) this.f.visible = false;
+  }
+  light(G, f = 1) { if (this.tip && this.glow > .03 && this.m.visible) G.put(this.tip.x, this.tip.z, this.kind === 'torch' ? 6.4 : 5.6, .8 * this.glow * f * (this.size ?? 1), undefined, clamp(this.tip.y, .5, 2), .72 * this.glow * f); }
+  plant() { const a = this.a; this.earth = a.world(new T.Vector3(.5, 0, .55)); this.earth.y = .12; this.turn = a.a; this.planted = true; }
+  drop() { for (const m of [this.m, this.f]) if (m) { this.a.st.view.scene.remove(m); m.geometry.dispose(); } }
+}
+
+// ---- what they do with it ----
+// Bends down to the hearth, pulls a burning stick out of it and stands up with it. Or takes the one that stands in the ground.
+export const light = a => { let t = 0, got = !!a.carry; a.bow = .5; return { tick(dt) { t += dt; const u = t < .7 ? ease(t / .6) : 1 - ease((t - .85) / .6); a.stoop = max(.001, u); if (!got && t > .35) { got = true; a.carry = new Carried(a, 'torch'); a.carry.size = 0; const p = a.world(new T.Vector3(.1, .4, .8)); a.st.view.fx.sparks(p.x, .5, p.z, 5, [0xffd27a, 0xffe9b0], 1.6, .05); a.st.sound?.('flick', .4); } if (a.carry) { a.carry.size = min(1, a.carry.size === undefined ? 1 : a.carry.size + dt * 5); if (t > .6) a.carry.planted = false; a.carry.low = u; } return t > 1.5; }, end() { a.carry ||= new Carried(a, 'torch'); Object.assign(a.carry, { size: 1, low: 0, planted: false, lit: 1 }); a.stoop = 0; } }; };
+// Lays the torch into the fire (or treads it out where there is none), or sticks it into the ground. A lantern is only blown out.
+export const putOut = (a, plant) => { const q = a.carry; if (!q) return; if (q.kind === 'lamp') { let t = 0; return { tick: dt => (t += dt) > .5 && (q.lit = 0, t > .8), end() { q.lit = 0; } }; } let t = 0, done = false; a.bow = .5; return { tick(dt) { t += dt; const u = t < .8 ? ease(t / .65) : 1 - ease((t - .95) / .6); a.stoop = max(.001, u); q.low = u; if (t > .75 && !done) { done = true; if (plant) q.plant(); else a.st.view.fx.sparks(q.tip.x, q.tip.y, q.tip.z, 6, [0xffd27a, 0xffe9b0], 1.8, .05); } if (done && !plant) { q.size = max(0, (q.size ?? 1) - dt * 5); } return t > 1.6; }, end() { a.stoop = 0; q.low = 0; if (plant) { if (!done) q.plant(); } else { q.drop(); a.carry = null; } } }; };
