@@ -1,2 +1,2 @@
 // The version players see in Settings. Raise it with every release, to the same number as the app update.
-export const VERSION = '0.44.1';
+export const VERSION = '0.45.1';
