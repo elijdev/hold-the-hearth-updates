@@ -23,7 +23,9 @@ import WebKit
                 try? await Task.sleep(for: .milliseconds(500))
                 if await ask(web, "return !!document.getElementById('free') && !document.querySelector('.boot')") as? Bool == true { break }
             }
+            print("PROBE system \(UIDevice.current.systemVersion)")
             print("PROBE title after \(Date().timeIntervalSince(start)) s")
+            fflush(stdout) // the test takes its first picture now
             print("PROBE result: \(await ask(web, script) ?? "nothing")")
             fflush(stdout)
         }

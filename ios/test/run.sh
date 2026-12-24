@@ -1,18 +1,18 @@
 #!/bin/bash
 # Tries the app on simulated devices: start screen, a minute of play, and whether progress survives.
-#   test/run.sh <ThreeFiresLeft.app> <folder for pictures> "iPhone 17 Pro" "iPhone 17 Pro:side" ...
+#   test/run.sh <ThreeFiresLeft.app> <folder for pictures> iOS-26-2 "iPhone 17 Pro" "iPhone 17 Pro:side" ...
 set -u
-app=$1 out=$2; shift 2
+app=$1 out=$2 ios=$3; shift 3
 here=$(cd "$(dirname "$0")" && pwd) id=com.ottermeow.threefiresleft bad=0
 mkdir -p "$out"
-seed='{"runs":6,"learn":3,"lesson":3,"tutor":2,"taught":true,"embers":777,"night":2,"heroes":["ash"],"hero":"ash"}'
+seed='{"runs":6,"learn":3,"lesson":3,"tutor":2,"taught":true,"embers":777,"night":1,"heroes":["ash"],"hero":"ash"}'
 shot() { xcrun simctl io "$dev" screenshot --type=jpeg "$out/$tag-$1.jpg" >/dev/null 2>&1; }
 until_says() { for _ in $(seq "$2"); do grep -q "$1" "$log" && return 0; sleep 1; done; return 1; }
 for what in "$@"; do
   name=${what%%:*} side=; [[ $what == *:side ]] && side=1
   tag=$(echo "$what" | tr ' :()' '-' ) log=$out/$tag.log
   echo "::group::$what"
-  dev=$(xcrun simctl create "test $tag" "$name") || { bad=1; continue; }
+  dev=$(xcrun simctl create "test $tag" "$name" "com.apple.CoreSimulator.SimRuntime.$ios") || { bad=1; continue; }
   xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b >/dev/null
   xcrun simctl install "$dev" "$app"
   export SIMCTL_CHILD_HTH_SAVE=$seed SIMCTL_CHILD_HTH_SCRIPT="$(cat "$here/play.js")"

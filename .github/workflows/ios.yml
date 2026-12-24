@@ -7,6 +7,10 @@ on:
     inputs:
       upload: { description: 'Send it to TestFlight', type: boolean, default: true }
 
+# macos-15 has the Xcode Apple asks for and both systems to test on. Its newer sister, macos-26, is often fully booked.
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app
+
 permissions:
   contents: read
 
@@ -16,10 +20,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-26, name: 'iOS 26', devices: '"iPhone 17 Pro" "iPhone 17 Pro:side" "iPad Pro 13-inch (M5):side"' }
-          - { os: macos-15, name: 'iOS 18', devices: '"iPhone SE (3rd generation)"' }
+          - { name: 'iOS 26', runtime: iOS-26-2, devices: '"iPhone 17 Pro" "iPhone 17 Pro:side" "iPad Pro 13-inch (M5):side"' }
+          - { name: 'iOS 18', runtime: iOS-18-5, devices: '"iPhone SE (3rd generation)"' }
     name: Test on ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -31,14 +35,14 @@ jobs:
       - name: Build
         run: xcodebuild -project ios/ThreeFiresLeft.xcodeproj -scheme ThreeFiresLeft -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Try it
-        run: ios/test/run.sh build/Build/Products/Debug-iphonesimulator/ThreeFiresLeft.app shots ${{ matrix.devices }}
+        run: ios/test/run.sh build/Build/Products/Debug-iphonesimulator/ThreeFiresLeft.app shots ${{ matrix.runtime }} ${{ matrix.devices }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'pictures ${{ matrix.name }}', path: shots }
 
   release:
     name: App Store build
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 30
     env:
       KEY: ${{ secrets.APPLE_KEY }}
