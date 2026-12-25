@@ -1,0 +1,15 @@
+// A button answers the moment it is touched: it goes down and is heard before the finger is lifted. What it does still happens on release,
+// so a finger that slides away or starts to scroll changes nothing. The buttons of the fight itself (#acts, #stick) have their own way.
+const MIN = 110; // a quick tap is still seen as one
+let down = null, t0 = 0, heard = false;
+// In a list that scrolls the finger may only want to scroll, so there the sound waits for the release.
+const scrolls = b => { for (let e = b.parentElement; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return true; return false; };
+const up = () => { const b = down; if (!b) return; down = null; setTimeout(() => b.classList.remove('held'), Math.max(0, MIN - (performance.now() - t0))); };
+export function answer(audio) {
+  const play = audio.play; audio.play = function (k, e) { if (k === 'tap' && heard) { heard = false; return; } return play.call(this, k, e); }; // the release does not sound a second time
+  addEventListener('pointerdown', e => {
+    heard = false; const b = e.target.closest?.('button'); if (!b || b.disabled || e.button > 0 || b.closest('#acts,#stick')) return;
+    up(); down = b; t0 = performance.now(); b.classList.add('held'); if (!scrolls(b)) { audio.play('tap'); heard = true; }
+  }, true);
+  for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, up, true);
+}

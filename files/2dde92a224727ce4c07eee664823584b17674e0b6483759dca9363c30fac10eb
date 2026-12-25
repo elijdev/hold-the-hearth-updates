@@ -1,0 +1,25 @@
+// The first fight of somebody who skipped the tutorial, and everything that is new later on. One thing at a time: each line waits for its moment,
+// stays until the player has done it, and never comes back after that. What is not done in one fight comes again in the next.
+import { SKILLS, POWERS } from './data.js';
+const near = (h, q, r) => Math.hypot(h.x - q.x, h.z - q.z) < r, open = s => s.sites.filter(q => !q.tower).sort((a, b) => a.outer - b.outer || s.trailsOn.includes(b.trail) - s.trailsOn.includes(a.trail))[0];
+// when: is it time. text: what to do. done: the player did it. max: seconds after which it goes away by itself. at: a place to point at. mark: a button to point at.
+// basic: only for those who skipped the tutorial.
+export const FIRSTS = [
+  { id: 'walk', basic: 1, when: () => true, mark: '#stick', text: t => t ? '<b>Walk</b>Push the joystick.' : '<b>Walk</b>Use W, A, S and D.', done: (s, F, dt) => { F.way = (F.way || 0) + (s.hero.moving ? dt : 0); return F.way > 1.2; }, max: 30 },
+  { id: 'fight', basic: 1, when: s => s.enemies.some(e => near(s.hero, e, 9)), text: () => '<b>Keep moving</b>You attack on your own.', done: s => s.kills > 3, max: 14 },
+  { id: 'gems', basic: 1, when: s => s.gems.filter(g => g.kind === 'xp').length > 2 && s.level < 2, text: () => '<b>Pick up the gems</b>They make you stronger.', done: s => s.level > 1, max: 14, at: s => s.gems.filter(g => g.kind === 'xp').sort((a, b) => (a.x - s.hero.x) ** 2 + (a.z - s.hero.z) ** 2 - (b.x - s.hero.x) ** 2 - (b.z - s.hero.z) ** 2)[0] },
+  { id: 'build', basic: 1, when: s => open(s) && s.wood >= s.towerCost('crossbow'), at: open, text: (t, s) => s.siteNear() ? `<b>Build</b>${t ? 'Tap a tower' : 'Press the number of a tower'}. It costs timber.` : '<b>Build a tower</b>Walk up to the marked ring of stones.', done: s => s.built > 0, max: 40 },
+  { id: 'hearth', basic: 1, when: s => s.enemies.some(e => e.goal === 'hearth' && Math.hypot(e.x, e.z) < 16), mark: '.hh', text: () => '<b>Guard the fire</b>Some walk past you to put it out. If it goes out, you lose.', done: (s, F) => (F.t || 0) > 7, max: 8 },
+  { id: 'dash', basic: 1, when: s => s.enemies.filter(e => near(s.hero, e, 3.4)).length > 3, mark: '#dash', text: t => `<b>Too many?</b>${t ? 'Tap the big arrow button' : 'Press Space'} to dash away.`, done: s => s.tally.dash > 0, max: 12 },
+  { id: 'skill', basic: 1, when: s => s.tally.dash > 1 && s.enemies.filter(e => near(s.hero, e, 4)).length > 3, mark: '#skill', text: (t, s) => `<b>${SKILLS[s.skill].name}</b>${t ? 'The small button is' : 'Q is'} your second way out.`, done: s => s.skillCd > 0, max: 10 },
+  { id: 'power', when: s => s.learn > 0 && s.charge >= 1 && s.enemies.length > 8, mark: '#power', text: (t, s) => `<b>${POWERS[s.heroId].name} is ready</b>${t ? 'Tap the glowing button' : 'Press E'}.`, done: s => s.powerUses > 0, max: 20 },
+  { id: 'star', when: s => s.wonders.star?.down, text: () => '<b>A fallen star</b>Reach it before it fades. It grants a wish.', done: s => s.wonders.caught > 0, max: 15 },
+  { id: 'danger', when: s => s.danger() >= 1, mark: '#risk', text: () => '<b>The cold grows bolder</b>You are doing well, so more and stronger ones come.', done: (s, F) => (F.t || 0) > 6, max: 7 },
+];
+// known: what this player has done before; it is filled in here. F: the notes of this fight. Returns the line to show now, or nothing.
+export function first(sim, known, F, dt, basic, learned) {
+  const q = F.at; if (q) { F.t += dt; const did = q.done(sim, F, dt); if (did && F.t > 1.5 || F.t > q.max || !did && F.t > 4 && !q.when(sim, F) && !q.basic) { if (did) { known[q.id] = 1; learned(); } else F.seen[q.id] = 1; F.at = null; F.rest = did ? .8 : 2.5; return null; } return q; }
+  if ((F.rest -= dt) > 0) return null; for (const n of FIRSTS) { if (known[n.id] || F.seen[n.id] || n.basic && !basic || !n.when(sim, F)) continue; F.at = n; F.t = 0; return n; } return null;
+}
+// All that somebody without the tutorial has to learn.
+export const ready = known => FIRSTS.every(q => !q.basic || q.id === 'skill' || q.id === 'gems' || known[q.id]);
