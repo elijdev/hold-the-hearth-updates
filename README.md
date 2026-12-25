@@ -26,4 +26,4 @@ Little Thaw:
 
 - Font: Averia Serif Libre (SIL Open Font License)
 
-The full license texts are included in both apps.
+The license files are included in both apps.
