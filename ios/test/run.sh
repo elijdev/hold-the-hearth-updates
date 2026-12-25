@@ -17,12 +17,12 @@ for what in "$@"; do
   dev=$(xcrun simctl create "test $tag" "$name" "com.apple.CoreSimulator.SimRuntime.$ios") || { bad=1; continue; }
   echo "$(date +%T) made"; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b >/dev/null
   xcrun simctl install "$dev" "$app"
+  shot 0-before # the first picture of a new device can take a minute, so it is not taken during the game
   log=$(xcrun simctl get_app_container "$dev" $id data)/Documents/probe.txt; mkdir -p "$(dirname "$log")"; : > "$log"
   export SIMCTL_CHILD_HTH_SAVE=$seed SIMCTL_CHILD_HTH_SCRIPT="$(cat "$here/play.js")"
   [[ $side ]] && export SIMCTL_CHILD_HTH_SIDE=1 || unset SIMCTL_CHILD_HTH_SIDE
   command xcrun simctl launch --console-pty "$dev" $id > "$printed" 2>&1 &
-  sleep 3; shot 0-opening
-  echo "$(date +%T) opened"; sleep 5
+  echo "$(date +%T) opened"; sleep 8
   # An app that is gone by now has crashed. Say why instead of waiting for it.
   if ! kill -0 $! 2>/dev/null && ! grep -q 'PROBE result' "$log"; then
     echo "$what: ended by itself"; tail -40 "$printed"; sleep 10
@@ -30,8 +30,8 @@ for what in "$@"; do
     xcrun simctl delete "$dev"; echo "::endgroup::"; bad=1; continue
   fi
   until_says 'PROBE title\|did not start' 200 || bad=1
-  sleep 5; shot 1-title
-  sleep 14; for i in 2 3 4; do shot $i-play; sleep 7; done
+  sleep 2; shot 1-title; echo "$(date +%T) title"; touch "$(dirname "$log")/go" # the app waits for this before it plays
+  sleep 19; shot 2-play; shot 3-play; echo "$(date +%T) played"
   until_says 'PROBE result' 150 || bad=1
   sleep 9; shot 6-ad
   xcrun simctl terminate "$dev" $id; unset SIMCTL_CHILD_HTH_SAVE

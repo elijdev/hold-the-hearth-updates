@@ -39,6 +39,10 @@ import WebKit
             say("PROBE faults \(await ask(web, "JSON.stringify(window.probeFaults)") ?? "none")")
             guard await ask(web, ready) as? Bool == true else { say("PROBE result: did not start"); return }
             say("PROBE title after \(Date().timeIntervalSince(start)) s")
+            if script.contains("// waits") { // until the start screen has been photographed, at most a minute and a half
+                let go = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("go").path
+                for _ in 0..<180 where !FileManager.default.fileExists(atPath: go) { try? await Task.sleep(nanoseconds: 500_000_000) }
+            }
             _ = await ask(web, "window.probeResult = undefined; (async () => { \(script) })().then(r => { window.probeResult = String(r) }, e => { window.probeResult = 'error: ' + e }); 0")
             var result: Any?
             while result == nil { try? await Task.sleep(nanoseconds: 500_000_000); result = await ask(web, "window.probeResult") }
