@@ -3,6 +3,7 @@ import { SITE, roads, look, lay } from './sites.js';
 import { GUEST_T, HEAL, DREAD, FIGHT, TWIN, OTTER, RUN, ENEMIES, TOWERS, TOWER_MAX, PATHS, THEMES, ADJECTIVES, FEATURES, SKILLS, RELICS, OMENS, EVENTS, WEAPONS, PASSIVES, HEROES, BOSSES, BONDS, CHAMPS, LOCALS, TRIP, VILLAGES, GIFTS, FINDS, LUCK, STONES, WOODS } from './data.js';
 import { rng, pick } from './rng.js';
 import { muster } from './tale.js';
+import { Dance, RING } from './dance.js';
 
 const CRAFT = .45, BESIDE = 56; // damage a full ring adds, and how close a tower must be to Odile (squared)
 const TAU = Math.PI * 2, CELL = 3, GRID = 32;
@@ -60,7 +61,7 @@ function round(e, x, z, d, wise) {
 export const GAP = 1.3; // half the width of an open gate
 export class Sim {
   // mods: merged rule multipliers; camp: permanent upgrade levels.
-  constructor({ seed = 1, hero = 'ash', mods = {}, camp = {}, night = 1, theme = '', skill = 'leap', learn = 9, boost = 0, folk = [], guest = '', weapon = '', trip = null, map = null, relics = Object.keys(RELICS).filter(k => !RELICS[k].goal) } = {}) {
+  constructor({ seed = 1, hero = 'ash', mods = {}, camp = {}, night = 1, theme = '', skill = 'leap', learn = 9, boost = 0, folk = [], guest = '', weapon = '', trip = null, map = null, relics = Object.keys(RELICS).filter(k => !RELICS[k].goal), dance = null } = {}) {
     this.rs = rng(seed); this.rc = rng(seed ^ 0x9e3779b9);
     const m = this.m = { eSpeed: 1, xp: 1, might: 1, hp: 1, count: 1, eHp: 1, wood: 1, tower: 1, towerCost: 1, startWood: 0, hearth: 1, heroSpeed: 1, towerRate: 1, haste: 1, chase: 1, brute: 1, sapper: 1, snuffer: 1, charge: 1, mend: 0, ...mods };
     this.night = night; m.eHp *= .94 * (1 + .18 * (night - 1)); m.count *= 1 + .06 * (night - 1); this.nightDmg = 1 + .08 * (night - 1);
@@ -89,7 +90,7 @@ export class Sim {
     this.dread = 0; this.room = { hero: 0, fire: 0 }; this.calmT = { hero: 9, fire: 9 }; this.stewT = 0;
     this.finds = {}; this.risk = 0; this.bones = 0; this.marks = 0; this.coalT = 8; this.procs = 0; this.boxes = 0; this.stones ||= []; this.stoneT = 4; this.rf = rng(seed ^ 0x51ed27); this.power1();
     this.things = []; this.walls = []; this.lanes ||= []; this.cat = { x: 1.6, z: 5, a: 0, mode: 'stand', t: 0, cd: 14, still: 0, v: 0 };
-    if (trip) this.resume(trip); this.found = Object.keys(this.finds).length > 0;
+    if (trip) this.resume(trip); this.found = Object.keys(this.finds).length > 0; if (this.know = dance ?? (map ? map.dance ?? 5 : 5)) { this.dance = new Dance(this, this.know); if (trip?.steps) this.dance.learned = { ...trip.steps }; }
   }
   // Takes up a journey: the same hero with everything they have learned, in a new village.
   resume(q) {
@@ -104,7 +105,7 @@ export class Sim {
   // What the hero takes along to the next village. The people there take over the towers and pay for part of them.
   pack() {
     let back = 0; for (const t of this.towers) for (let l = 0; l < t.lv; l++) back += TOWERS[t.type].cost * (l ? 1 + l * .9 : 1);
-    const k = this.stage - 1; return { stage: this.stage + 1, level: this.level, xp: Math.min(this.xp, TRIP.need * .5), wood: Math.round(TRIP.wood + Math.min(120, this.wood) + back * TRIP.keep * .5), mast: this.mast, omens: this.omens, dread: this.dread * DREAD.keep, risk: this.risk, bones: this.bones, marks: this.marks, boxes: Math.floor(this.boxes * .6), finds: this.finds, rerolls: Math.max(1, this.rerolls), revived: this.revived, relit: this.relit, allTrails: this.allTrails, roads: this.roads, m: { ...this.m, count: this.m.count / (k ? TRIP.count(k) : 1) }, weapons: this.weapons, passives: this.passives, relics: this.relics, hp: this.hero.max, hearth: this.hearth.max, charge: this.charge,
+    const k = this.stage - 1; return { steps: this.dance?.learned, stage: this.stage + 1, level: this.level, xp: Math.min(this.xp, TRIP.need * .5), wood: Math.round(TRIP.wood + Math.min(120, this.wood) + back * TRIP.keep * .5), mast: this.mast, omens: this.omens, dread: this.dread * DREAD.keep, risk: this.risk, bones: this.bones, marks: this.marks, boxes: Math.floor(this.boxes * .6), finds: this.finds, rerolls: Math.max(1, this.rerolls), revived: this.revived, relit: this.relit, allTrails: this.allTrails, roads: this.roads, m: { ...this.m, count: this.m.count / (k ? TRIP.count(k) : 1) }, weapons: this.weapons, passives: this.passives, relics: this.relics, hp: this.hero.max, hearth: this.hearth.max, charge: this.charge,
       hero: this.heroId, night: this.night, skill: this.skill, folk: [...this.folk], from: this.map.theme, seed: Math.floor(this.rc() * 2 ** 31) };
   }
   // The two villages the road leads to: different lands, different gifts.
@@ -161,7 +162,7 @@ export class Sim {
   wild(k = 1) { return DREAD.hp ** (this.danger() * k); }
   addWeapon(id) { this.weapons[id] = { lv: 1, fused: false }; this.wt[id] = .3; }
   need() { return this.stage > 1 ? TRIP.need : Math.round(6 + this.level * 5 + this.level ** 2 * 2.5); }
-  might() { return this.allDmg * (1 + .12 * this.p('might')) * (1 + .04 * (this.camp.might || 0)) * this.m.might * (this.relics.cinder && (this.hearth.hp < this.hearth.max / 2 || this.bond('cinder')) ? 1.7 : 1) * (this.relics.skull ? 1.5 : 1) * this.H.base * (1 + CRAFT * this.craft); }
+  might() { return (this.dance ? this.dance.might() : 1) * this.allDmg * (1 + .12 * this.p('might')) * (1 + .04 * (this.camp.might || 0)) * this.m.might * (this.relics.cinder && (this.hearth.hp < this.hearth.max / 2 || this.bond('cinder')) ? 1.7 : 1) * (this.relics.skull ? 1.5 : 1) * this.H.base * (1 + CRAFT * this.craft); }
   // Two relics that belong together, by the name of the first.
   bond(id) { const b = BONDS.find(b => b[0] === id); return !!(this.relics[b[0]] && this.relics[b[1]]); }
   // What fills the ring at the hero's feet. Each hero has to play in their own way to keep it full.
@@ -199,7 +200,7 @@ export class Sim {
     if (e.hp <= 0 || e.under) return;
     if (e.shell > 0) { n *= .12; if (--e.shell === 0) this.emit('crack', { x: e.x, z: e.z }); }
     n *= .9 + Math.random() * .2; if (e.mark > 0) n *= 1.35; if (e.ward > 0 && e.type !== 'warden') n *= .4; if (e.stun > 0) n *= 1 + .15 * this.p('grudge'); if (e.slow > 0 && this.bond('winter')) n *= 1.35; if (e.chill > 0) n *= 1.25; const crit = Math.floor(.07 + .04 * this.p('edge') + this.odds('acorn', .07) + Math.random()); n *= 1 + crit;
-    if (e.boss) n = this.thick(e, n);
+    if (e.boss) n = this.thick(e, this.dance && !this.story && !this.dance.ringing ? n * RING.tough : n);
     e.hp -= n; e.flash = .1; if (kx || kz) { const k = this.budge(e, Math.hypot(kx, kz)); e.kx += kx * k; e.kz += kz * k; }
     this.emit('hit', { x: e.x, z: e.z, n, crit, r: e.r, kx, kz });
     if (e.hp <= 0) this.kill(e); if (this.found) this.proc(e, n);
@@ -231,7 +232,7 @@ export class Sim {
   kill(e) {
     if (this.heroId === 'ash') this.craft = Math.min(1, this.craft + (e.r > .7 ? .14 : .07) / (1 + this.t / 150)); if (this.p('kindling') && Math.random() < .035 * this.p('kindling')) this.zones.push({ x: e.x, z: e.z, r: 1.2, dps: 16 * this.scale(), t: 2 });
     if (e.boss && this.story && !this.queue.some(q => ENEMIES[q.type].boss) && !this.enemies.some(o => o !== e && o.boss && o.hp > 0)) e.last = 1; // in the story the last boss ends the map, whoever else is still about
-    this.kills++; this.combo = (this.comboT > 0 ? this.combo : 0) + 1; this.comboT = 2; const Y = this.tally; Y.combo = Math.max(Y.combo, this.combo); Y.foe[e.type] = (Y.foe[e.type] || 0) + 1; if (this.combo % 40 === 0) { this.frenzy = 5; this.emit('frenzy', { n: this.combo }); } this.emit('kill', { x: e.x, z: e.z, type: e.type, r: e.type === 'twin' && this.enemies.some(o => o !== e && o.type === 'twin' && o.hp > 0) ? 1.3 : e.r, a: e.a, kx: e.kx, kz: e.kz, champ: e.champ, last: e.last, look: e.look });
+    this.kills++; this.combo = (this.comboT > 0 ? this.combo : 0) + 1; this.comboT = 2; const Y = this.tally; Y.combo = Math.max(Y.combo, this.combo); Y.foe[e.type] = (Y.foe[e.type] || 0) + 1; if (this.combo % 40 === 0) { this.frenzy = 5; this.emit('frenzy', { n: this.combo }); } this.emit('kill', { friend: !!this.dance?.join(e), x: e.x, z: e.z, type: e.type, r: e.type === 'twin' && this.enemies.some(o => o !== e && o.type === 'twin' && o.hp > 0) ? 1.3 : e.r, a: e.a, kx: e.kx, kz: e.kz, champ: e.champ, last: e.last, look: e.look });
     const D = ENEMIES[e.type], w = D.wood * this.m.wood * (1 + .2 * this.p('timber'));
     const n = Math.floor(w) + (Math.random() < w % 1 ? 1 : 0); if (n) { this.wood += n; this.emit('wood', { x: e.x, z: e.z, n }); }
     this.charge = Math.min(1, this.charge + (e.boss ? .5 : e.type === 'brute' ? .05 : .009) * this.m.charge * (this.relics.horn ? 2 : 1) / (1 + this.powerUses * .12));
@@ -268,7 +269,7 @@ export class Sim {
   hurtHero(n, by = '') {
     const h = this.hero; if (h.inv > 0 || this.over) return; this.calmT.hero = 0;
     if (this.heroId === 'bram') n *= 1 - .3 * this.craft; if (this.heroId === 'wren') { n *= 1 - this.craft * Math.min(.4, .14 + .025 * this.level); this.craft *= .4; } // whoever runs is only grazed, and Wren learns that better and better n *= .94 ** this.p('hide'); if (this.f('bramble')) this.blast(h.x, h.z, 3.4, 30 * this.f('bramble') * this.scale(), 5);
-    h.hp -= n; h.inv = .35; h.hurt = .3; this.tally.clean ??= this.t; this.emit('hurt', { n });
+    h.hp -= n; h.inv = .35; h.hurt = .3; this.tally.clean ??= this.t; this.emit('hurt', { n }); this.dance?.hurt();
     if (h.hp <= 0) { h.hp = 0; this.over = 'hero'; this.cause = by; this.emit('lose'); }
   }
   hurtHearth(n, by = '') {
@@ -397,6 +398,7 @@ export class Sim {
   // After the last one has fallen, whoever is left turns round and walks back into the dark.
   // The night is won: whatever still lies about flies to the hero, who turns round to be seen.
   gather(dt) {
+    this.dance?.feast(dt);
     const h = this.hero, k = Math.min(1, dt * 6); h.moving = false; h.a -= Math.atan2(Math.sin(h.a), Math.cos(h.a)) * k; this.reap = (this.reap || 0) + dt; let told = false;
     for (const g of this.gems) { const x = h.x - g.x, z = h.z - g.z, q = Math.hypot(x, z) || 1; if (this.reap < .25 + q * .05) continue; g.pull = (g.pull || 3) + dt * 30; const s = Math.min(q, g.pull * dt); g.x += x / q * s; g.z += z / q * s; if (q < .6) { g.got = true; if (!told && (this.reapT = (this.reapT || 0) - dt) <= 0) { told = true; this.reapT = .07; this.emit('gem'); } } }
     this.gems = this.gems.filter(g => !g.got);
@@ -511,7 +513,7 @@ export class Sim {
     if (this.p('hearthstone')) this.mend('fire', this.p('hearthstone') * .7 * dt);
     this.procs = 0; this.power1(); this.woods(dt); this.spawner(dt); this.moveEnemies(dt); this.regrid(); this.roll(dt); this.tally.low = Math.min(this.tally.low, this.hearth.hp / this.hearth.max);
     this.tend(dt); this.fireWeapons(dt); this.fireTowers(dt); this.moveShots(dt); this.pickups(dt);
-    this.enemies = this.enemies.filter(e => e.hp > 0);
+    if (!this.over) this.dance?.step(dt); this.enemies = this.enemies.filter(e => e.hp > 0);
   }
 
   moveEnemies(dt) {
@@ -534,13 +536,15 @@ export class Sim {
       if (tw && d < e.r + 1.15) { sp = 0; if (e.cd <= 0) { e.cd = .9; this.hurtTower(tw, e.dmg); } }
       if (e.type === 'brute' && e.cd <= 0) for (const t of this.towers) if (!t.broken && d2(t, e) < 5.5) { e.cd = 1.3; this.hurtTower(t, e.dmg); break; }
       if (e.boss) { const r = this.bossAct(e, dt, vx, vz, d); if (r) { vx = r.x; vz = r.z; sp = r.sp; } }
-      if (e.stun > 0) sp = 0;
+      if (e.stun > 0) sp = 0; if (e.held > 0) { e.held -= dt; sp *= .4; }
       const reach = g === H ? H.r + e.r * .6 : 0;
       if (g === H && e.type !== 'totem' && d < reach + .25) { sp = 0; if (e.boss) { if (e.cd <= 0) { e.cd = e.last ? 2 : 1.1; this.hurtHearth(e.dmg * (e.last && this.story ? .5 : 1), e.type); } } else { e.hp = 0; this.hurtHearth((ENEMIES[e.type].douse || 12) * (e.champ ? 3 : 1) * (1 + this.t / 900) * this.nightDmg * (1 + DREAD.dmg * this.danger()), e.type); this.emit('douse', { x: e.x, z: e.z, r: e.r, type: e.type, a: e.a }); continue; } }
       // Push apart from neighbours.
       let px = 0, pz = 0, n = 0;
       if (!e.boss) this.near(e.x, e.z, e.r, o => { if (o === e) return; const ox = e.x - o.x, oz = e.z - o.z, q = Math.hypot(ox, oz) || .01, ov = e.r + o.r - q; if (ov > 0) { px += ox / q * ov; pz += oz / q * ov; } if (++n > 6) return false; }); e.pals = n;
-      e.x += (vx * sp + e.kx * 5) * dt + px * Math.min(1, dt * 7); e.z += (vz * sp + e.kz * 5) * dt + pz * Math.min(1, dt * 7);
+      // Nobody changes direction from one picture to the next, except to jump, to storm ahead or when stunned.
+      if (e.mx === undefined || e.boss || e.dash > 0 || e.jump > 0 || e.wind > 0 || e.stun > 0 || gap) { e.mx = vx * sp; e.mz = vz * sp; } else { const k = 1 - Math.exp(-dt * 10); e.mx += (vx * sp - e.mx) * k; e.mz += (vz * sp - e.mz) * k; }
+      e.x += (e.mx + e.kx * 5) * dt + px * Math.min(1, dt * 7); e.z += (e.mz + e.kz * 5) * dt + pz * Math.min(1, dt * 7);
       const f = Math.exp(-dt * 9); e.kx *= f; e.kz *= f;
       if (e.type === 'twin') { if (!e.a || !(e.wind > 0 && !e.far)) e.a = Math.atan2(dx, dz); } else if (sp !== 0 || !e.a) e.a = Math.atan2(vx, vz); else e.a = Math.atan2(dx, dz);
       if (!e.boss && !tw) for (const t of this.towers) { if (t.broken) continue; const ox = e.x - t.x, oz = e.z - t.z, q = Math.hypot(ox, oz) || .01, m = e.r + .85; if (q < m) { const s = (m - q) / q; e.x += ox * s - oz / q * dt * 1.6; e.z += oz * s + ox / q * dt * 1.6; } }
@@ -755,7 +759,7 @@ export class Sim {
     const echo = Math.min(.75, this.odds('shell', .1)); for (const t of this.towers) {
       if (echo && t.cd > (t.was ?? 9) + .2 && Math.random() < echo) t.cd = .14; t.was = t.cd;
       t.hurt -= dt; if (t.broken) continue; if (this.p('wax')) t.hp = Math.min(t.max, t.hp + t.max * .004 * this.p('wax') * dt); if (t.ice > 0) { t.ice -= dt; continue; }
-      t.cd -= dt * rate * (this.overtime > 0 ? 2 : 1) * (this.relics.drum && (d2(t, this.hero) < 49 || this.bond('drum')) ? 1.6 : 1) * (this.heroId === 'odile' && d2(t, this.hero) < BESIDE ? 1.12 : 1) * (wars.some(w => w !== t && d2(w, t) < this.range(w) ** 2) ? 1.4 : 1); if (t.cd > 0) continue;
+      if (t.glad > 0) t.glad -= dt; t.cd -= dt * rate * (t.glad > 0 ? 2 : 1) * (this.overtime > 0 ? 2 : 1) * (this.relics.drum && (d2(t, this.hero) < 49 || this.bond('drum')) ? 1.6 : 1) * (this.heroId === 'odile' && d2(t, this.hero) < BESIDE ? 1.12 : 1) * (wars.some(w => w !== t && d2(w, t) < this.range(w) ** 2) ? 1.4 : 1); if (t.cd > 0) continue;
       const D = TOWERS[t.type], R = this.range(t), dmg = D.dmg * 1.65 ** (t.lv - 1) * mul * (this.p('oil') && d2(t, this.hero) < BESIDE ? 1 + .125 * this.p('oil') : 1);
       if (t.type === 'bell') { let n = 0; this.near(t.x, t.z, R, e => { n++; const d = Math.hypot(e.x - t.x, e.z - t.z) || 1; e.slow = t.path === 'frost' ? 3 : 1.5; if (t.path === 'frost') e.mark = 2.4; this.hit(e, dmg, (e.x - t.x) / d * 1.6, (e.z - t.z) / d * 1.6); }); if (!n) { t.cd = .15; continue; } t.cd = D.rate; this.emit('pulse', { x: t.x, z: t.z, r: R }); continue; }
       const e = this.threat(t.x, t.z, R, t.type === 'mortar' ? 2.5 : 0); if (!e) { t.cd = .12; continue; }
@@ -842,12 +846,14 @@ export class Sim {
     out.length = Math.min(out.length, n);
     while (out.length < n && pool.length) { let s = 0; for (const p of pool) s += p[1]; let r = this.rc() * s, i = 0; while (i < pool.length - 1 && (r -= pool[i][1]) > 0) i++; const o = pool.splice(i, 1)[0][0]; if (this.learn > 2 && (o.more || o.t === 'mast')) { o.rare = this.rarity(this.rc); o.gain = LUCK.card[o.rare]; } out.push(o); }
     while (out.length < n) { const f = ['wood', 'heal', 'mend', 'wood'][out.length % 4]; if (out.some(o => o.t === f)) break; out.push({ t: f }); }
+    if (this.know > 1) { const o = this.dance.card(); if (this.learn > 2) { o.rare = this.rarity(this.rc); o.gain = LUCK.card[o.rare]; } o.lv = Math.floor(this.dance.lv(o.id)) + 1; if (out.length < n) out.push(o); else if (out[n - 1].t !== 'fuse') out[n - 1] = o; } // the dance is always one of the choices
     return out;
   }
   take(o) {
     const G = o.gain || 2, x = G / 2; // how much a card gives: 2 is a normal one
     this.pending = Math.max(0, this.pending - 1);
-    if (o.t === 'fuse') { this.weapons[o.id].fused = true; this.fusions++; this.emit('fuse', { id: o.id }); }
+    if (o.t === 'step') this.dance.learn(o.id, x);
+    else if (o.t === 'fuse') { this.weapons[o.id].fused = true; this.fusions++; this.emit('fuse', { id: o.id }); }
     else if (o.t === 'weapon') { if (this.weapons[o.id]) this.weapons[o.id].lv += 2; else this.addWeapon(o.id); }
     else if (o.t === 'mast') { this.mast[o.id] = (this.mast[o.id] || 0) + x; if (o.id === 'hearth') { this.hearth.max += 90 * x; this.hearth.hp = Math.min(this.hearth.max, this.hearth.hp + 120 * x); } if (o.id === 'coat') { this.hero.max += 25 * x; this.hero.hp = Math.min(this.hero.max, this.hero.hp + 60 * x); } }
     else if (o.t === 'wood') this.wood += 80;

@@ -1,0 +1,28 @@
+// What the player reads about the dance (rules in dance.js): the lessons in a fight, the shapes on the pause screen and the number of friends in line.
+import { icon } from './icons.js';
+// need: the level of the dance that has it. line: how many friends it takes, a few more than the rules ask for, so that it works the first time.
+export const SHAPES = [
+  { id: 'circle', need: 1, line: 10, name: 'Circle', how: 'Walk in a circle back to your line', what: 'everyone close by joins' },
+  { id: 'tent', need: 3, line: 13, name: 'Triangle', how: 'Walk a triangle with your line', what: 'it becomes a tent that keeps the cold out' },
+  { id: 'zigzag', need: 4, line: 10, name: 'Zigzag', how: 'Walk a zigzag', what: 'your friends throw little flames' },
+  { id: 'eight', need: 5, line: 22, name: 'Two circles', how: 'Walk two circles, one left and one right', what: 'they warm everyone around' },
+];
+// What a circle can go around. These lessons come once the thing is there.
+const AROUND = [
+  { id: 'boss', need: 3, line: 10, icon: 'circle', how: 'Circle the boss with your line', what: 'nothing warms it more', when: s => s.enemies.some(e => e.boss && e.hp > 0 && e.born > 3) },
+  { id: 'tower', need: 2, line: 12, icon: 'circle', how: 'Circle a tower with your line', what: 'it shoots faster for a while', when: s => s.towers.some(t => !t.broken && Math.hypot(t.x - s.hero.x, t.z - s.hero.z) < 8) },
+];
+const did = D => ({ line: D.made > 5, circle: D.closed, tent: D.tents, zigzag: D.zigzags, eight: D.eights, boss: D.bosses, tower: D.towers });
+const SHOW = 9, WAIT = 14, TIMES = 4;
+// One lesson at a time, only while the line is long enough for it, and never again once it was done. known: what this player has done before; it is filled in here.
+export function lesson(sim, known, run, dt, learned) {
+  const D = sim.dance; if (!D || sim.over) return ''; const L = run.steps ||= { t: 0, wait: 2, at: null, seen: {} }, now = did(D);
+  for (const k in now) if (now[k] && !known[k]) { known[k] = 1; if (L.at?.id === k) { L.at = null; L.wait = 6; } learned(); }
+  if (!known.line) return D.made ? '<b>They take your hand</b>Monsters you have warmed follow you.' : '';
+  if (L.at) { if ((L.t += dt) > SHOW) { L.at = null; L.wait = WAIT; return ''; } const q = L.at; return `<span class="shape">${icon(q.icon || q.id)}<span><b>${q.how}</b>${q.what[0].toUpperCase() + q.what.slice(1)}.</span></span>`; }
+  if ((L.wait -= dt) > 0) return '';
+  const next = AROUND.concat(SHAPES).filter(q => D.know >= q.need && !known[q.id] && (L.seen[q.id] || 0) < TIMES && (q.id === 'circle' || known.circle) && (!q.when || q.when(sim))).find(q => q.id === 'boss' || q.id === 'circle' || !AROUND.includes(q)) || AROUND.find(q => q.id === 'tower' && D.know >= q.need && known.circle && !known.tower && !L.seen.tower && q.when(sim));
+  if (next && D.pals.length >= next.line) { L.at = next; L.t = 0; L.seen[next.id] = (L.seen[next.id] || 0) + 1; } return '';
+}
+// The shapes for the pause screen: [id, text].
+export const shapesOf = sim => sim.dance ? SHAPES.filter(q => sim.dance.know >= q.need).map(q => [q.id, `<b>${q.name}.</b> ${q.how}: ${q.what}.`]) : [];

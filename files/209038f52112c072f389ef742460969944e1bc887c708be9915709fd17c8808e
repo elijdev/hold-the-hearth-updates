@@ -41,7 +41,7 @@ export function swingFree(at, tip, long, ground = 0) {
 }
 const ONCE = new Set(['hit', 'die', 'cheer', 'cast', 'chop', 'heavy', 'slice', 'spin', 'stab', 'roll', 'jump', 'use', 'taunt', 'throw', 'raise', 'rise', 'fall', 'mend', 'wake', 'lieDown', 'lieUp', 'chairDown', 'chairUp', 'floorDown', 'floorUp', 'pick', 'drink']);
 // ---- movement ---- Every figure shares one skeleton, so all clips fit in one small texture: a row for each moment, three texels for each bone.
-const FINE = 2, W = (META.joints + 2) * 3, EXTRA = 52, H = (META.rows + EXTRA) * FINE, FPS = META.fps * FINE, raw = new Int16Array(bin, META.anim, META.rows * META.joints * 7), tape = new Float32Array(W * H * 4);
+const FINE = 2, W = (META.joints + 2) * 3, EXTRA = 100, H = (META.rows + EXTRA) * FINE, FPS = META.fps * FINE, raw = new Int16Array(bin, META.anim, META.rows * META.joints * 7), tape = new Float32Array(W * H * 4);
 { const q0 = new T.Quaternion(), q1 = new T.Quaternion(), p0 = new T.Vector3(), p1 = new T.Vector3(), m = new T.Matrix4(), get = (row, j, q, p) => { const o = (row * META.joints + j) * 7; q.set(raw[o] / 32767, raw[o + 1] / 32767, raw[o + 2] / 32767, raw[o + 3] / 32767).normalize(); p.set(raw[o + 4] / 4096, raw[o + 5] / 4096, raw[o + 6] / 4096); };
   for (const k in CLIPS) { const [a, n] = CLIPS[k]; for (let f = 0; f < n * FINE; f++) for (let j = 0; j < META.joints; j++) { const i = Math.floor(f / FINE), t = f / FINE - i, i1 = Math.min(n - 1, i + 1); get(a + i, j, q0, p0); get(a + i1, j, q1, p1); m.compose(p0.lerp(p1, t), q0.slerp(q1, t), ONE); const e = m.elements, o = ((a * FINE + f) * W + j * 3) * 4; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) tape[o + r * 4 + c] = e[c * 4 + r]; } } }
 // Two more bones that nobody recorded: what hangs from the right hand (HANG.R) and from the left (HANG.L), such as a bucket on its handle. The hand holds the handle, and the rest swings
@@ -68,6 +68,8 @@ export const SKELETON = { up: META.parents, rest: META.bind }, CAST = 32, tapeOf
 const livePic = new Float32Array(W * CAST * 4); export const live = { rowOf: i => livePic.subarray(i * W * 4, (i + 1) * W * 4), film: new T.DataTexture(livePic, W, CAST, T.RGBAFormat, T.FloatType) }; live.film.needsUpdate = true;
 // The row for a clip at a time in seconds. loop: starts over; otherwise it holds the last moment.
 export function frame(clip, t, loop = true) { const [a, n, d] = CLIPS[clip], N = (n - 1) * FINE; let f = t * FPS; f = loop ? ((f % N) + N) % N : Math.max(0, Math.min(N, f)); return a * FINE + Math.floor(f); }
+// The same with its fraction, for whoever wants to blend from one row to the next: shown row by row, slow steps look like single pictures.
+export function spot(clip, t, loop = true) { const [a, n] = CLIPS[clip], N = (n - 1) * FINE; let f = t * FPS; f = loop ? ((f % N) + N) % N : Math.max(0, Math.min(N, f)); return a * FINE + f; }
 export const length = clip => CLIPS[clip][2];
 
 const SKIN = `

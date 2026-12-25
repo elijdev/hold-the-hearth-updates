@@ -11,6 +11,7 @@ import { keepsakes } from './keepsakes.js';
 import { built } from './evenings.js';
 import { Glow, light, fallen, overhead } from './glow.js';
 import { ICE, CHILL, stay, frost, thaw } from './soft.js';
+import * as pals from './pals.js';
 import { Fx, S as FX, R as rand, LOOKS } from './fx.js';
 const V = new T.Vector3(), O = new T.Object3D(), K = new T.Color(), WHITE = new T.Color(1, 1, 1);
 const DARK = new T.Color(0x20282a), SEEN = new T.Frustum(), PM = new T.Matrix4(), BALL = new T.Sphere(new T.Vector3(), 9);
@@ -57,7 +58,7 @@ const lighter = (g, cube) => {
 };
 export class View {
   constructor(canvas, overlay) {
-    rehearse();
+    rehearse(); pals.practise();
     this.canvas = canvas; this.ov = overlay; this.c = overlay.getContext('2d');
     this.r = new T.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap;
@@ -125,7 +126,7 @@ export class View {
   // The otter cat. In a run the sim moves it; by the fire at home it sleeps, wakes, plays with its pebble, and likes to be petted.
   otter(S, dt, opt) {
     const c = S.cat, o = this.cat ||= new Otter(this.scene), T0 = this.time; this.glee -= dt; this.petT -= dt; const play = this.stage?.cat; let pose = c.mode, x = c.x, z = c.z, a = c.a, k = Math.min(1, ((play || c).v || 0) / 7);
-    if (opt.title) { const tall = this.cam.aspect < 1, base = Math.PI / 2 - S.trails[0], b = base + (tall ? .06 : .4), r = tall ? 5.5 : 5.1, q = T0 % 46; x = Math.sin(b) * r; z = Math.cos(b) * r; a = b + (tall ? .35 : -.5); pose = this.petT > 0 ? (this.petT > .9 ? 'roll' : 'up') : q < 8 ? 'stand' : q < 18 ? 'up' : q < 20 ? 'stand' : q < 32 ? 'float' : 'sleep'; if (pose === 'sleep') a -= 1.7; if (pose === 'float') a -= 2.1; /* its face and paws to the camera */ }
+    if (opt.title) { const tall = this.cam.aspect < 1, base = Math.PI / 2 - S.trails[0], b = base + (tall ? .06 : .4), r = tall ? 5.5 : 5.1, q = T0 % 46; x = Math.sin(b) * r; z = Math.cos(b) * r; a = b + (tall ? .35 : -.5); if (this.camp0) [x, z, a] = this.camp0.cat(); pose = this.petT > 0 ? (this.petT > .9 ? 'roll' : 'up') : q < 8 ? 'stand' : q < 18 ? 'up' : q < 20 ? 'stand' : q < 32 ? 'float' : 'sleep'; if (pose === 'sleep') a -= 1.7; if (pose === 'float') a -= 2.1; /* its face and paws to the camera */ }
     else if (play) pose = play.pose; else if (S.over === 'win' || (this.glee > 0 && pose === 'stand')) pose = 'cheer'; else if (S.over) pose = 'crouch'; else if (pose === 'stand' && (c.still > 1.6 || opt.mute)) pose = 'up';
     if (!play && !opt.title && pose !== 'run' && pose !== 'slide' && pose !== 'crouch') { const q = Math.atan2(S.hero.x - x, S.hero.z - z), f = c.still > .4 ? q : a; c.a += Math.atan2(Math.sin(f - c.a), Math.cos(f - c.a)) * Math.min(1, dt * 5); a = c.a; }
     // In a run it is small, so a lighter copy of its mesh does.
@@ -207,6 +208,7 @@ export class View {
     Object.assign(S, { t: sim.over === 'win' ? sim.t : sim.t0, over: null, event: null, decoy: null, ray: null, wavefront: null, craft: 0, rush: 0, frenzy: 0, hearth: { ...sim.hearth, hp: sim.hearth.max, hurt: 0 }, barrels: sim.barrels.map(b => ({ ...b, back: 0, fuse: 0 })) });
   }
   setRun(sim, seed, home) {
+    this.land0?.drop(); this.land0 = null; this.camp0?.drop(); this.camp0 = null; if (this.cam.view?.enabled) this.cam.clearViewOffset();
     this.unstage(); this.night1 = false; this.kindle = home ? 1 : 0; if (!home) this.reach = .1; this.dress(); this.fallen = null; this.glows.length = 0; this.pull = 0; this.people(sim, home); this.walkers = []; if (home) for (const k of ['boulders', 'graves', 'barrels', 'springs', 'ice']) sim[k] = sim[k].filter(q => k !== 'barrels' && Math.hypot(q.x, q.z) > 13);
     for (const m of this.rings) m.visible = false; this.dying = []; this.dawn = 0; for (const k in this.kick) this.kick[k] = 0; this.treads.length = 0; this.nums.length = this.souls.length = 0; this.fx.clear(); for (const m of this.towers.values()) this.scene.remove(m.g); this.towers.clear(); this.setHero(sim.heroId); this.focus.set(sim.hero.x, 0, sim.hero.z);
     if (this.world) { this.scene.remove(this.world); this.world.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); this.gtex.dispose(); }
@@ -259,7 +261,10 @@ export class View {
     const fx = this.fx;
     switch (e.k) {
       case 'hit': if (this.showNums && e.crit && e.n > 25 && this.nums.length < 10) this.num(e.x, e.z, 1.4 + e.r, Math.round(e.n), '#ffd23f', 21); if (e.crit || (this.hits = (this.hits || 0) + 1) % 2 === 0) fx.spark(e); break;
-      case 'kill': if (e.r > 1.4) { this.fallen = { ...e, t: 0 }; break; } if (this.dying.length < 80) this.dying.push({ ...e, t: 0, dur: stay(e, this.dying.length * [2.5, 1.6, 1][this.q]), ...this.thrown(e), ...(e.type === 'twin' && this.sim?.story ? { boss: 'stay', dur: 900 } : null), spin: (Math.random() - .5) * 2 }); if (!e.champ || e.r > .7) fx.death(e); if (e.r > .7) this.jar(e.r > 1 ? .4 : .2, e); break;
+      case 'kill': if (e.r > 1.4) { this.fallen = { ...e, t: 0 }; break; } if (!e.friend && this.dying.length < 80) this.dying.push({ ...e, t: 0, dur: stay(e, this.dying.length * [2.5, 1.6, 1][this.q]), ...this.thrown(e), ...(e.type === 'twin' && this.sim?.story ? { boss: 'stay', dur: 900 } : null), spin: (Math.random() - .5) * 2 }); if (!e.champ || e.r > .7) fx.death(e); if (e.r > .7) this.jar(e.r > 1 ? .4 : .2, e); break;
+      case 'homeward': if (this.dying.length < 80) this.dying.push({ ...e.p, bare: true, down: true, t: .72, dur: 1.9, vx: 0, vz: 0, home: undefined }); break;
+      case 'dance': fx.wave(e.x, e.z, e.far, 0xffc878, .9, .7); fx.wave(e.x, e.z, e.r, 0xffe2a8, .7, .5, { wait: .12 }); fx.warmth(e.x, e.z, e.r * 1.2); if (e.n > 2) this.num(e.x, e.z, 2.6, '+' + e.n, '#ffd98a', 30); break;
+      case 'shape': if (e.kind === 'eight') fx.wave(e.x, e.z, e.r, 0xffc878, 1.4, .6); if (e.first) this.num(e.x, e.z, 3.6, { tent: 'Tent!', eight: 'Double ring!', zigzag: 'Fireflies!' }[e.kind], '#ffe6a8', 34); break;
       case 'champ': fx.wave(e.x, e.z, 4, TRAIT[e.champ], .6); fx.puffs(e.x, .6, e.z, 8, [TRAIT[e.champ], 0x3a3432], 1.6, 2.5, .7, .1, .8); break;
       case 'dash': { const c = HUE[this.heroIs], h = this.sim?.hero || e, a = Math.atan2(h.dz || 0, h.dx || 0); fx.wave(e.x, e.z, 1.7, c, .28); for (let i = 0; i < 6; i++) { const o = rand(.8, -.8); fx.add(FX.streak, e.x - Math.sin(a) * o, .3 + rand(1.2), e.z + Math.cos(a) * o, { vx: Math.cos(a) * 13, vz: Math.sin(a) * 13, drag: 4, T: .3, a: .1, b: .1, tail: 1.8, col: i % 2 ? c : 0xffffff, glow: .4, wait: i * .02 }); } fx.puffs(e.x, .2, e.z, 4, LOOK.dust, 1.1, .7, .45, 0, .7); if (this.heroIs === 'bram') this.jar(.2, e); break; }
       case 'skill': if (e.s === 'blink') { this.act.blink = 1; fx.add(FX.twirl, e.x, 1, e.z, { T: .4, a: .3, b: 1.5, col: 0x5ff0d8, spin: 8, glow: .5 }); } fx.wave(e.x, e.z, 2.2, 0x5ff0d8, .35); break;
@@ -361,7 +366,7 @@ export class View {
     // A tower that has just fired lights up at the muzzle. A fused weapon leaves a soft glow on the hero.
     for (const t of S.towers) { if (t.broken || t.shot === undefined) continue; const q = S.t - t.shot; if (q < .12 && t.type !== 'coil') { const c = Math.sin(t.a), w = Math.cos(t.a); fx.put(FX.pop, t.x + c * 1.3, 2.3, t.z + w * 1.3, (t.type === 'mortar' ? .9 : .5) * (1 - q * 4), 0xffe2a0, .9, { rot: t.shot * 9, add: .3 }); } else if (t.type === 'coil') { const u = Math.min(1, q); fx.put(FX.glow, t.x, 3.1, t.z, 1.1 + (1 - u) * .6, 0x7fe8ff, .35 + .4 * (1 - u), { add: .8 }); } }
     this.volley = 0; if (live && this.later?.length) { for (const q of this.later) if ((q.t -= dt) <= 0) fx.strike(q.x, q.z); this.later = this.later.filter(q => q.t > 0); }
-    fx.gentle = this.gentle; fx.crowd = S.enemies.length; fx.over.material.uniforms.veil.value = this.stage ? 1 : .3; if (live) { fx.step(dt); fx.drawJolts(dt); } else fx.step(0); fx.end(dt);
+    fx.gentle = this.gentle; fx.crowd = S.enemies.length; fx.over.material.uniforms.veil.value = this.stage ? 1 : .3; if (live) { fx.step(dt); fx.drawJolts(dt); } else fx.step(0); if (!this.stage) (this.land0 || this.camp0)?.glow({ put() {} }, fx, this.time); fx.end(dt);
   }
   light(sim, dt) {
     const late = sim.story?.night || 0, k = Math.max(late, Math.min(1, sim.t / RUN.bossAt.at(-1))), sky = LOOK.sky; let i = 0; while (i < 2 && k > AT[i + 1]) i++; const a = sky[i], b = sky[i + 1], q = Math.min(1, (k - AT[i]) / (AT[i + 1] - AT[i]));
@@ -381,7 +386,7 @@ export class View {
   render(sim, dt, opt = {}) {
     const real = opt.real ?? dt;
     if (opt.title && (this.stage || this.camp)) this.unstage(); this.sim = sim; const S = this.stage ? this.quiet : sim, h = S.hero, tm = clock.value = this.time += dt, B = this.blob; this.light(S, dt);
-    if (opt.title) { const a = Math.PI / 2 - S.trails[0], tall = this.cam.aspect < 1, b = a + (tall ? .5 : 2.2), r = tall ? 3.9 : 5; /* a seat on the ground, not one that follows the camera */ h.x = Math.sin(b) * r; h.z = Math.cos(b) * r; h.a = a; }
+    if (opt.title && this.camp0) this.camp0.hero(h); else if (opt.title) { const a = Math.PI / 2 - S.trails[0], tall = this.cam.aspect < 1, b = a + (tall ? .5 : 2.2), r = tall ? 3.9 : 5; /* a seat on the ground, not one that follows the camera */ h.x = Math.sin(b) * r; h.z = Math.cos(b) * r; h.a = a; }
     // Hero
     if (this.wasAir && !(h.air > 0)) { this.act.land = 1; this.landed = true; this.fx.slam(h.x, h.z, 3.4, 0x5ff0d8); } this.wasAir = h.air > 0; const stage = this.stage; if (stage) { this.hero.clear(); this.mark.visible = this.fill.visible = false; stage.step(dt); } else { this.camp?.step(dt); this.pose(S, this.act.cheer > 0 || S.over ? Math.max(dt, real) : dt, opt); B.add(h.x, .03, h.z, 0, h.air > 0 ? .4 : .5); if (this.flat) this.shadow(h.x, h.z, .8, 1.7); { const c = S.craft, on = !opt.title && !S.over && !this.glide; this.mark.visible = on; this.mark.position.set(h.x, .055, h.z); this.fill.visible = on && c > .02; this.fill.position.set(h.x, .06, h.z); this.fill.geometry.setDrawRange(0, Math.round(c * 48) * 6); this.fill.material.color.set(HUE[S.heroId]); this.fill.scale.setScalar(c > .97 ? 1.06 + Math.sin(tm * 7) * .05 : 1); if (on && c > .75 && dt > 0 && Math.random() < dt * 14) this.mote(h.x + rand(.7, -.7), .2, h.z + rand(.7, -.7), HUE[S.heroId], .09, 2.4); } }
     if ((S.rush > 0 || S.frenzy > 0) && Math.random() < dt * 25) this.mote(h.x + rand(.6, -.6), .4, h.z + rand(.6, -.6), S.rush > 0 ? 0xff7a2a : 0xffd23f, .14, 2.6, .45);
@@ -394,7 +399,7 @@ export class View {
     { let n = 0; for (const e of S.enemies) if (e.flash > 0) n++; this.struck = n; }
     for (const e of S.enemies) {
       if (e.under > 0) { // only ripples show where it is
-        if (dt > 0 && Math.random() < dt * 9) this.fx.puffs(e.x, .1, e.z, 1, LOOK.dust, .7, .7, .5, 0, .6); B.add(e.x, .04, e.z, 0, .75 + Math.sin(tm * 9 + e.ph) * .12); B.add(e.x, .05, e.z, 0, .4 + Math.sin(tm * 9 + e.ph + 1.5) * .1); continue; }
+        if (dt > 0 && Math.random() < dt * 9) this.fx.puffs(e.x, .1, e.z, 1, LOOK.dust, .7, .7, .5, 0, .6); B.add(e.x, .04, e.z, 0, .75 + Math.sin(tm * 9 + (e.own ??= e.ph)) * .12); B.add(e.x, .05, e.z, 0, .4 + Math.sin(tm * 9 + (e.own ??= e.ph) + 1.5) * .1); continue; }
       const b = this.en[e.look || e.type], rise = Math.min(1, e.born * 2.2), pop = rise < 1 ? 1 - (1 - rise) ** 3 + Math.sin(rise * Math.PI) * .18 : 1, wind = this.windup(e, h), at = Math.max(0, e.av || 0), tint = CHAMP[e.champ] || TINTS[e.look || e.type], charge = e.dash > 0;
       const pale = Math.min(1, 9 / (this.struck || 1)); // when a whole crowd is hit at once, each one lights up less
       e.flash > 0 ? K.setRGB(1 + 1.5 * pale, 1 + 1.15 * pale, 1 + pale) : e.slow > 0 ? K.setRGB(1.1, 1.7, 2.3) : e.type === 'spitter' && at > .1 ? K.setRGB(1.1 + at * 1.6, 1.1, 1.1) : tint ? K.setRGB(...tint) : K.setRGB(1, 1, 1);
@@ -408,22 +413,22 @@ export class View {
       if (e.duck > 0) { press *= .78; rx += .3; } else if (e.jump > 0) { const u = 1 - e.jump / .34; y += Math.sin(u * Math.PI) * .8; rx += .3 - u * .5; }
       if (e.guard > 0) { const q = Math.sin(Math.min(1, (1.5 - e.guard) / 1.5) * Math.PI); wide *= 1 + .1 * q; press *= 1 + .06 * q; rx -= .16 * q; }
       if (e.type === 'king' && e.wind > 0) { const u = Math.min(1, (1.2 - e.wind) / 1.2), q = Math.sin(u ** 3 * Math.PI); y += q * 1.2; press *= u < .55 ? 1 - .1 * Math.sin(u / .55 * Math.PI) : 1; rx += .14 * q; } // crouches, then leaps
-      if (e.type === 'totem') { rx += Math.sin(tm * 1.3 + e.ph) * .012; press *= 1 + Math.sin(tm * 2) * .02; if (e.act < 1) y += Math.max(0, 1 - e.act) * .14; }
+      if (e.type === 'totem') { rx += Math.sin(tm * 1.3 + (e.own ??= e.ph)) * .012; press *= 1 + Math.sin(tm * 2) * .02; if (e.act < 1) y += Math.max(0, 1 - e.act) * .14; }
       if (e.type === 'grudge' && e.leap > 0) { y += Math.sin(e.leap * Math.PI) * 4; rx += .35 * Math.cos(e.leap * Math.PI); }
       if (e.type === 'powder' && e.wind > 0) { const q = 1 + Math.sin(tm * 14) * .05 + (.9 - e.wind) * .22; wide *= q; { const q = .5 + .5 * Math.sin(tm * 14); K.setRGB(1.1 + q * 1.1, 1.05 + q * .45, 1 + q * .1); } }
       if (e.type === 'rockback') { if (!(e.shell > 0) && !(e.flash > 0) && !(e.slow > 0)) K.setRGB(1.35, 1.05, .85); else if (e.shell > 0 && e.flash > 0) K.setRGB(1.7, 1.7, 1.6); }
-      if (e.type === 'shade') { y += .5 + Math.sin(tm * 2.2 + e.ph) * .14; rx += o.w * .22 + Math.cos(tm * 2.2 + e.ph) * .05; rz += Math.sin(tm * 1.5 + e.ph) * .07; if (dt > 0 && !this.crowded && Math.random() < dt * 5 * o.w) this.fx.add(FX.puff, e.x - Math.sin(e.a) * .3, .35, e.z - Math.cos(e.a) * .3, { vy: .3, T: .7, a: .3, b: .12, col: 0x1f4a40, alpha: .5, rot: rand(6), glow: 0 }); }
+      if (e.type === 'shade') { y += .5 + Math.sin(tm * 2.2 + (e.own ??= e.ph)) * .14; rx += o.w * .22 + Math.cos(tm * 2.2 + (e.own ??= e.ph)) * .05; rz += Math.sin(tm * 1.5 + (e.own ??= e.ph)) * .07; if (dt > 0 && !this.crowded && Math.random() < dt * 5 * o.w) this.fx.add(FX.puff, e.x - Math.sin(e.a) * .3, .35, e.z - Math.cos(e.a) * .3, { vy: .3, T: .7, a: .3, b: .12, col: 0x1f4a40, alpha: .5, rot: rand(6), glow: 0 }); }
       if (e.type === 'wisp' && dt > 0 && !this.crowded && Math.random() < dt * 2.4) this.fx.add(FX.flame, e.x - Math.sin(o.ry) * .55, .95 + y, e.z - Math.cos(o.ry) * .55, { vy: .7, T: .5, a: .16, b: .05, col: 0x5fc4ff, glow: .4, wide: .8 });
       const c = Math.cos(o.ry), s = Math.sin(o.ry), X = e.x + o.x * c + o.z * s, Z = e.z - o.x * s + o.z * c; b.add(X, y, Z, o.ry, size * wide, size * press, size * wide * long, rx, rz, K); B.add(X, .03, Z, 0, e.r * .85 * rise); if (this.flat || !b.m.castShadow) this.shadow(X, Z, e.r * 1.5 * wide, 1.75 * size * press * rise, Math.max(0, y));
-      if (e.type === 'brood') this.brood(e, X, y, Z, tm, rise);
+      if (e.type === 'brood') this.brood(e, X, y, Z, tm, rise, dt);
     }
     // Beaten monsters are knocked back, cheer and run home. A husk that reaches the hearth leaps into it.
     for (const e of this.dying) {
-      e.t += dt; const k = Math.min(1, e.t / e.dur), b = this.en[e.look || e.type], z = SIZE[e.type] * (e.champ ? 1.55 : 1), spook = SPOOKS.includes(e.type);
+      e.t += dt; const k = Math.min(1, e.t / e.dur), b = e.bare ? pals.crowdOf(this, e) : this.en[e.look || e.type], z = SIZE[e.type] * (e.champ ? 1.55 : 1), spook = SPOOKS.includes(e.type);
       if (e.leap) { if (spook) { b.a = tm; b.b = 0; b.k = .8; b.up = 1; } else { b.a = b.b = frame('jump', .3 + k * .4, false); b.k = 0; b.up = 0; } K.setRGB(1.2, 1.1, 1.1); b.add(e.x * (1 - k), Math.sin(k * Math.PI) * 1.7 + k * .9, e.z * (1 - k), e.a, z * (1 - k * .75), undefined, undefined, k * .6, 0, K); continue; }
       this.freed(e, b, z, tm, dt, B);
     }
-    this.bossFall(S, real, B);
+    if (!stage) pals.draw(this, S, tm, dt || (S.over ? real : 0), B); this.bossFall(S, real, B);
     if (this.dying.length) this.dying = this.dying.filter(e => e.t < e.dur);
     for (const e of S.enemies) if (e.type === 'drummer' && e.hp > 0) this.good.add(e.x, .05, e.z, 0, 5.2 - Math.max(0, e.act) * .25);
     for (const e of S.enemies) if (e.type === 'warden') this.aura.add(e.x, .05, e.z, 0, 4.2 + Math.sin(tm * 3) * .15);
@@ -456,10 +461,12 @@ export class View {
     this.flare = Math.max(0, (this.flare || 0) - dt * 2.2); const life = (.35 + .65 * S.hearth.hp / S.hearth.max) * (1 - Math.sin(this.flare * Math.PI) * .45), out = (S.over === 'hearth' ? 0.05 : 1) * (1 - .97 * this.gloom), high = Math.pow(1 - .97 * this.gloom, -.4); /* a small fire still has flames */ this.ember(S, dt); { const D = this.stage ? Math.hypot(this.cam.position.x, this.cam.position.y - 2, this.cam.position.z) : 99, f = Math.max(.12, Math.min(1, (D - 5) / 3)); if (f !== this.thinFire) { this.thinFire = f; this.flames.forEach((m, i) => { m.material.opacity = [1, .8, .8, .8, .5][i] * f; if (!i) m.material.transparent = f < 1; }); } } /* in a scene the fire thins out when the camera comes close, so it never hides anybody */ this.flames.forEach((m, i) => { m.scale.set(life * out * high * (1 + Math.sin(tm * (7 + i * 3)) * .09), life * out * high * (1 + Math.sin(tm * (9 + i * 4) + i) * .14), life * out * high * (1 + Math.cos(tm * (8 + i * 3)) * .09)); m.rotation.y = tm * (1 + i); }); this.fire.intensity = (26 + this.night * 46) * life * out * (1 + Math.sin(tm * 13) * .06 + Math.sin(tm * 7.3) * .06);
     if (Math.random() < dt * 9 * life && out > .9) this.mote(rand(.45, -.45), 2.6, rand(.45, -.45), 0xffb43a, .1, 3, .9); this.fx.put(FX.glow, 0, .1, 0, 7.5 * life * out, 0xff8a2a, .3, { mode: 1, add: .85 });
     B.add(0, .02, 0, 0, 2.7); this.paint(S, dt || (opt.title ? 0 : 0), tm);
-    for (const k in this.en) this.en[k].end(); for (const k in this.sh) this.sh[k].end(); for (const b of [B, this.lain, ...Object.values(this.stones), this.barB, this.aura, this.good, this.siteB, this.warn, this.lineW, this.lampB]) b.end();
+    for (const k in this.en) this.en[k].end(); for (const k in this.friends) this.friends[k].end(); for (const k in this.sh) this.sh[k].end(); for (const b of [B, this.lain, ...Object.values(this.stones), this.barB, this.aura, this.good, this.siteB, this.warn, this.lineW, this.lampB]) b.end();
     // Camera
     peek.value.w = 0; this.spring(real); this.pull = lerp(this.pull || 0, opt.zoom || 0, Math.min(1, real * 7)); { let near = 0; if (!opt.title && !stage) for (const e of S.enemies) if (e.boss) near = Math.max(near, Math.min(1, (17 - Math.hypot(e.x - S.hero.x, e.z - S.hero.z)) / 5)); this.wide = lerp(this.wide || 0, near, Math.min(1, real * .9)); } /* a step back when a boss comes close */ const F = this.focus, D = this.dist * (1 - .34 * this.pull) * (1 + .16 * this.wide), J = this.kick, eye = opt.look;
-    if (opt.title) { const a = this.orbit(S, tm), tall = this.cam.aspect < 1, v = this.vil = lerp(this.vil || 0, opt.village ? 1 : 0, Math.min(1, dt * 5)), d = lerp(tall ? 20 : 15, tall ? 31 : 19, v), up = lerp(6.8, tall ? 25 : 14, v), off = tall ? 0 : lerp(this.aside(h, a, tm), 4.5, v); this.cam.position.set(Math.sin(a) * d - Math.cos(a) * -off, up, Math.cos(a) * d + Math.sin(a) * -off); this.cam.lookAt(Math.cos(a) * off, lerp(tall ? -.6 : 2.6, tall ? -11 : 0, v), -Math.sin(a) * off); this.scene.fog.near = lerp(20, 42, v); this.scene.fog.far = lerp(64, 90, v); F.set(0, 0, 0); }
+    if (!opt.title && this.camp0 && this.cam.view?.enabled && !stage && !this.glide) this.cam.clearViewOffset(); if (opt.title && this.land0) { this.land0.cam(this.cam, tm); F.set(...this.land0.focus); this.scene.fog.near = 44; this.scene.fog.far = 112; }
+    else if (opt.title && this.camp0) { this.camp0.cam(this.cam, tm, this.w, this.h, this.gentle); this.scene.fog.near = 36; this.scene.fog.far = 92; F.set(0, 0, 0); }
+    else if (opt.title) { const a = this.orbit(S, tm), tall = this.cam.aspect < 1, v = this.vil = lerp(this.vil || 0, opt.village ? 1 : 0, Math.min(1, dt * 5)), d = lerp(tall ? 20 : 15, tall ? 31 : 19, v), up = lerp(6.8, tall ? 25 : 14, v), off = tall ? 0 : lerp(this.aside(h, a, tm), 4.5, v); this.cam.position.set(Math.sin(a) * d - Math.cos(a) * -off, up, Math.cos(a) * d + Math.sin(a) * -off); this.cam.lookAt(Math.cos(a) * off, lerp(tall ? -.6 : 2.6, tall ? -11 : 0, v), -Math.sin(a) * off); this.scene.fog.near = lerp(20, 42, v); this.scene.fog.far = lerp(64, 90, v); F.set(0, 0, 0); }
     else if (stage) { const w = stage.look(this.cam, real, this.w, this.h, opt.safe || { l: 10, r: this.w - 10, t: 60, b: this.h * .66 }); F.set(w.x, 0, w.z); this.scene.fog.near = lerp(w.d + 9, 26, this.heaven || 0); this.scene.fog.far = lerp(w.d + 46, 78, this.heaven || 0); }
     else { peek.value.set(h.x, 1, h.z, opt.moment || eye ? 0 : 2.3); const lead = this.cam.aspect < 1 ? 1.1 : 1.8, gx = h.x + (h.vx || 0) / 5 * lead, gz = h.z + (h.vz || 0) / 5 * lead * 1.3; if (!!eye !== !!this.eyed) { this.eyed = !!eye; this.set = 0; } this.set = Math.min(1, (this.set ?? 1) + real * (opt.moment ? 6 : 1.7)); /* it sets off gently when it turns to something and back */ const pace = Math.min(1, real * 5 * this.set * this.set); F.x = lerp(F.x, eye ? eye.x : gx, pace); F.z = lerp(F.z, eye ? eye.z : gz, pace); const lean = this.lean ?? TILT, U = Math.sin(lean), V = Math.cos(lean); this.cam.position.set(F.x + J.x, D * U + J.y, F.z + D * V + J.z); this.cam.lookAt(F.x + J.x, J.y, F.z + J.z + (this.cam.aspect < 1 ? this.low ?? 2.6 : this.h < 560 ? -2 : .9)); this.scene.fog.near = D + 4 - this.cold * 12; this.scene.fog.far = D + 40 - this.cold * 26;
       const G = this.glide; if (G) { G.t += real; const u = Math.min(1, G.t / 1.9), k = 1 - u * u * u * (u * (u * 6 - 15) + 10), c = this.cam, g = this.scene.fog; c.position.lerp(G.p, k); c.quaternion.slerp(G.q, k); g.near = lerp(g.near, G.near, k); g.far = lerp(g.far, G.far, k); this.hero.grown = this.hero.small * k; if (u < 1) c.setViewOffset(this.w, this.h, G.x * k, G.y * k, this.w, this.h); else { c.clearViewOffset(); this.glide = null; } }
@@ -478,17 +485,18 @@ export class View {
   torches(S, dt, opt, tm, burn) {
     const G = this.halo, F = this.focus, st = this.stage, h = S.hero, near = (x, z) => Math.abs(x - F.x) < 34 && Math.abs(z - F.z) < 34; this.kindle = Math.min(1, this.kindle + dt * .42); const up = this.kindle * this.kindle * (3 - 2 * this.kindle);
     this.reach += (Math.min(1.1, burn * up) - this.reach) * Math.min(1, dt * 2.4); const w = this.reach, breath = 1 + (Math.sin(tm * 1.7) + Math.sin(tm * 2.9)) * .012; G.put(0, 0, (4 + 14.5 * w) * breath * (opt.title ? .8 : 1), Math.min(1, .15 + w * 1.6), 0xffd7a0, 1.5); G.put(0, 0, (2 + 7 * w) * breath, Math.min(1, w * 1.8), 0xffc078);
+    if (opt.title) (this.land0 || this.camp0)?.glow(G, { put() {} }, tm);
     if (this.keep) for (const [x, z, r] of this.keep.glow) { G.put(x, z, r, .75, 0xffc070, 1.2); this.fx.put(FX.glow, x, .1, z, r * .5, 0xffa84a, .16, { mode: 1, add: .8 }); }
     if (opt.title) for (const [x, z] of this.homes || []) { G.put(x, z, 5.5, .8, 0xffcf90, 2); this.fx.put(FX.glow, x, .1, z, 3, 0xffa84a, .22, { mode: 1, add: .8 }); }
     if (st) st.glow(G); else if (!opt.title) { G.put(h.x, h.z, S.heroId === 'odile' ? 10 : 8.5, .85, S.heroId === 'odile' ? 0xffdf9a : 0xffd2a0, 1.7); G.put(h.x, h.z, 4.2, .55, 0xffb468); if (this.camp) this.camp.glow(G); }
     for (const l of this.lamps) if (l.lit > .03 && near(l.x, l.z)) G.put(l.lx, l.lz, 6.5, .78 * l.lit, l.red ? 0xff8a7a : 0xffcf90, 1.8);
     for (const t of S.towers) if (!t.broken && near(t.x, t.z)) G.put(t.x, t.z, 5.4, .75, TOWERG[t.type] || 0xffd2a0, 2.4);
-    for (const c of S.candles) G.put(c.x, c.z, 4.2, .7 * Math.min(1, c.t)); for (const q of S.stones) G.put(q.x, q.z, 3.8, .55, STONES[q.kind].color); if (S.event?.x !== undefined) G.put(S.event.x, S.event.z, 4.5, .6);
+    if (S.dance) pals.shine(this, G); for (const c of S.candles) G.put(c.x, c.z, 4.2, .7 * Math.min(1, c.t)); for (const q of S.stones) G.put(q.x, q.z, 3.8, .55, STONES[q.kind].color); if (S.event?.x !== undefined) G.put(S.event.x, S.event.z, 4.5, .6);
     let n = 0; for (const s of S.shots) { if (n++ > 22) break; if (s.kind !== 'axe' && s.kind !== 'arrow' && s.kind !== 'log' && s.kind !== 'spear') G.put(s.x, s.z, s.big ? 3.4 : 2.4, .42); } n = 0; for (const e of S.enemies) { if (e.boss) G.put(e.x, e.z, 5.5, .5, 0xffb0a0); else if (EMBER[e.type] && n++ < 26 && near(e.x, e.z)) G.put(e.x, e.z, 2.4, .4, EMBER[e.type]); }
     if (this.fallen) this.after = { x: this.fallen.x, z: this.fallen.z, k: Math.min(1, this.fallen.t) }; else if (this.after && (this.after.k -= dt * .5) <= 0) this.after = null; if (this.after) G.put(this.after.x, this.after.z, 9, this.after.k); G.draw(this.r, F.x, F.z);
   }
   // The Mother of Wisps never goes out alone: three little ones stay close to her and hide behind her shawl when she whirls.
-  brood(e, x, y, z, tm, rise) { const b = this.en.wisp, near = e.spin > 0 ? .55 : 1; e.hug = lerp(e.hug ?? 1, near, .06); for (let i = 0; i < 3; i++) { const a = tm * (.7 + i * .16) + i * 2.1, r = (1.9 + Math.sin(tm * .9 + i * 2) * .3) * e.hug, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, Y = y + .5 + Math.sin(tm * 1.9 + i * 1.7) * .3; b.a = tm + i * 3; b.b = .3; b.k = .15 + .15 * Math.sin(tm * 4 + i); b.up = .55; K.setRGB(1.25, .95, .7); b.add(X, Y, Z, -a, .3 * rise, undefined, undefined, .1, -.15, K); this.blob.add(X, .03, Z, 0, .2 * rise); } }
+  brood(e, x, y, z, tm, rise, dt) { const b = this.en.wisp, near = e.spin > 0 ? .55 : 1; e.hug = lerp(e.hug ?? 1, near, 1 - Math.exp(-dt * 3.7)); for (let i = 0; i < 3; i++) { const a = tm * (.7 + i * .16) + i * 2.1, r = (1.9 + Math.sin(tm * .9 + i * 2) * .3) * e.hug, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, Y = y + .5 + Math.sin(tm * 1.9 + i * 1.7) * .3; b.a = tm + i * 3; b.b = .3; b.k = .15 + .15 * Math.sin(tm * 4 + i); b.up = .55; K.setRGB(1.25, .95, .7); b.add(X, Y, Z, -a, .3 * rise, undefined, undefined, .1, -.15, K); this.blob.add(X, .03, Z, 0, .2 * rise); } }
   // A boss does not just drop: light breaks out of it, then it bursts, and the fire it stole flies back to the hearth. main.js slows time around this.
   // Keeps somebody on the way home out of houses and walls.
   free = (e, x0, z0) => { const S = this.sim; if (!S?.things || e.type === 'wisp') return; S.aroundThings(e, Math.min(.6, e.r), .016, Math.sin(e.va), Math.cos(e.va)); if (S.walls.length) S.stopAt(e, e.r, x0, z0); };
