@@ -206,7 +206,7 @@ export class View {
   // From a scene into the fight without a cut: everybody stays where they stood, and the camera moves over to the hero.
   settle(sim, glide) {
     const st = this.stage; if (!st) return; const o = st.camp(), F = this.focus, s = st.shot, c = this.cam, g = this.scene.fog; this.stage = null; this.camp = st; sim.arrive(o); this.gloomTo = 0; this.glide = glide && s ? { t: 0, p: c.position.clone(), q: c.quaternion.clone(), x: -s.sx, y: -s.sy, near: g.near, far: g.far } : null; if (!this.glide) { c.clearViewOffset(); this.gloom = 0; }
-    F.set(sim.hero.x, 0, sim.hero.z); this.act.ry = sim.hero.a; const D = HEROES[sim.heroId]; this.hero.small = o.hero ? o.hero.s / (.92 * D.w) - 1 : 0; this.hero.grown = this.glide ? this.hero.small : 0; this.thin(true);
+    F.set(sim.hero.x, 0, sim.hero.z); this.act.ry = sim.hero.a; const D = HEROES[sim.heroId]; this.hero.small = o.hero ? o.hero.s / (.92 * D.w) - 1 : 0; this.hero.grown = this.glide ? this.hero.small : 0; this.hero.out = this.glide && sim.heroId !== 'odile' ? 0 : 1; /* the weapon comes out only now */ this.thin(true);
   }
   // A story scene takes over the map. Whatever a fight has left behind (towers, skills, monsters, effects) makes room for the people in it.
   onStage(sim, stage) {
@@ -253,7 +253,7 @@ export class View {
   mote(x, y, z, col, size = .12, up = 2, T = .6) { this.fx.add(FX.streak, x, y, z, { vy: up * rand(1.2, .7), vx: rand(.4, -.4), vz: rand(.4, -.4), T, a: size, b: size, tail: .35, col, glow: .5 }); }
   ring(x, z, r, color, dur = .35, y = .12) { const m = this.rings[this.ringI = (this.ringI + 1) % this.rings.length]; m.position.set(x, y, z); m.material.color.set(color); m.visible = true; return m.userData = { t: 0, dur, r }; }
   // The night is won: Kit jumps, the fire stretches, and warm sparks open slowly above it. Nothing blinks.
-  gladden() { this.nums.length = 0; const k = this.camp?.actors.kit; if (k?.shown) { this.camp.tasks = this.camp.tasks.filter(t => t.key !== 'kit'); this.camp.perform(['kit', 'face', [k.x, k.z + 5]]); this.camp.perform(['kit', 'cheer']); } this.joyT = .1; }
+  gladden() { this.nums.length = 0; const k = this.camp?.actors.kit; if (k?.shown) { this.camp.tasks = this.camp.tasks.filter(t => t.key !== 'kit'); if (k.held) this.camp.release(k); k.hands = null; k.stoop = 0; k.take = 1; k.moving = false; /* whatever Kit was busy with can wait */ this.camp.perform(['kit', 'face', [k.x, k.z + 5]]); this.camp.perform(['kit', 'cheer']); } this.joyT = .1; }
   joy(dt, S) {
     if ((this.joyT -= dt) > 0) return; this.joyT = this.gentle ? .9 : .42; const n = this.joyN = (this.joyN || 0) + 1, a = n * 2.4, x = Math.cos(a) * 3.4, z = Math.sin(a) * 1.2 - 1, y = 3 + n % 3 * .8, cols = [[0xffd27a, 0xffb347], [0xff9e7a, 0xffd27a], [0xa8f0dc, 0xfff0c8]][n % 3];
     for (let i = 0; i < 14; i++) { const u = i / 14 * 6.283, v = 2.6 + i % 2 * 1.1; this.fx.add(FX.streak, x, y, z, { vx: Math.cos(u) * v, vy: Math.sin(u) * v + .6, vz: rand(.8, -.8), drag: 2.2, T: 1.5, a: .24, b: .06, tail: .9, col: cols[i % 2], glow: .5 }); }
@@ -277,12 +277,14 @@ export class View {
     const fx = this.fx;
     switch (e.k) {
       case 'hit': if (this.showNums && e.crit && e.n > 25 && this.nums.length < 10) this.num(e.x, e.z, 1.4 + e.r, Math.round(e.n), '#ffd23f', 21); if (e.crit || (this.hits = (this.hits || 0) + 1) % 2 === 0) fx.spark(e); break;
-      case 'kill': if (e.r > 1.4) { this.fallen = { ...e, t: 0 }; break; } if (!e.friend && this.dying.length < 80) this.dying.push({ ...e, t: 0, dur: stay(e, this.dying.length * [2.5, 1.6, 1][this.q]), ...this.thrown(e), ...(e.type === 'twin' && this.sim?.story ? { boss: 'stay', dur: 900 } : null), spin: (Math.random() - .5) * 2 }); if (!e.champ || e.r > .7) fx.death(e); if (e.r > .7) this.jar(e.r > 1 ? .4 : .2, e); break;
-      case 'homeward': if (this.dying.length < 80) this.dying.push({ ...e.p, bare: true, down: true, t: .72, dur: 1.9, vx: 0, vz: 0, home: undefined }); break;
+      case 'kill': if (e.r > 1.4) { this.fallen = { ...e, t: 0 }; break; } if (!e.friend && this.dying.length < 80) this.dying.push({ ...e, t: 0, dur: stay(e, this.dying.length * [2.5, 1.6, 1][this.q]) * (e.rung ? .7 : 1), ...this.thrown(e), ...(e.type === 'twin' && this.sim?.story ? { boss: 'stay', dur: 900 } : null), spin: (Math.random() - .5) * 2 }); if (!e.champ || e.r > .7) fx.death(e); if (e.r > .7) this.jar(e.r > 1 ? .4 : .2, e); break;
+      case 'homeward': if (this.dying.length < 80) this.dying.push({ ...e.p, bare: true, down: true, t: .55, dur: 1.4, vx: 0, vz: 0, home: undefined }); break;
       case 'dance': fx.wave(e.x, e.z, e.far, 0xffc878, .9, .7); for (let i = 0; i < e.size; i++) fx.wave(e.x, e.z, e.r + (e.far - e.r) * i / e.size, 0xffe2a8, .75, .5, { wait: .1 + i * .13 }); fx.warmth(e.x, e.z, e.size > 1 ? e.far * .62 : e.r * 1.2); /* little flames run outwards as far as the warmth goes */ for (let i = 0, n = 6 + e.size * 8; i < n; i++) { const a = i / n * 6.283, c = Math.cos(a), w = Math.sin(a), T = .55 + e.size * .12, v = (e.far - e.r) / T; fx.add(FX.flame, e.x + c * e.r, .45, e.z + w * e.r, { vx: c * v, vz: w * v, vy: .6, T, a: .34 + e.size * .08, b: .12, col: i % 2 ? 0xffb347 : 0xff8a3a, glow: .4, alpha: .95 }); } fx.sparks(e.x, .6, e.z, 6 + e.size * 6, [0xffd27a, 0xffb347, 0xfff0c8], 5 + e.size * 2.5); this.jar(.16 + e.size * .1, e); if (e.n > 2) this.num(e.x, e.z, 2.6, '+' + e.n, '#ffd98a', 26 + e.size * 4); if (e.size === 2) this.num(e.x, e.z, 4, 'Big ring!', '#ffe6a8', 36); if (e.chain > 1) this.num(this.sim.hero.x, this.sim.hero.z, 3.4, '×' + e.chain, '#ffd23f', 28 + e.chain * 4); break;
       case 'hopin': fx.sparks(e.x, .8, e.z, 3, [0xffd27a, 0xfff0c8], 4); break;
+      case 'glow': for (let i = 0; i < 2; i++) fx.add(FX.flame, e.x, .9, e.z, { vx: (e.p.x - e.x) / .45, vz: (e.p.z - e.z) / .45, vy: 1, T: .45, a: .34, b: .16, wait: i * .05, col: i ? 0xffc85a : 0xffa53a, glow: .4, alpha: .95 }); break; // the warmth flies over to the friend
+      case 'ringend': fx.wave(e.x, e.z, e.r, 0xffc878, .55, .45); fx.sparks(e.x, .8, e.z, 4 + e.size * 3, [0xffd27a, 0xffb347], 6); break;
       case 'whip': fx.wave(e.x, e.z, 1.6, 0xffe2a8, .35, .5); break;
-      case 'longline': this.hushed(); if (e.first) this.num(e.x, e.z, 3.2, e.size > 2 ? 'Longest line!' : 'Long line!', '#ffe6a8', 26 + e.size * 4); fx.wave(e.x, e.z, 1.4 + e.size, 0xffd27a, .6, .7); break;
+      case 'longline': this.hushed(); if (e.first) this.num(e.x, e.z, 3.2, e.size > 2 ? 'Brightest line!' : 'Bright line!', '#ffe6a8', 26 + e.size * 4); fx.wave(e.x, e.z, 1.4 + e.size, 0xffd27a, .6, .7); break;
       case 'scatter': fx.puffs(e.x, .4, e.z, 5, 0xfff0dc, 1.2, .8, .5); break;
       case 'fetched': this.num(e.x, e.z, 2.8, '+' + e.n, '#ffd98a', 26); fx.wave(e.x, e.z, 1.5, 0xffd27a, .4, .6); break;
       case 'tentpop': fx.wave(e.x, e.z, e.r, 0xffc878, .7, .6); fx.sparks(e.x, 1, e.z, 12, [0xffd27a, 0xffb347], 8); this.jar(.25, e); break;

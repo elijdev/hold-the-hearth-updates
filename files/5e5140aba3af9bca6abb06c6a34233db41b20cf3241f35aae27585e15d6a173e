@@ -314,7 +314,7 @@ button{transition:transform .13s ease-out}:is(.btn,.big,.st,.sq,.chips button,.t
 
 /* Somebody waits by the fire (evenings.js) */
 .call .much{white-space:nowrap}.call.wait{display:grid;grid-template-columns:48px 1fr;gap:10px;align-items:center;text-align:left;border:0;font-family:inherit;color:var(--ink);background:var(--gold);box-shadow:inset 0 0 0 3px var(--ink);padding:6px 14px 6px 8px;cursor:pointer}.call.wait b{display:block;color:var(--ink)}.call.wait canvas{position:static;width:48px;height:42px}
-@media (orientation:landscape) and (max-height:560px){#stamp.joy{top:68%}}
+@media (orientation:landscape) and (max-height:560px){#stamp.joy{top:auto;bottom:calc(10px + var(--sb,0px));font-size:46px}}
 
 /* ---- lettering, pictures and warmth ---- (js/pictures.js)
    The typefaces: see "lettering" at the end of this file. */
@@ -661,3 +661,52 @@ button.held:not(.thing):not(.spot){transform:translateY(3px) scale(.965)!importa
 .quiet button.held:not(.thing):not(.spot),.quiet .thing.held>span{transform:translateY(2px)!important}
 .calm .card{transition:transform .26s cubic-bezier(.3,1.7,.5,1),opacity .16s}.calm .card.took{transform:scale(1.05)}
 .flyer{position:absolute;left:0;top:0;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#5b4630,#33261a);box-shadow:inset 0 0 0 3px #d9b05a;z-index:8;pointer-events:none;display:grid;place-items:center;box-sizing:border-box}.flyer svg{width:36px;height:36px}
+#pals{position:relative;overflow:hidden;isolation:isolate}#pals::before{content:'';position:absolute;inset:auto 0 0 0;height:5px;z-index:-1;width:var(--glow,0%);background:linear-gradient(90deg,#e8892f,#ffd27a);transition:width .3s}
+/* ==== one world ==== Names stand on real boards (js/boards.js), pages are made of what they are about, and what is only a list is only a list. */
+:root{--hew:7px 10px 6px 9px/9px 7px 10px 6px;--line:#d8c49a2e;--wood:var(--grain) 0 0/240px 80px,linear-gradient(#5c3f2a,#4a3121)}
+/* the boards themselves are part of the picture, the page only adds the letters */
+.thing>span,.thing.chair>span,.thing.next>span{background:none;box-shadow:none;border-radius:0;color:#fbeccb;text-shadow:0 1px 2px #1c100a,0 0 1px #1c100a}
+.thing.chair>span,.thing.next>span{color:#24130a;text-shadow:0 1px 0 #ffd9966b}.title .thing.sign>span{color:#2f1c10;text-shadow:none}.thing.shut>span{color:#a9bcc0;text-shadow:0 1px 4px #0b1418}
+.title .thing.dot::after{display:none}.title .thing:not(.chair) b{font-size:1.06em}
+.call,.title .call{background:none;box-shadow:none;text-shadow:0 1px 3px #0d1512,0 0 8px #0d1512}.call b{color:#ffcf82}
+
+/* buttons are hewn from the same wood: no gloss, no black rim, and no two corners alike */
+.btn,.big,.night .st,.sq,#pause,#skipt,.pick button,.skills button,.chips button,.way2 button{border-radius:var(--hew)}.sq,#pause,.chap .btn,.dyes button:not(:first-child){border-radius:50% 47% 51% 48%/48% 51% 47% 50%}
+.btn,.btn:active,.sheet .btn:not(.hot):not(.gold):not([disabled]),.village .btn#back,.night .st,.sq,#pause,#skipt{background:var(--wood)!important;box-shadow:inset 0 0 0 1.5px #2a1a10,inset 0 1.5px 0 #ffffff1c,inset 0 -3px 0 #2f1e13,0 2px 5px #00000059!important}
+.btn.hot,.btn.hot:active,.big,.big:active{background:var(--grain) 0 0/240px 80px,linear-gradient(#e29b4a,#cd7f35)!important;box-shadow:inset 0 0 0 1.5px #7c431a,inset 0 1.5px 0 #ffffff3d,inset 0 -3px 0 #96531f,0 2px 5px #00000059!important}
+.btn.gold,.btn.gold:active,.gift .btn.gold{background:linear-gradient(#dcc696,#cbb07a)!important;color:#2a1b10!important;--i2:#cbb07a;box-shadow:inset 0 0 0 1.5px #8f7443,inset 0 -3px 0 #a3854d,0 2px 5px #00000059!important}
+.btn[disabled],.sheet .btn[disabled]{background:#0000002e!important;color:#a9a88f!important;box-shadow:inset 0 0 0 1.5px #7c785a59!important}
+.emb,#wood,#pals,#risk,#lvl{box-shadow:none;background:#17110cb8;border-radius:12px 14px 11px 15px/14px 11px 15px 12px}
+.tabs,.seg{background:#0d1310a6;box-shadow:none;border-radius:var(--hew)}.tabs button,.seg button{border-radius:6px 8px 6px 7px!important}.tabs .on,.seg .on,.opts .tabs .on{background:#d2ad69;box-shadow:none}.glide{border-radius:6px 8px 6px 7px}
+.pick button,.skills button,.sheet .skills button,.chips button,.way2 button{background:#ffffff0f;box-shadow:inset 0 0 0 1.5px var(--line)}.pick .on,.skills .on,.sheet .skills .on,.chips .on{background:#d2ad69;box-shadow:none}
+
+/* a list is a list: a line between two things is enough, and a picture needs no coin round it */
+.sheet .item,.set,.cred,.ranks li,.sheet .item.locked,.sheet .item.deed.none,.sheet .item.house.none{background:none;box-shadow:none;border-radius:0;margin:0;padding:10px 3px 11px;border-bottom:1.5px solid var(--line)}.sheet .item:has(+:not(.item)),.sheet .item:last-child{border-bottom:0}
+.sheet .item .ic,.les .ic,.who li .ic,.due .ic,.sheet .item:nth-of-type(n)>.ic,.les:nth-of-type(n)>.ic,.who li:nth-of-type(n)>.ic{background:none!important;box-shadow:none!important;border-radius:0!important;color:#ecd6a6!important;--i2:#e8963f!important}.sheet .item .ic svg,.les .ic svg,.due .ic svg{width:34px;height:34px}.who li .ic svg{width:27px;height:27px}
+.sheet :is(.locked,.deed.none,.house.none)>.ic{opacity:.62}.sheet .beast canvas{background:none;box-shadow:none}
+.duo .who{background:none;box-shadow:none;padding:6px 3px 12px}.due,.purse,.found,.goal,.medals div{border-radius:var(--hew)}.due{background:#6b532a7a;box-shadow:none;padding:9px 12px}.purse,.medals div{background:#0d131080;box-shadow:none}
+.prog,.sheet .prog{height:9px;box-shadow:none;background:#0b100d}.prog i,.pips i.y,.sheet .pips i.y{background:#dd9445}.pips i,.sheet .pips i{box-shadow:none;height:7px;border-radius:3px 4px 3px 5px}
+.set input::-webkit-slider-runnable-track{height:9px;border-radius:5px;box-shadow:none}.set input::-webkit-slider-thumb{width:28px;height:28px;margin-top:-10px;border:0;background:#ecd9ae;box-shadow:0 2px 5px #0008}.set input::-moz-range-track{height:9px}.flipper,.flipper i{box-shadow:none}
+
+/* the book is a book */
+.sheet.p-book{--txt:#2c1d11;--dim:#4b3622;--line:#5a3d2140;background:linear-gradient(#dcc697,#ccb27d);color:var(--txt)}.p-book h3{color:#7c2f1c!important;text-shadow:none!important}.p-book .lead,.p-book .unmet p,.sheet.p-book .lead{color:var(--dim)}
+.p-book .item,.p-book .item strong,.sheet.p-book .rel.locked{color:var(--txt)}.sheet.p-book .item:nth-of-type(n)>.ic{color:#5b3a22!important;--i2:#b4562a!important}.p-book .tabs{background:#5a3d2133}.p-book .tabs button{color:#3a2716}.p-book .tabs .on{background:#6b2f2a;color:#fbeccb}.p-book .prog{background:#5a3d2147}
+/* what there is to do today is pinned to a board, note by note */
+.sheet.p-today{background:var(--wood)}.p-today .item{--txt:#2c1d11;--dim:#4b3622;background:linear-gradient(#dcc697,#cfb682)!important;color:#2c1d11!important;border:0!important;margin:0 2px 9px!important;padding:10px 11px 11px!important;border-radius:2px 3px 2px 4px!important;box-shadow:0 2px 5px #0007!important;rotate:-.35deg}.p-today .item:nth-of-type(even){rotate:.4deg}.sheet.p-today .item:nth-of-type(n)>.ic{color:#5b3a22!important;--i2:#b4562a!important;opacity:1!important}.p-today .prog{background:#5a3d2147}.p-today .btn.gold{background:var(--wood)!important;color:#fbeccb!important;--i2:#4a3121;box-shadow:none!important}
+
+/* a window is a dark cloth with its name on a board, nailed on a little crooked */
+.panel{background:linear-gradient(#24302a,#1c2621);border-radius:10px 13px 9px 12px/12px 9px 13px 10px;box-shadow:0 0 0 1.5px #0c110e,0 10px 34px #0009}
+.panel h2{border-radius:4px 6px 3px 5px;rotate:-.8deg;color:#fbeccb;text-shadow:0 1px 2px #1c100a;padding:6px 26px 8px;background:radial-gradient(circle 2.6px at 10px 50%,#c9ad78 88%,#0000),radial-gradient(circle 2.6px at calc(100% - 10px) 50%,#c9ad78 88%,#0000),var(--wood);box-shadow:0 1px 0 #ffffff1c inset,0 -3px 0 #2f1e13 inset,0 3px 7px #0008}.panel h2::before,.panel h2::after{display:none}
+.row.act,.panel>.row:last-child:not(.medals){background:linear-gradient(#1d272200,#1d2722 12px)}
+.say{box-shadow:0 4px 14px #0008!important;padding-bottom:14px!important;border-radius:10px 13px 9px 12px/12px 9px 13px 10px}.sheet .hd::after{box-shadow:inset 0 -3px 0 #2f1e13,0 5px 9px #0005}.sheet.near{border-top:0;box-shadow:0 -12px 30px #0007}
+/* choices in a run */
+.calm .card,.calm .card.relic,.calm .card.omen{box-shadow:0 5px 14px #0007;border-radius:9px 12px 8px 11px/11px 8px 12px 9px}.calm .card::after{border-radius:inherit;box-shadow:none}.calm .card.r1::after,.calm .card.r2::after,.calm .card.r3::after{box-shadow:inset 0 0 0 2.5px var(--rc)}.calm .card>.ic,.calm .card.passive>.ic,.calm .card.relic>.ic,.calm .card.fuse>.ic{box-shadow:none}
+/* the stars of a chapter stay below the bar at the top */
+@media(max-aspect-ratio:1/1){.above{top:calc(58px + var(--st));height:21%}}
+/* a name is not seen before it has its place */
+.thing:not([style*="top"]){visibility:hidden}
+@media(max-width:370px){#hud #combo{font-size:25px}#hud #combo small{font-size:15px}#hud .top :is(#wood,#pals){flex:none;min-width:0;padding-inline:6px;font-size:15px}}
+.p-today h3+p{margin:0 0 10px!important}
+@media(max-width:360px){.village #back{gap:7px;padding-inline:10px}}
+/* the card for somebody new is dark, so its letters are light */
+.meet{color:var(--txt)!important}.meet p{color:var(--txt)}
