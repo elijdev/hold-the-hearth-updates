@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Little Thaw</title>
+<meta name="claude:search" content="Little Thaw is a cozy 3D village life game, a prototype with two chapters. You make your own character, take over the fire from Kit in a frozen village, carry a flame through the dark, build snow lanterns, collect sparks from people and glow moths and see pictures in the evening fire, grow vegetables in the melting snow, cook, fish, visit people in their houses, make friends and give presents, fall in love, marry and live together, explore an open snowy land with small fires, stone towers and lost things, and bring the people of Little Thaw and Stillwater back together around the fire in the evening. Farming, exploring and story game for phones, tablets and computers.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#26323a">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The village of Little Thaw"></canvas>
+<div id="frost" aria-hidden="true"></div>
+<div id="hud" hidden></div>
+<div id="stick" hidden aria-hidden="true"><i></i></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="ui"></div>
+<div id="curtain" class="shut"><p>Little Thaw</p><span>Carrying the flame…</span></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

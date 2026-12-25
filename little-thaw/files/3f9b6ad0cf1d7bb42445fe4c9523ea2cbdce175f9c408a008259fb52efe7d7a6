@@ -1,0 +1,51 @@
+// Sparks. Whoever talks with the player gives them a spark of their own kind, every few days, and the glow moths out in the dark carry some, too.
+// In the evening one or two of them go into the fire. Together they draw a picture in the flames, and each of them does something for the next day.
+export const KINDS = {
+  hearth: { name: 'Hearth spark', col: 0xffa552, from: ['marta', 'nell'], word: 'from people who look after others', does: n => n > 1 ? 'The garden grows a lot faster tonight.' : 'The garden grows faster tonight.' },
+  iron: { name: 'Iron spark', col: 0xf2705a, from: ['osk', 'tam', 'runa'], word: 'from people who work with their hands', does: n => n > 1 ? 'The fire hardly gets smaller tonight.' : 'The fire burns longer tonight.' },
+  bell: { name: 'Bell spark', col: 0x8fc4ea, from: ['agnes', 'corin'], word: 'from people who listen', does: n => n > 1 ? 'Tomorrow will be a very long day.' : 'Tomorrow will be a longer day.' },
+  play: { name: 'Play spark', col: 0xa9d86c, from: ['button', 'pim'], word: 'from those who like to play', does: n => n > 1 ? 'Tomorrow you will find two things next to the fire.' : 'Tomorrow you will find something next to the fire.' },
+  road: { name: 'Road spark', col: 0xc8a6ec, from: ['joss', 'hanne'], word: 'from people who have come a long way', does: n => n > 1 ? 'Tomorrow your flame lasts twice as long.' : 'Tomorrow your flame lasts longer.' },
+};
+export const ORDER = Object.keys(KINDS), MOST = 6, MOTHS = 4;
+export const kindOf = k => ORDER.find(q => KINDS[q].from.includes(k));
+// What two sparks draw. The lines are drawn on a sheet of 24 by 24, for the flames and for the book.
+export const PICTURES = {
+  'hearth': ['A loaf of bread', 'Somebody baked too much again. That was on purpose.', 'M4 18C1 12 4 7 12 7s11 5 8 11zM8 8l1.500 4M12 7l1.500 4.500M16 8l1.500 4'],
+  'iron': ['A hammer', 'It only hits things that want to be mended.', 'M5 4h11l3 3.500h-3V10H5zM9 10h3.500v11H9z'],
+  'bell': ['A bell', 'It rang once, and everybody looked up.', 'M12 3c4.500 0 6 3.500 6 8 0 3 1 5 2.500 6.500h-17C5 16 6 14 6 11c0-4.500 1.500-8 6-8zM10 17.500a2 2.500 0 0 0 4 0'],
+  'play': ['A kite', 'It has a very long tail and no worries at all.', 'M15 2l5 6-6 8-6-6zM15 2l-1 14M8 10l12-2M14 16c-1 3-4 1-5 3s-3 1-4 3'],
+  'road': ['A boot', 'It has walked a long way, and now it would like to sit down.', 'M8 3h7v9l5 3.500V20H8zM8 7h7'],
+  'hearth hearth': ['A pot', 'There is always enough for one more.', 'M4 10h16l-1 8c0 2-2 3-3 3H8c-1 0-3-1-3-3zM2.500 10h19M9 7c-1-2 1-2.500 0-4.500M14 7c-1-2 1-2.500 0-4.500'],
+  'iron iron': ['A key', 'It fits a door that nobody has ever locked.', 'M3 7.500a4 4 0 1 0 8 0a4 4 0 1 0-8 0M10 10.500L20 20.500M16 16.500l3-3M19 19.500l2.500-2.500'],
+  'bell bell': ['The moon', 'It listens to every song until the end.', 'M15 2.500A9.500 9.500 0 1 0 21.500 15 8 8 0 0 1 15 2.500z'],
+  'play play': ['A jumping fish', 'It wanted to see who was laughing up there.', 'M4 18C3 10 9 4 17 6l4-3c0 3 0 5-1 8l-3-1c-2 6-7 9-13 8zM8 13.500h.5'],
+  'road road': ['A star', 'Far away, somebody else is looking after a fire.', 'M12 2.500l2.800 6.300 6.700.7-5 4.600 1.400 6.900L12 17.500 6.100 21l1.400-6.900-5-4.600 6.700-.7z'],
+  'hearth iron': ['A house', 'There is smoke above the roof, so somebody is at home.', 'M3 12L12 4l9 8M5.500 10v11h13V10M10 21v-6h4v6M16 7.500V3h2v6'],
+  'hearth bell': ['A chair', 'It is for whoever is late.', 'M7 2.500v18M7 12h10v8.500M7 5h0M7 3h2.500v9M7 16h10'],
+  'hearth play': ['The otter cat', 'It has eaten your supper, and it is a little bit sorry.', 'M6 9L5 3l4 3h6l4-3-1 6c2 4 0 9-6 9s-8-5-6-9zM9 10v2M15 10v2M10.500 14.500l1.500 1 1.500-1'],
+  'hearth road': ['A lantern', 'Somebody put it into the window for you.', 'M8 8h8l1.500 12h-11zM9 8c0-6 6-6 6 0M12 11c1.500 2 2 3 2 4a2 2 0 0 1-4 0c0-1 .5-2 2-4'],
+  'iron bell': ['A clock', 'It is not late yet. Stay a little longer.', 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 6.500V12l4 2.500'],
+  'iron play': ['A sledge', 'It is much faster with two people on it.', 'M3 12h15M5 12v6M15 12v6M2 18h16c3 0 4-2 3.500-5M4 9.500h13'],
+  'iron road': ['A ship', 'It has found a way through the ice.', 'M3 15h18l-3.500 6h-11zM12 15V3M12 4c5 2 6 6 6 9h-6M10 6c-3 2-4 4-4.500 7H10'],
+  'bell play': ['A bird', 'It knows only one song, and it sings it very loudly.', 'M3 9c3-1 4-4 8-4s6 3 6 6c0 5-4 7-8 7-3 0-5-1-6-3l3-3c-1-1-2-2-3-3zM17 9l4 1.500L17 12M11 18v3M13.500 17.500V21M10 11c2 0 3 1 3 3'],
+  'bell road': ['A letter', 'It says: I am almost there.', 'M3 6h18v13H3zM3 6l9 7.500L21 6M3 19l6.500-7.500M21 19l-6.500-7.500'],
+  'play road': ['A mitten', 'The other one is at home and waits for it.', 'M7 20V10c0-7 9-7 9 0v1c1-2 4.500-2 4.500.5S18 15 16 16v4zM7 17h9'],
+};
+export const keyOf = list => [...list].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)).join(' ');
+export const blank = () => ({ hearth: 0, iron: 0, bell: 0, play: 0, road: 0 });
+export const total = s => ORDER.reduce((n, k) => n + s.sparks[k], 0), seen = s => Object.keys(s.album).length;
+export function gain(s, kind) { if (s.sparks[kind] >= MOST) return false; s.sparks[kind]++; return true; }
+// Whoever has given a spark needs REST days until the next one, so they stay something to choose with.
+const REST = 3;
+export function talkSpark(s, k) { const q = kindOf(k); if (!q || !s.me || s.day < (s.sparked[k] ?? -9) + REST) return null; s.sparked[k] = s.day; return gain(s, q) ? q : null; }
+// Into the fire with them. What they do counts from the coming night until the next evening.
+export function burn(s, list) { for (const k of list) s.sparks[k]--; s.glow = list.reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {}); const key = keyOf(list), first = !s.album[key]; s.album[key] ||= s.day; return { key, first, picture: PICTURES[key] }; }
+export const power = (s, k) => s.glow?.[k] || 0;
+// A pair of sparks whose picture is not in the book yet, as a hint.
+export const wish = s => { const can = ORDER.filter(k => s.sparks[k]); for (const a of can) for (const b of can) if ((a !== b || s.sparks[a] > 1) && !s.album[keyOf([a, b])]) return [a, b]; return null; };
+// What lies next to the fire in the morning after a play spark. r: a random number from 0 to 1.
+export const FINDS = ['snowdrop', 'rosehip', 'chestnut', 'cone', 'feather', 'shell', 'amber', 'honey', 'apple', 'candle'];
+export const find = r => FINDS[Math.min(FINDS.length - 1, Math.floor(r * FINDS.length))];
+// Where the glow moths are today: out in the dark, some of them close enough to be seen from the edge of the light.
+export function moths(s, spots, dark, rnd) { const out = [], far = spots.filter(q => dark(q.x, q.z)); for (let i = 0; i < 60 && out.length < MOTHS; i++) { const near = out.length < 2, a = rnd() * 6.283, r = 17 + rnd() * 9, q = near ? { x: Math.sin(a) * r, z: Math.cos(a) * r } : far[Math.floor(rnd() * far.length)]; if (!q) continue; const x = q.x + (near ? 0 : 2.4), z = q.z + (near ? 0 : 1.2); if (dark(x, z) && !out.some(p => Math.hypot(p[0] - x, p[1] - z) < 9)) out.push([+x.toFixed(1), +z.toFixed(1), ORDER[Math.floor(rnd() * ORDER.length)]]); } return out; }

@@ -13,4 +13,4 @@ A push to the default branch sends the version to players.
 
 ## Licences
 
-Models and animations: KayKit packs by Kay Lousberg (CC0). three.js (MIT). Grenze, Grenze Gotisch and Alegreya Sans fonts (SIL Open Font License). Music instruments: MuseScore General (MIT). The licence texts are among the files. Little Thaw also uses the Caprasimo font (SIL Open Font License).
+Models and animations: KayKit packs by Kay Lousberg (CC0). three.js (MIT). Grenze, Grenze Gotisch and Alegreya Sans fonts (SIL Open Font License). Music instruments: MuseScore General (MIT). The licence texts are among the files. Little Thaw also uses the Averia Serif Libre font (SIL Open Font License).

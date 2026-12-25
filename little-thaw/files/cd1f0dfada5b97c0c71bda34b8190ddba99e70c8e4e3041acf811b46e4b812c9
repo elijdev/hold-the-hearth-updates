@@ -1,0 +1,166 @@
+// The player's own figure: a body, a head, hair and small extras, put together from the same models as everybody else, so that it fits in.
+import { T, G, merge, pieces } from './models.js';
+import { geo } from './kit.js';
+import { FOLK, NAMES } from './data.js';
+
+// The lists only ever grow at their end: a village keeps the numbers.
+export const SKIN = [0xffdcc0, 0xf3bc95, 0xdd9f74, 0xb87850, 0x8d5636, 0x5f3a28, 0xffe9dc, 0xe8b08a, 0xa5683f, 0x432a20];
+export const HAIR = [0x2a2422, 0x5a3826, 0x94502c, 0xc06a34, 0xdcae62, 0xb9b2a6, 0x6d3a48, 0x3f5b66, 0xf0e6d2, 0x7a2f26, 0xc97f8a, 0x4f7360, 0x7d6a9c, 0x3a4570];
+export const COATS = [0xb8574a, 0xd08a3c, 0xd8b75a, 0x6f8f4e, 0x3f8f86, 0x4f74a0, 0x7c6aa6, 0xa8607e, 0xe8dcc4, 0x8a8f94, 0x3b3f4a, 0x6b4a35, 0x8c2f3a, 0x9cc3b4, 0xe3a58c, 0x2f5a4c];
+export const BOOTS = [null, 0x5f4030, 0x3a3335, 0x9a6a3c, 0xb8574a, 0x6f8f4e, 0x3f8f86, 0x4f74a0, 0x7c6aa6, 0xe8dcc4]; // the first one leaves them as they are
+export const EYES = [0x1d1a1c, 0x5b3a24, 0x8a6a2c, 0x4f7a4a, 0x4a7fa0, 0x7f8a92, 0x7a5a94, 0x2f6f72];
+export const BODIES = { rogue: 'Tunic', knight: 'Jacket', mage: 'Long coat', barb: 'Winter furs' };
+export const PATTERNS = { plain: 'Plain', stripes: 'Stripes', wide: 'Wide stripes', hem: 'Hem', yoke: 'Yoke', half: 'Two halves', check: 'Checked' };
+export const STYLES = { long: 'Long', short: 'Short', knot: 'Tied back', bun: 'Bun', braids: 'Braids', curls: 'Curls', bald: 'Shaved', tail: 'Ponytail', buns: 'Two buns', waves: 'Waves', fringe: 'Fringe', puff: 'Cloud', locs: 'Locs', crest: 'Crest', side: 'Side braid', halo: 'Braided crown', puffs: 'Two puffs' };
+export const HATS = { none: 'None', knit: 'Knitted', hood: 'Ear flaps', straw: 'Straw', beret: 'Beret', cloth: 'Headscarf', muffs: 'Earmuffs', flowers: 'Flowers', leaf: 'Leaf', candles: 'Candle crown', band: 'Headband' };
+export const GLASSES = { none: 'None', round: 'Round', square: 'Square', half: 'Half moon' };
+export const MARKS = { none: 'None', freckles: 'Freckles', blush: 'Rosy cheeks', spot: 'Beauty spot', soot: 'Soot', sun: 'Painted sun' };
+export const BEARDS = { none: 'None', beard: 'Full beard', stache: 'Moustache', chin: 'Chin beard', twist: 'Braided beard' };
+export const NECKS = { none: 'None', scarf: 'Scarf', shawl: 'Shawl', bow: 'Bow', bell: 'Little bell', amber: 'Amber' };
+export const BACKS = { none: 'None', basket: 'Basket', roll: 'Bedroll', cape: 'Cape', pan: 'Frying pan', wings: 'Paper wings' };
+export const BROWS = { soft: 'Soft', flat: 'Straight', thick: 'Thick', none: 'None' };
+export const BUILDS = { slim: 'Slim', middle: 'Middle', round: 'Round' };
+export const SIZES = { small: .92, middle: .99, tall: 1.07 };
+export const TAPS = { wood: 'Wood', cup: 'Cup', string: 'String', pot: 'Pot' };
+export const START = { name: '', body: 'rogue', coat: 4, trim: 2, pattern: 'plain', boots: 0, skin: 1, hair: 'long', dye: 1, eyes: 0, brows: 'soft', hat: 'none', glasses: 'none', marks: 'none', beard: 'none', neck: 'none', back: 'none', build: 'middle', size: 'middle', tap: 'wood' };
+// Looks from before 0.9.0 had one `extra` and took the second colour from the first.
+export function grown(me) { const L = { ...START, ...me }; if (me && me.trim === undefined) L.trim = (L.coat + 3) % 8; if (L.extra === 'glasses') L.glasses = 'round'; if (L.extra === 'freckles') L.marks = 'freckles'; if (L.extra === 'beard') L.beard = 'beard'; if (L.extra === 'scarf') L.neck = 'scarf'; delete L.extra; return L; }
+
+const HEAD = { long: 'rogue', short: 'knight', knot: 'mage', bun: 'mage', braids: 'rogue', curls: 'knight', bald: 'knight', tail: 'mage', buns: 'mage', waves: 'rogue', fringe: 'knight', puff: 'knight', locs: 'knight', crest: 'knight', side: 'mage', halo: 'mage', puffs: 'mage' };
+const lin = new T.Color(), byte = v => 255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055);
+// What a corner of a model shows: 's' skin, 'h' hair, 'e' an eye, 'x' anything else.
+export function kindOf(head, r, g, b) { if (r > 232 && r - b > 66) return 's'; if (r < 60 && g >= r) return head === 'mage' && r > 40 ? 'h' : 'e'; if (head === 'mage') return r < 70 ? 'h' : 'x'; if (head === 'knight') return r - b > 60 ? 'h' : 'x'; if (head === 'rogue') return r - b > 45 ? 'h' : 'x'; return 'h'; }
+// Takes the corners that keep(i) wants out of a figure. paint(i, colour) may change the colour of each.
+function take(g, keep, paint) {
+  const A = g.attributes, map = new Int32Array(A.position.count).fill(-1), out = { position: [], normal: [], color: [], aGlow: [], aJo: [], aWe: [] }, idx = []; let n = 0;
+  for (let t = 0, I = g.index.array; t < I.length; t += 3) { const q = [I[t], I[t + 1], I[t + 2]]; if (!q.every(keep)) continue; for (const i of q) { if (map[i] < 0) { map[i] = n++; for (const k in out) { const s = A[k].itemSize; for (let d = 0; d < s; d++) out[k].push(A[k].array[i * s + d]); } paint?.(i, out.color, out.color.length - 3, out.position, out.normal); } idx.push(map[i]); } }
+  return { out, idx, n };
+}
+// Presses hair down onto a round head.
+function skull(p, N, o) { const x = p[o] / .468, y = (p[o + 1] - 1.7) / .47, z = p[o + 2] / .465, k = Math.max(0, y), l = (Math.abs(x) ** 2.6 + k ** 2.6 + Math.abs(z) ** 2.6) ** (1 / 2.6) || 1; p[o] /= l; p[o + 2] /= l; if (y > 0) p[o + 1] = 1.7 + (p[o + 1] - 1.7) / l; const n = Math.hypot(x, k, z) || 1; N[o] = x / n; N[o + 1] = k / n; N[o + 2] = z / n; }
+// Everybody else sees this figure from now on (data.js, FOLK.me).
+export function dress(me) { const L = grown(me), { name: _, tap, ...look } = L; Object.assign(FOLK.me, { name: L.name || 'You', s: SIZES[L.size], coat: COATS[L.coat], body: L.hat === 'straw' ? 'mage' : 'rogue', make: () => meGeo(L), wears: 'me ' + JSON.stringify(look) }); NAMES.me = L.name || 'You'; }
+const PI = Math.PI, SMALL = [1, 1, .5];
+// A plait: balls that get smaller along a line of points, with a ribbon at its end.
+function plait(head, points, r, C, B, tie) { points.forEach((p, i) => head.push([G.ball(r - i * r * .07, 1), i % 2 ? B : C, p, [0, 0, i % 2 ? .3 : -.3], [1, .95, .9]])); const [x, y, z] = points.at(-1); head.push([G.cyl(r * .45, r * .45, .06, 7), tie, [x, y - r * .8, z]], [G.cone(r * .6, r * 1.2, 6), C, [x, y - r * 1.5, z], [PI, 0, 0]]); }
+// Hair that is put on top of the hair of a model.
+const LOCKS = {
+  bun(head, { C, W, hat }) { head.push([G.ball(.23, 1), C, hat ? [0, 1.62, -.56] : [0, 2.2, -.24], , [1, .92, 1]], [G.ring(.15, .045, 12), W, hat ? [0, 1.64, -.47] : [0, 2.08, -.2], hat ? [0, 0, 0] : [1.35, 0, 0]], [G.ball(.24, 1), C, [0, 1.42, -.33], , [1.1, 1, .6]]); },
+  braids(head, { C, B, W }) { for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) head.push([G.ball(.125 - i * .012, 1), i % 2 ? B : C, [s * (.43 - i * .02), 1.27 - i * .13, .2 + i * .035], [0, 0, s * .3], [1, .95, .9]]); head.push([G.cyl(.055, .055, .06, 7), W, [s * .355, .79, .32]], [G.cone(.075, .15, 6), C, [s * .352, .7, .33], [PI, 0, 0]]); } },
+  curls(head, o) { ringlets(head, o, .155, 1); },
+  puff(head, o) { ringlets(head, o, .215, 1.13); },
+  tail(head, { C, B, W, hat }) { const y = hat ? 1.62 : 2.02, z = hat ? -.5 : -.42; head.push([G.ring(.11, .045, 10), W, [0, y, z], [.5, 0, 0]], [G.ball(.2, 1), C, [0, y - .02, z - .16], , [1, 1, .9]], [G.ball(.19, 1), B, [0, y - .24, z - .25], , [1.02, 1.2, .8]], [G.ball(.15, 1), C, [0, y - .5, z - .2], , [1, 1.3, .8]], [G.cone(.1, .3, 7), C, [0, y - .74, z - .12], [PI - .25, 0, 0]]); },
+  buns(head, { C, B, W, hat }) { for (const s of [-1, 1]) { const p = hat ? [s * .5, 1.5, -.14] : [s * .34, 2.12, -.06]; head.push([G.ball(.19, 1), s > 0 ? C : B, p, , [1, .95, 1]], [G.ring(.13, .04, 10), W, hat ? [s * .42, 1.52, -.12] : [s * .28, 2.01, -.06], hat ? [0, PI / 2, 0] : [1.3, 0, s * -.5]]); } },
+  puffs(head, { C, B, D, W, hat }) { for (const s of [-1, 1]) { const x = s * (hat ? .55 : .47), y = hat ? 1.48 : 1.98; for (const [i, q] of [[0, 0, 0], [.1, .09, .05], [-.06, .12, -.07], [.08, -.09, -.06], [-.05, -.08, .09], [.13, 0, -.02]].entries()) head.push([G.ball(.155, 1), [C, B, D][i % 3], [x + s * q[0], y + q[1], -.12 + q[2]]]); head.push([G.ring(.12, .04, 10), W, [x - s * .1, y - .03, -.1], [0, PI / 2, s * .4]]); } },
+  waves(head, { C, B, D }) { for (const s of [-1, 1]) for (const [i, [x, y, z, r]] of [[.47, 1.42, .06, .15], [.5, 1.24, .1, .15], [.46, 1.07, .13, .13], [.42, .93, .16, .1]].entries()) head.push([G.ball(r, 1), [C, B, D, C][i], [s * x, y, z], [0, 0, s * i], [.8, 1, 1.05]]); for (let i = 0; i < 5; i++) for (const [y, r] of [[1.3, .16], [1.08, .15], [.9, .11]]) head.push([G.ball(r, 1), [B, C, D][(i + (y > 1.2 ? 0 : 1)) % 3], [(i - 2) * .2, y, -.47 + Math.abs(i - 2) * .07], , [1, 1.1, .75]]); },
+  fringe(head, { C, D, hat }) { const band = (r0, r1, top, low, from, to) => new T.CylinderGeometry(r0, r1, top - low, 18, 1, true, from, to - from).translate(0, (top + low) / 2, 0); head.push([band(.5, .525, 1.99, 1.75, -1.2, 1.2), C, [0, 0, .005]], [band(.47, .5, 2.12, 1.99, -1.25, 1.25), C, [0, 0, .005]], [band(.505, .59, 1.98, 1.24, 1.12, 2 * PI - 1.12), C], [band(.59, .5, 1.24, 1.17, 1.12, 2 * PI - 1.12), D]); if (!hat) head.push([G.ball(.47, 2), C, [0, 1.98, 0], , [1.04, .56, 1.04]]); },
+  locs(head, { C, B, D, W, hat }) { let n = 0; for (let i = 0; i < 19; i++) { const a = 1.3 + i / 18 * (2 * PI - 2.6), x = Math.sin(a) * .475, z = Math.cos(a) * .47, l = .5 + (i * 7 % 3) * .06, c = [C, D, B][n++ % 3]; head.push([G.cyl(.075, .055, l, 6), c, [x * 1.02, 1.74 - l / 2, z]], [G.ball(.08, 1), c, [x, 1.75, z]], [G.ball(.056, 1), c, [x * 1.02, 1.74 - l, z]]); if (i % 5 === 1) head.push([G.cyl(.083, .078, .07, 7), W, [x * 1.025, 1.4, z]]); } if (!hat) { for (const [r, y, k] of [[.42, 1.95, 12], [.27, 2.1, 8]]) for (let i = 0; i < k; i++) { const a = i / k * 6.283; head.push([G.ball(.13, 1), [C, B, D][i % 3], [Math.sin(a) * r, y, Math.cos(a) * r - .02], , [1.1, .8, 1.1]]); } head.push([G.ball(.2, 1), C, [0, 2.13, 0], , [1.2, .7, 1.2]]); } },
+  crest(head, { C, B, D, hat }) { if (hat) return; for (let i = 0; i < 8; i++) { const a = .62 - i * .34, r = .5; head.push([G.cone(.14, .34 - Math.abs(i - 2) * .02, 6), [C, B, D][i % 3], [0, 1.72 + Math.cos(a) * (r + .08), Math.sin(a) * (r + .04)], [a, 0, 0], [.75, 1, 1.15]]); } },
+  side(head, { C, B, W }) { head.push([G.ball(.2, 1), C, [.4, 1.42, -.16], , [.9, 1, 1]]); plait(head, [[.5, 1.26, .02], [.47, 1.12, .14], [.42, .99, .24], [.36, .87, .31], [.31, .76, .35]], .125, C, B, W); },
+  halo(head, { C, B, D, hat }) { head.push([G.ball(.26, 1), C, [0, 1.45, -.33], , [1.2, 1, .6]]); if (hat) return; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; head.push([G.ball(.1, 1), i % 2 ? B : i % 4 ? C : D, [Math.sin(a) * .43, 2.03 - Math.cos(a) * -.03 + (Math.cos(a) > 0 ? -.03 : .03), Math.cos(a) * .4 - .03], [0, a, i % 2 ? .5 : -.5], [1.15, .85, .8]]); } },
+};
+function ringlets(head, { C, D, B, hat }, r0, wide) { let n = 0; for (const [y, r, k] of [[2.13, .16, 4], [2, .36, 9], [1.8, .46, 12], [1.58, .47, 12], [1.38, .43, 11]]) for (let i = 0; i < k; i++) { const a = (i + (n % 2) * .5) / k * 6.283, x = Math.sin(a) * r * wide, z = Math.cos(a) * r * wide; n++; if (z > (y > 1.9 ? .35 : y > 1.7 ? .22 : -.08) || hat && y > 1.9 || Math.abs(x) > .4 * wide && y < 1.7 && z > -.12) continue; head.push([G.ball(r0, 1), [C, D, B][i % 3], [x, y + (wide > 1 && y > 1.9 ? .08 : 0), z - .02], [i, n, 0], [1, .92, 1]]); } if (!hat) for (const [x, y] of [[-.26, 1.98], [-.02, 2.03], [.22, 2]]) head.push([G.ball(r0 * .97, 1), x > 0 ? D : C, [x, y, .32]]); }
+const HATTED = new Set(['knit', 'hood', 'straw', 'beret', 'cloth']); // hats that press the hair down
+const ON = {
+  knit(head, { W, W2 }) { cap(head, W, W2); head.push([G.ball(.14, 1), W2, [0, 2.43, -.08]]); },
+  hood(head, { W, W2 }) { cap(head, W, W2); for (const s of [-1, 1]) head.push([G.box(.09, .52, .3), W, [s * .53, 1.6, -.04], [0, 0, s * .07]], [G.box(.05, .47, .24), W2, [s * .485, 1.6, -.04], [0, 0, s * .07]], [G.cyl(.018, .018, .22, 5), W2, [s * .52, 1.25, -.04]]); },
+  straw(head, { W }) { head.push([new T.LatheGeometry([[.46, -.04], [.56, -.05], [.66, -.09], [.67, -.06], [.57, -.01], [.5, 0], [.41, .38], [.26, .48], [0, .5]].map(([x, y]) => new T.Vector2(x, y)), 18), 0xe2c078, [0, 2, -.1], [-.34, 0, 0]], [G.cyl(.475, .51, .1, 18), W, [0, 2.056, -.12], [-.34, 0, 0]]); },
+  beret(head, { W, D2 }) { head.push([new T.TorusGeometry(.46, .05, 7, 20), D2, [0, 1.93, -.02], [1.571 - .14, 0, 0], [1.04, 1.04, 1]], [G.ball(.5, 2), W, [.1, 2.06, -.06], [-.1, 0, -.2], [1.2, .42, 1.18]], [G.cyl(.02, .03, .12, 6), D2, [.13, 2.3, -.07], [0, 0, -.2]]); },
+  cloth(head, { W, W2 }) { head.push([new T.SphereGeometry(.525, 18, 9, 0, 6.2832, 0, 1.62), W, [0, 1.8, -.03], [-.42, 0, 0], [1.02, 1.02, 1.02]], [new T.TorusGeometry(.515, .03, 6, 22), W2, [0, 1.8, -.03], [1.571 - .42, 0, 0], [1.02, 1.02, 1]], [G.ball(.085, 1), W2, [0, 1.46, -.5]]); for (const s of [-1, 1]) head.push([G.cone(.1, .3, 4), W, [s * .11, 1.31, -.52], [0, 0, s * .45 + PI * 0], [1, 1, .35]]); },
+  muffs(head, { W, W2 }) { head.push([new T.TorusGeometry(.53, .035, 6, 18, PI), W2, [0, 1.66, -.03], , [1, 1.04, 1]]); for (const s of [-1, 1]) head.push([G.ball(.17, 2), W, [s * .53, 1.62, -.03], , [.65, 1, 1]], [G.cyl(.1, .1, .05, 10), W2, [s * .64, 1.62, -.03], [0, 0, PI / 2]]); },
+  flowers(head) { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, x = Math.sin(a) * .47, z = Math.cos(a) * .46 - .02, y = 2 - Math.cos(a) * .05; if (i % 3 === 1) { head.push([G.ball(.08, 0), 0x6f8f4e, [x, y, z], [a, a, 0], [1.2, .6, .8]]); continue; } const c = [0xf6efe0, 0xe9a3a0, 0xf0c25e][i % 3 ? 2 - i % 2 : 0]; for (let p = 0; p < 5; p++) { const b = p / 5 * 6.283; head.push([G.ball(.045, 0), c, [x + Math.cos(b) * .06 * Math.cos(a), y + Math.sin(b) * .06, z - Math.cos(b) * .06 * Math.sin(a)]]); } head.push([G.ball(.035, 0), 0xd08a3c, [x * 1.07, y, z * 1.07]]); } },
+  leaf(head) { head.push([G.cyl(.012, .016, .16, 5), 0x5f7a3c, [-.12, 2.24, 0], [0, 0, .7]], [G.ball(.3, 1), 0x7ea04f, [.12, 2.27, .05], [.1, .4, -.28], [1.15, .12, .62]], [G.box(.5, .015, .02), 0x5f7a3c, [.12, 2.31, .05], [.1, .4, -.28]]); },
+  candles(head) { head.push([new T.TorusGeometry(.45, .05, 6, 20), 0x55703f, [0, 2.02, -.02], [1.571 - .05, 0, 0], [1.02, 1.02, 1]]); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + .3, x = Math.sin(a) * .44, z = Math.cos(a) * .44 - .02; head.push([G.cyl(.04, .045, .2, 8), 0xf3e8d0, [x, 2.15, z]], [G.cone(.035, .11, 6), 0xffc163, [x, 2.31, z], , , 1]); } for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; head.push([G.ball(.045, 0), 0xb84a3e, [Math.sin(a) * .5, 2.02, Math.cos(a) * .49 - .02]]); } },
+  band(head, { W, W2 }, L) { const k = L.hair === 'puff' || L.hair === 'curls' ? 1.17 : 1; head.push([new T.TorusGeometry(.475, .05, 6, 24), W, [0, 1.93, -.01], [1.571 - .14, 0, 0], [1.03 * k, 1.05 * k, 1.5]], [G.ball(.06, 0), W2, [.2 * k, 1.93, .46 * k]]); },
+};
+function cap(head, W, W2) { head.push([new T.SphereGeometry(.53, 16, 7, 0, 6.2832, 0, 1.571), W, [0, 1.86, -.02], [-.12, 0, 0], [1, 1.02, 1.02]], [new T.TorusGeometry(.5, .075, 7, 20), W2, [0, 1.88, -.02], [1.571 - .12, 0, 0], [1.03, 1.05, 1.25]]); }
+const WORN = {
+  scarf(neck, { W, W2 }) { neck.push([new T.TorusGeometry(.33, .115, 7, 16), W, [0, 1.2, .01], [1.571 - .08, 0, 0], [1.05, 1, .95]], [G.box(.19, .46, .08), W, [.17, .96, .36], [-.14, 0, .08]], [G.box(.195, .06, .085), W2, [.185, .8, .382], [-.14, 0, .08]]); },
+  shawl(neck, { W, W2 }) { neck.push([new T.CylinderGeometry(.3, .52, .3, 14, 1, true), W, [0, 1.12, -.01], , [1, 1, .86]], [new T.TorusGeometry(.5, .035, 6, 22), W2, [0, .985, -.01], [1.571, 0, 0], [1.03, .88, 1]], [new T.TorusGeometry(.3, .06, 6, 16), W, [0, 1.25, -.01], [1.571, 0, 0], [1, .88, 1]], [G.ball(.06, 1), 0xd7a13e, [0, 1.12, .39]]); },
+  bow(neck, { W, D2 }) { for (const s of [-1, 1]) neck.push([G.cone(.12, .24, 5), W, [s * .13, 1.13, .39], [0, 0, s * PI / 2], [1, 1, .55]], [G.box(.07, .2, .03), W, [s * .06, .98, .395], [-.05, 0, s * .25]]); neck.push([G.ball(.06, 1), D2, [0, 1.13, .42]]); },
+  bell(neck, { W }) { neck.push([new T.TorusGeometry(.31, .035, 6, 18), W, [0, 1.2, .02], [1.571 + .18, 0, 0], [1.03, 1.08, 1]], [G.ball(.075, 1), 0xd7a13e, [0, 1.08, .4]], [G.cyl(.05, .085, .05, 9), 0xd7a13e, [0, 1.03, .4]], [G.ball(.025, 0), 0x6d4a20, [0, .995, .4]]); },
+  amber(neck) { neck.push([new T.TorusGeometry(.31, .02, 5, 18), 0x5b4230, [0, 1.2, .02], [1.571 + .22, 0, 0], [1.03, 1.1, 1]], [G.ball(.08, 0), 0xf0a03a, [0, 1.04, .41], [.4, .3, 0], [.85, 1.2, .7], .35]); },
+};
+const CARRIED = {
+  basket(back, { W }) { back.push([G.cyl(.25, .2, .44, 12), 0xb98a52, [0, .92, -.52]], [new T.TorusGeometry(.25, .035, 6, 14), 0x8f6538, [0, 1.14, -.52], [1.571, 0, 0]], [new T.TorusGeometry(.232, .02, 5, 14), 0x8f6538, [0, .95, -.52], [1.571, 0, 0]], [G.ball(.14, 1), W, [-.06, 1.16, -.52], , [1.2, .7, 1]], [G.ball(.09, 1), 0xc4553f, [.11, 1.17, -.47]]); straps(back, 0x7a5434); },
+  roll(back, { W, W2 }) { back.push([G.cyl(.15, .15, .78, 12), W, [0, 1.12, -.47], [0, 0, PI / 2]]); for (const s of [-1, 1]) back.push([G.cyl(.158, .158, .06, 12), 0x6d4a30, [s * .22, 1.12, -.47], [0, 0, PI / 2]], [G.cyl(.09, .09, .79, 10), W2, [s * .003, 1.12, -.47], [0, 0, PI / 2]]); straps(back, 0x6d4a30); },
+  cape(back, { W, W2 }) { back.push([new T.CylinderGeometry(.36, .56, .86, 16, 1, true, PI * .5, PI), W, [0, .82, -.03], [.05, 0, 0], [1, 1, .95]], [new T.CylinderGeometry(.35, .55, .86, 16, 1, true, PI * .5, PI).scale(-1, 1, 1), W2, [0, .82, -.03], [.05, 0, 0], [1, 1, .95]], [new T.TorusGeometry(.34, .05, 6, 18), W2, [0, 1.22, -.01], [1.571, 0, 0], [1.02, .95, 1]], [G.ball(.055, 1), 0xd7a13e, [0, 1.2, .34]]); },
+  pan(back) { back.push([G.cyl(.25, .22, .06, 16), 0x3a3d42, [0, .95, -.42], [1.571, 0, 0]], [G.cyl(.21, .21, .02, 16), 0x53585f, [0, .95, -.455], [1.571, 0, 0]], [G.box(.055, .4, .035), 0x6d4a30, [.18, 1.27, -.42], [0, 0, -.52]]); straps(back, 0x6d4a30, true); },
+  wings(back, { W2 }) { for (const s of [-1, 1]) back.push([G.ball(.3, 1), W2, [s * .33, 1.16, -.46], [0, s * .45, s * .7], [.55, 1.15, .08]], [G.ball(.22, 1), 0xf4ecdc, [s * .28, .84, -.45], [0, s * .45, s * 1.6], [.6, 1.1, .08]]); straps(back, 0x8f6538); },
+};
+function straps(back, c, one) { for (const s of one ? [1] : [-1, 1]) back.push([new T.TorusGeometry(.3, .032, 5, 14, PI), c, [s * .2, .98, -.02], [0, PI / 2, 0], [1.2, 1, 1.2]]); }
+// Everything that is not in the models: [shapes, the bone they move with]. `kept` false leaves out what would hide a hat or hair.
+function extras(L, hair, skin) {
+  const out = [], head = [], neck = [], back = [], wool = new T.Color(COATS[L.trim]), ink = 0x3a2f2a;
+  const o = { C: hair.getHex(), D: hair.clone().multiplyScalar(.82).getHex(), B: hair.clone().multiplyScalar(1.15).getHex(), W: wool.getHex(), W2: wool.clone().lerp(new T.Color(0xf4ead8), .75).getHex(), D2: wool.clone().multiplyScalar(.7).getHex(), hat: HATTED.has(L.hat) };
+  LOCKS[L.hair]?.(head, o); ON[L.hat]?.(head, o, L); WORN[L.neck]?.(neck, o); CARRIED[L.back]?.(back, o);
+  if (L.eyes) for (const s of [-1, 1]) head.push([G.ball(.056, 1), EYES[L.eyes], [s * .2, 1.603, FACE(.2) + .018], [0, s * .3, 0], [.8, 1.12, .3]], [G.ball(.03, 1), 0x141214, [s * .2, 1.6, FACE(.2) + .032], [0, s * .3, 0], [.85, 1.15, .3]], [G.ball(.015, 0), 0xffffff, [s * .2 + .018, 1.632, FACE(.2) + .042], , SMALL]);
+  if (L.glasses !== 'none') { for (const s of [-1, 1]) head.push([L.glasses === 'square' ? new T.TorusGeometry(.135, .018, 5, 4).rotateZ(PI / 4) : L.glasses === 'half' ? new T.TorusGeometry(.12, .018, 6, 12, PI).rotateZ(PI) : new T.TorusGeometry(.115, .018, 6, 18), ink, [s * .205, L.glasses === 'half' ? 1.6 : 1.615, .47], [0, s * .22, 0], L.glasses === 'square' ? [1.1, .9, 1] : [1, 1, 1]], [G.box(.02, .022, .46), ink, [s * .4, 1.64, .23], [0, s * -.22, 0]]); if (L.glasses === 'half') for (const s of [-1, 1]) head.push([G.box(.24, .02, .02), ink, [s * .205, 1.6, .47], [0, s * .22, 0]]); head.push([G.box(.17, .022, .022), ink, [0, L.glasses === 'half' ? 1.6 : 1.64, .5]]); }
+  const dark = skin.clone().multiplyScalar(L.skin > 3 && L.skin < 6 || L.skin > 7 ? .45 : .62).getHex();
+  if (L.marks === 'freckles') for (const s of [-1, 1]) for (const [x, y] of [[.15, 1.5], [.22, 1.525], [.29, 1.5], [.185, 1.455], [.255, 1.45]]) head.push([G.ball(.02, 0), dark, [s * x, y, FACE(x)], , SMALL]);
+  if (L.marks === 'blush') for (const s of [-1, 1]) head.push([G.ball(.075, 1), skin.clone().lerp(new T.Color(0xd9543f), .42).getHex(), [s * .28, 1.485, FACE(.28) - .012], [0, s * .5, 0], [1, .7, .22]]);
+  if (L.marks === 'spot') head.push([G.ball(.03, 1), dark, [.21, 1.43, FACE(.21) + .004], , SMALL]);
+  if (L.marks === 'soot') for (const [x, y, r] of [[-.27, 1.49, .08], [-.19, 1.45, .055], [.24, 1.52, .045]]) head.push([G.ball(r, 1), skin.clone().lerp(new T.Color(0x2a2422), .72).getHex(), [x, y, FACE(Math.abs(x)) - .008], [0, x, .4], [1.2, .6, .22]]);
+  if (L.marks === 'sun') { const c = 0xe9a13c; head.push([G.ball(.045, 1), c, [.27, 1.48, FACE(.27)], [0, .5, 0], [1, 1, .3]]); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; head.push([G.ball(.014, 0), c, [.27 + Math.cos(a) * .068, 1.48 + Math.sin(a) * .068, FACE(.27) - Math.cos(a) * .03], , SMALL]); } }
+  if (L.beard === 'stache' || L.beard === 'twist') for (const s of [-1, 1]) head.push([G.ball(.085, 1), o.C, [s * .075, 1.425, .485], [0, s * .2, s * -.35], [1.25, .55, .55]]);
+  if (L.beard === 'chin' || L.beard === 'twist') head.push([G.ball(.14, 1), o.C, [0, 1.285, .4], , [1.1, .95, .75]]);
+  if (L.beard === 'twist') head.push([G.ball(.09, 1), o.B, [0, 1.12, .46]], [G.ball(.075, 1), o.C, [0, 1.02, .47]], [G.cyl(.05, .05, .05, 7), o.W, [0, .955, .47]], [G.cone(.055, .12, 6), o.C, [0, .88, .47], [PI, 0, 0]]);
+  if (head.length) out.push([head, 14]); if (neck.length) out.push([neck, 3]); if (back.length) out.push([back, 3, .3]); return out;
+}
+// ---- the cloth ----
+// How far along a sleeve or down a coat a point is. Patterns are cut into the cloth along planes, so that their edges are sharp.
+const STEP = { stripes: .085, wide: .17, check: .13 }, WIDE = { slim: .9, middle: 1, round: 1.17 };
+const PATTERN = {
+  stripes: (u, v, arm) => Math.floor(u / STEP.stripes + .02) % 2, wide: (u, v, arm) => Math.floor(u / STEP.wide + .02) % 2, hem: (u, v, arm) => arm ? u > .62 ? 1 : 0 : u < .57 ? 1 : 0, yoke: (u, v, arm) => arm ? u < .5 ? 1 : 0 : u > 1.04 ? 1 : 0,
+  half: (u, v, arm, x) => x > 0 ? 1 : 0, check: (u, v) => ((Math.floor(u / STEP.check + .02) + 40) % 2 + (Math.floor(v / STEP.check + .5) + 40) % 2) / 2,
+};
+const cutsOf = { hem: arm => [[arm ? 0 : 1, arm ? .62 : .57]], yoke: arm => [[arm ? 0 : 1, arm ? .5 : 1.04]], half: () => [[0, 0]] };
+const many = (axis, step, from, to, off = 0) => { const out = []; for (let i = Math.ceil(from / step); i * step <= to + step; i++) out.push([axis, (i - off) * step]); return out; };
+function planes(kind, arm) { if (cutsOf[kind]) return cutsOf[kind](arm); const s = STEP[kind], u = many(arm ? 0 : 1, s, 0, 1.4, .02); return kind === 'check' ? [...u, ...many(arm ? 1 : 0, s, arm ? .8 : -.7, arm ? 1.4 : .7, .5)] : u; }
+function cloth(part, isCoat, L) {
+  if (L.pattern === 'plain') return part; const { out, idx } = part, coat = new T.Color(COATS[L.coat]), trim = new T.Color(COATS[L.trim]), lum = c => c.r * .3 + c.g * .59 + c.b * .11 || .01, keep = [], new_ = { position: [], normal: [], color: [], aGlow: [], aJo: [], aWe: [] }; let n = part.n;
+  const get = i => ({ p: out.position.slice(i * 3, i * 3 + 3), n: out.normal.slice(i * 3, i * 3 + 3), c: out.color.slice(i * 3, i * 3 + 3), j: out.aJo.slice(i * 3, i * 3 + 3), w: out.aWe.slice(i * 3, i * 3 + 3) });
+  const mixed = (a, b, k) => { const f = (p, q) => p.map((v, i) => v + (q[i] - v) * k), near = k < .5 ? a : b; return { p: f(a.p, b.p), n: f(a.n, b.n), c: f(a.c, b.c), j: near.j, w: near.w }; };
+  const at = (v, axis, arm) => axis === 0 && arm ? Math.abs(v.p[0]) : v.p[axis];
+  for (let t = 0; t < idx.length; t += 3) {
+    const q = idx.slice(t, t + 3); if (!q.every(i => isCoat[i])) { keep.push(...q); continue; }
+    const arm = q.every(i => { const j = out.aJo[i * 3]; return j >= 4 && j <= 12; }); let shapes = [q.map(get)];
+    for (const [axis, v] of planes(L.pattern, arm)) { const next = []; for (const S of shapes) { const d = S.map(c => at(c, axis, arm) - v); if (d.every(e => e >= -1e-4) || d.every(e => e <= 1e-4)) { next.push(S); continue; } for (const side of [1, -1]) { const poly = []; S.forEach((c, i) => { const m = (i + 1) % 3, e = d[i] * side, g = d[m] * side; if (e >= 0) poly.push(c); if (e > 0 && g < 0 || e < 0 && g > 0) poly.push(i < m ? mixed(c, S[m], e / (e - g)) : mixed(S[m], c, g / (g - e))); }); for (let i = 1; i + 1 < poly.length; i++) next.push([poly[0], poly[i], poly[i + 1]]); } } shapes = next; }
+    for (const S of shapes) { const m = [0, 1, 2].map(i => (S[0].p[i] + S[1].p[i] + S[2].p[i]) / 3), k = PATTERN[L.pattern](arm ? Math.abs(m[0]) : m[1], arm ? m[1] : m[0], arm, m[0]); for (const c of S) { const l = (c.c[0] * .3 + c.c[1] * .59 + c.c[2] * .11) / lum(coat), to = [trim.r * l, trim.g * l, trim.b * l]; new_.position.push(...c.p); new_.normal.push(...c.n); new_.color.push(...c.c.map((v, i) => v + (to[i] - v) * k)); new_.aGlow.push(0); new_.aJo.push(...c.j); new_.aWe.push(...c.w); keep.push(n++); } }
+  }
+  for (const k in out) for (const v of new_[k]) out[k].push(v); return { out, idx: keep, n };
+}
+// The part of a model that takes the colour of the coat: what changes when it is dyed differently.
+const dyed = {}; function coatOf(name) { return dyed[name] ||= (() => { const a = geo(name, { dye: [0xff0000] }).attributes.color.array, b = geo(name, { dye: [0x0000ff] }).attributes.color.array; return Array.from({ length: a.length / 3 }, (_, i) => Math.abs(a[i * 3] - b[i * 3]) + Math.abs(a[i * 3 + 2] - b[i * 3 + 2]) > .02); })(); }
+const FACE = x => .462 - x * x * .9;
+export function meGeo(me) {
+  const L = grown(me), skin = lin.set(SKIN[L.skin]).clone(), hair = new T.Color(HAIR[L.dye]), body = geo('f_' + L.body, { dye: [COATS[L.coat]] }), head = HEAD[L.hair], H = geo('f_' + head, {}), base = new T.Color(0xf6ba96);
+  const parts = [], tone = (c, o) => { c[o] *= skin.r / base.r; c[o + 1] *= skin.g / base.g; c[o + 2] *= skin.b / base.b; }, dye = (c, o, mid) => { const v = Math.min(1.5, Math.max(.5, (c[o] + c[o + 1] + c[o + 2]) / 3 / mid)); c[o] = hair.r * v; c[o + 1] = hair.g * v; c[o + 2] = hair.b * v; };
+  const at = (g, i) => [0, 1, 2].map(k => byte(g.attributes.color.array[i * 3 + k]));
+  const loose = pieces(body), colours = coatOf('f_' + L.body), isCoat = [], feet = [], wide = WIDE[L.build], bone = i => body.attributes.aJo.getX(i), boots = BOOTS[L.boots] && new T.Color(BOOTS[L.boots]); let mid = 0, count = 0; const boot = i => bone(i) > 15 && bone(i) !== 19 && !(at(body, i)[0] > 232);
+  if (boots) for (let i = 0; i < body.attributes.position.count; i++) if (boot(i)) { const c = body.attributes.color; mid += (c.getX(i) + c.getY(i) + c.getZ(i)) / 3; count++; }
+  parts.push(cloth(take(body, i => bone(i) !== 14, (i, c, o, p) => {
+    isCoat.push(colours[i] && bone(i) < 13); const [r, , b] = at(body, i); if (r > 232 && r - b > 66) tone(c, o); else if (L.body === 'barb' && loose[i].low > 1 && bone(i) === 3 && r < 130) c[o] = c[o + 1] = c[o + 2] = .62 + r / 500; else if (boots && boot(i)) { const v = Math.min(1.7, Math.max(.45, (c[o] + c[o + 1] + c[o + 2]) / 3 / (mid / count))); c[o] = boots.r * v; c[o + 1] = boots.g * v; c[o + 2] = boots.b * v; }
+    if (bone(i) < 4) { const k = 1 + (wide - 1) * Math.min(1, Math.max(0, (1.2 - p[o + 1]) / .22)); p[o] *= k; p[o + 2] *= k; }
+  }), isCoat, L));
+  const P = pieces(H), kind = Array.from({ length: H.attributes.position.count }, (_, i) => kindOf(head, ...at(H, i))), y = i => H.attributes.position.getY(i), z = i => H.attributes.position.getZ(i), MID = { rogue: .13, knight: .5, mage: .022 }[head];
+  // Brows that go up towards the outside look angry; these are turned a little, so that everybody looks friendly.
+  const hatlike = i => head === 'mage' && (P[i].top > 2.4 || P[i].top - P[i].low < .18 && P[i].low > 2), brow = i => P[i].low > 1.6 && P[i].top < 1.84 && P[i].back > .2 && kind[i] === 'h', low = H.attributes.aJo, beard = L.beard === 'beard', bush = (g, i) => g.attributes.position.getY(i) < 1.6 && g.attributes.position.getZ(i) > -.2;
+  const covered = HATTED.has(L.hat), bare = ['bald', 'curls', 'puff', 'locs', 'crest', 'fringe'].includes(L.hair), knot = i => L.hair === 'bun' && z(i) < -.5 && y(i) < 1.55, shape = (i, c, o, N) => {
+    const f = brow(i) ? (head === 'knight' ? .75 : .85) * { soft: 1, flat: .8, thick: 1.35, none: 1 }[L.brows] : 0; if (f) { const m = (P[i].top + P[i].low) / 2, x = Math.abs(c[o]); c[o + 1] = m + (c[o + 1] - m) * f - (x - .2) * (head === 'mage' || head === 'rogue' ? .16 : .3) * (L.brows === 'flat' ? .75 : 1); }
+    if (bare && kind[i] === 'h' && !f) skull(c, N, o);
+    if (covered && c[o + 1] > 1.9) { c[o + 1] = 1.9 + (c[o + 1] - 1.9) * .75; const r = Math.hypot(c[o], c[o + 2]), m = Math.min(1, .44 / (r || 1)); c[o] *= m; c[o + 2] *= m; }
+  };
+  parts.push(take(H, i => low.getX(i) === 14 && !hatlike(i) && !knot(i) && !(L.brows === 'none' && brow(i)) && !(head === 'rogue' && kind[i] === 'x'), (i, c, o, p, N) => { shape(i, p, o, N); const smooth = L.hair === 'bald' && kind[i] === 'h' && !brow(i); if (kind[i] === 's' || smooth) { if (smooth) { c[o] = base.r; c[o + 1] = base.g; c[o + 2] = base.b; } tone(c, o); } else if (kind[i] === 'h') dye(c, o, MID); else if (kind[i] === 'x' && head === 'mage') lin.set(COATS[L.coat]).toArray(c, o); }));
+  if (beard) { const B = geo('f_barb', {}); parts.push(take(B, i => B.attributes.aJo.getX(i) === 14 && bush(B, i) && kindOf('barb', ...at(B, i)) === 'h', (i, c, o, p) => { p[o] *= 1.05; p[o + 2] = p[o + 2] * 1.05 + .01; dye(c, o, .25); })); }
+  const add = extras(L, hair, skin); for (const [shapes, bone, deep] of add) { const g = merge(shapes); if (deep) g.translate(0, 0, deep * (1 - wide)); const n = g.attributes.position.count; parts.push({ n, idx: Array.from({ length: n }, (_, i) => i), out: { position: [...g.attributes.position.array], normal: [...g.attributes.normal.array], color: [...g.attributes.color.array], aGlow: [...g.attributes.aGlow.array], aJo: Array.from({ length: n * 3 }, (_, i) => i % 3 ? 0 : bone), aWe: Array.from({ length: n * 3 }, (_, i) => i % 3 ? 0 : 255) } }); }
+  const all = { position: [], normal: [], color: [], aGlow: [], aJo: [], aWe: [] }, idx = []; let n = 0; for (const p of parts) { for (const k in all) for (const v of p.out[k]) all[k].push(v); for (const i of p.idx) idx.push(i + n); n += p.n; }
+  const g = new T.BufferGeometry(); for (const k in all) { const u8 = k === 'aJo' || k === 'aWe'; g.setAttribute(k, new T.BufferAttribute(new (u8 ? Uint8Array : Float32Array)(all[k]), k === 'aGlow' ? 1 : 3, k === 'aWe')); } g.setIndex(idx); return g;
+}
+
+// Hanne and Runa are put together from the same pieces as the player.
+export const SETTLERS = {
+  hanne: { ...START, body: 'mage', coat: 5, skin: 1, hair: 'bun', dye: 3, trim: 0, glasses: 'round' },
+  runa: { ...START, body: 'barb', coat: 0, skin: 2, hair: 'braids', dye: 0, trim: 3, marks: 'freckles' },
+};
+for (const k in SETTLERS) FOLK[k].make = () => meGeo(SETTLERS[k]);
