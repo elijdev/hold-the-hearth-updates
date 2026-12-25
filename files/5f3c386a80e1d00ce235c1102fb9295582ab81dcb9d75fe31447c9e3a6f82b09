@@ -12,7 +12,7 @@ const GROUPS = {
   Sound: [['slide', 'vol', 'Master volume'], ['slide', 'musicVol', 'Music'], ['slide', 'sfxVol', 'Sound effects'], ['slide', 'voiceVol', 'Voices']],
   Graphics: [['pick', 'gq', 'Quality', [['auto', 'Auto'], [0, 'Low'], [2, 'Medium'], [3, 'High']], 'Auto lowers it when the game slows down.'], ['pick', 'fps', 'Frame rate', [[30, '30'], [60, '60'], [0, 'Highest']], '30 saves battery.'], ['pick', 'fx', 'Effects', [['few', 'Fewer'], ['full', 'Full']], 'Fewer also removes flashes.'], ['pick', 'shake', 'Camera movement', [['off', 'Off'], ['low', 'Low'], ['full', 'Full']], 'How much heavy blows move the camera.'], ['flip', 'nums', 'Damage numbers'], ['flip', 'showFps', 'Show frame rate']],
   Controls: [['pick', 'stick', 'Joystick', [['locked', 'Locked'], ['floating', 'Floating']], 'Floating appears where you touch.'], ['pick', 'lefty', 'Joystick side', [[false, 'Left'], [true, 'Right']]], ['pick', 'stickSize', 'Joystick size', SIZE], ['pick', 'btnSize', 'Button size', SIZE], ['flip', 'buzz', 'Vibration', 'On heavy blows and when you are hurt.', canBuzz]],
-  Display: [['pick', 'text', 'Text size', [[.9, 'Small'], [1, 'Medium'], [1.15, 'Large']]], ['pick', 'season', 'Season', () => Object.keys(SEASONS).map(k => [k, SEASONS[k].name]), 'How the forest looks.']],
+  Display: [['pick', 'hold', 'Screen', [['upright', 'Upright'], ['sideways', 'Sideways']], 'It stays that way, however you turn your phone.', () => !!window.HthScreen], ['pick', 'text', 'Text size', [[.9, 'Small'], [1, 'Medium'], [1.15, 'Large']]], ['pick', 'season', 'Season', () => Object.keys(SEASONS).map(k => [k, SEASONS[k].name]), 'How the forest looks.']],
   About: [],
 };
 // Whose work is in the game. Shown under About and at the end of the story.
@@ -21,11 +21,11 @@ export const CREDITS = [
   ['Figures and houses', 'KayKit by Kay Lousberg, reshaped and repainted for this game'],
   ['Instruments', 'MuseScore General by S. Christian Collins, with Fluid by Frank Wen and Michael Cowgill, Temple Blocks by Ethan Winer, Drumline Cymbals by Michael Schorsch and strings by Versilian Studios'],
   ['Voices', 'The lines of the story, spoken by the Kokoro speech model (hexgrad), then sped up beyond recognition'],
-  ['Lettering', 'Caprasimo by The Caprasimo Project Authors, Grenze Gotisch by Omnibus-Type, Alegreya Sans by Huerta Tipográfica'],
+  ['Lettering', 'Grenze and Grenze Gotisch by Omnibus-Type, Alegreya Sans by Huerta Tipográfica'],
   ['3D engine', 'three.js by its authors'],
 ];
 export const creditsHtml = () => `<dl class="cred">${CREDITS.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
-const PAPERS = [['Figures', 'models/LICENSE.txt'], ['Music', 'music/LICENSE.txt'], ['Alegreya Sans', 'fonts/LICENSE-alegreya-sans.txt'], ['Grenze Gotisch', 'fonts/LICENSE-grenze-gotisch.txt'], ['Caprasimo', 'fonts/LICENSE-caprasimo.txt'], ['three.js', 'vendor/LICENSE.txt']];
+const PAPERS = [['Figures', 'models/LICENSE.txt'], ['Music', 'music/LICENSE.txt'], ['Alegreya Sans', 'fonts/LICENSE-alegreya-sans.txt'], ['Grenze Gotisch', 'fonts/LICENSE-grenze-gotisch.txt'], ['Grenze', 'fonts/LICENSE-grenze.txt'], ['three.js', 'vendor/LICENSE.txt']];
 let gone = 0;
 const about = () => `${creditsHtml()}<div class="set"><div class="st-n"><strong>Licences</strong></div><div class="papers">${PAPERS.map(([n], i) => `<button class="btn" data-paper="${i}">${n}</button>`).join('')}</div><pre id="paper" hidden></pre></div>
   <div class="set"><div class="st-n"><strong>Start over</strong><p>Deletes your heroes, village, stars and achievements for good. Settings stay.</p></div><button class="btn ${gone > Date.now() ? 'hot' : ''}" id="wipe" style="justify-self:start">${gone > Date.now() ? 'Yes, delete everything' : 'Delete my progress'}</button></div>`;
@@ -46,7 +46,7 @@ export function bindOptions(root, redraw, changed) {
   all('[data-pick]', b => b.addEventListener('click', () => { const k = b.dataset.pick, a = GROUPS[tab].find(r => r[1] === k)[3]; save[k] = (typeof a === 'function' ? a() : a)[b.dataset.i][0]; done(k); }));
   all('input[type=range]', s => { s.addEventListener('input', () => { const k = s.dataset.k; save[k] = +s.value; s.style.setProperty('--v', s.value + '%'); s.parentNode.querySelector('b').textContent = s.value + '%'; changed(k + ' live'); }); s.addEventListener('change', () => { store(); changed(s.dataset.k); }); });
   all('[data-paper]', b => b.addEventListener('click', async () => { const box = root.querySelector('#paper'), [, file] = PAPERS[b.dataset.paper]; let t = ''; try { const r = await fetch(file); if (r.ok) t = await r.text(); } catch {} box.textContent = t.trim() || `This text comes with the game as ${file}.`; box.hidden = false; }));
-  root.querySelector('#wipe')?.addEventListener('click', () => { if (gone < Date.now()) { gone = Date.now() + 5000; return redraw(); } gone = 0; wipe(Object.keys(STANDARD)); changed('wipe'); });
+  root.querySelector('#wipe')?.addEventListener('click', () => { if (gone < Date.now()) { gone = Date.now() + 5000; return redraw(); } gone = 0; wipe([...Object.keys(STANDARD), 'hold']); changed('wipe'); });
   root.querySelector('#std')?.addEventListener('click', () => { if (sure < Date.now()) { sure = Date.now() + 4000; return redraw(); } sure = 0; Object.assign(save, STANDARD); store(); changed('all'); redraw(); });
 }
 // Short buzzes on the phone. The heavier the moment, the longer. Never more than about six a second.

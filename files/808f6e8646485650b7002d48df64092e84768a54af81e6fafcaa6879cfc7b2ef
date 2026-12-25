@@ -1,0 +1,27 @@
+// Names keep clear of one another, of the bar at the top and, as far as there is room, of everybody who sits there.
+// A place is looked for once. After that the names only follow their things.
+const GAP = 7, cross = (a, b, g = 0) => { const x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]) + g, y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]) + g; return x > 0 && y > 0 ? x * y : 0; };
+const px = v => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0;
+let last = '', was = [], moved = new Map();
+// signs: { b, x, end, w, h, reach } with the middle and the lower edge each name would like. people, walls: [left, top, right, bottom]
+export function clear(key, signs, people, walls) {
+  // The camera breathes a little, which is no reason to look again. When things have really moved, it is.
+  if (key !== last || signs.length !== was.length || signs.some((s, i) => Math.abs(s.x - was[i][0]) > 14 || Math.abs(s.end - was[i][1]) > 14)) {
+    last = key; was = signs.map(s => [s.x, s.end]); moved = new Map(); const L = 6 + px('--sl'), R = innerWidth - 6 - px('--sr'), T = 4 + px('--st'), B = innerHeight - 8 - px('--sb'), k = Math.min(1, innerHeight / 620), put = [];
+    const steps = [0]; for (let i = 1; i <= 11; i++) steps.push(i * 8, -i * 8);
+    const cost = (s, q, dx, dy) => { let c = Math.hypot(dx, dy * 1.15) * 5; for (const p of put) c += cross(q, p, GAP) * 60 + (cross(q, p, GAP) ? 4000 : 0); for (const p of walls) c += cross(q, p, 4) * 40; for (const p of people) c += cross(q, p) * (p[4] || 1) * 1.6; return c; };
+    // Those who ask for the most room choose first, and everybody may choose again once all have a place.
+    const order = [...signs].sort((a, b) => b.w * b.h - a.w * a.h), at = new Map();
+    for (let round = 0; round < 3; round++) for (const s of order) {
+      put.length = 0; for (const [o, q] of at) if (o !== s) put.push(q); let best = 1e12, to;
+      for (const sx of steps) for (const sy of steps) { const x = Math.max(L, Math.min(R - s.w, s.x - s.w / 2 + sx)), y = Math.max(T, Math.min(B - s.h, s.end - s.h + sy * k)), q = [x, y, x + s.w, y + s.h], c = cost(s, q, x + s.w / 2 - s.x, y + s.h - s.end); if (c < best) { best = c; to = q; } }
+      at.set(s, to); moved.set(s.b, [to[0] + s.w / 2 - s.x, to[3] - s.end]);
+    }
+  }
+  const at = signs.map(s => { const [dx, dy] = moved.get(s.b) || [0, 0]; return [s.x + dx - s.w / 2, s.end + dy - s.h, s.x + dx + s.w / 2, s.end + dy]; });
+  signs.forEach((s, i) => {
+    const [dx, dy] = moved.get(s.b) || [0, 0], end = s.end + dy, [l, , r] = at[i]; let h = Math.max(44, Math.min(s.reach, 130) + dy); // what is touched reaches from the name up to its thing, but never over another name
+    at.forEach((q, j) => { if (j !== i && q[0] < r && q[2] > l && q[3] <= end + 4 && end - q[3] < h) h = Math.max(s.h, end - q[3] - 1); });
+    s.b.style.height = h + 'px'; s.b.style.left = Math.round((s.x + dx - s.b.offsetWidth / 2) * 2) / 2 + 'px'; s.b.style.top = Math.round((end - h) * 2) / 2 + 'px';
+  });
+}

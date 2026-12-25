@@ -1,0 +1,6 @@
+// The houses of the village above their first full level (CAMP in data.js). Only rules, so that sim.js can use them too.
+export const MORE = 5, HIGH = [500, 700, 950, 1250, 1600]; // so many levels more, for the houses that have them, and what they cost
+export const top = c => c.max + (c.more ? MORE : 0);
+export const price = (c, lv) => lv < c.max ? Math.round(c.cost * (1 + lv) ** 1.4) : Math.round(HIGH[lv - c.max] * c.cost / 32 / 10) * 10;
+// How much a house counts in the rules: each level above the first full one is worth half of one below it.
+export const useful = (camp, CAMP) => Object.fromEntries(Object.entries(camp).map(([k, v]) => { const c = CAMP[k]; return [k, c?.more ? Math.min(v, c.max) + Math.max(0, Math.min(MORE, v - c.max)) / 2 : v]; }));

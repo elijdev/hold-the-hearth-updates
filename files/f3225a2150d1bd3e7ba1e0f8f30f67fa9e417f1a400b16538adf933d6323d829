@@ -1,0 +1,20 @@
+// How the prizes of the nights (js/nights.js) look in the world: the cat's scarf, the colour of the fire, the banner beside it.
+import { T, G, merge } from './models.js';
+import { look } from './nights.js';
+import { P, FRONT } from './evenings.js';
+const FIRE = [0xfff0b0, 0xffc23a, 0xffa02a, 0xffa02a, 0xff5a1c], C = new T.Color(), D = new T.Color(), H = {}, N = {};
+// The scarf is the only blue thing on the cat. Its light and dark parts stay, only the colour changes.
+function dye(g, c) {
+  const col = g.attributes.color, was = g.userData.was ||= col.array.slice(); if (g.userData.dye === c) return; g.userData.dye = c; col.array.set(was);
+  if (c) { D.set(c).getHSL(N); for (let i = 0; i < col.count; i++) { C.fromArray(was, i * 3).getHSL(H); if (H.s > .25 && H.h > .42 && H.h < .68) C.setHSL(N.h, N.s, Math.max(.05, Math.min(.9, N.l * (.55 + H.l)))).toArray(col.array, i * 3); } } col.needsUpdate = true;
+}
+export const scarf = (view, plain) => { const o = view.cat, c = plain ? 0 : look('scarf')?.[0] || 0; for (const g of [o.full, o.lite]) dye(g, c); view.ripple.material.color.set(c || 0x62dcec); };
+export function fire(view, plain) { const c = (!plain && look('fire')) || FIRE; view.flames.forEach((m, i) => m.material.color.set(c[i])); view.hue = c === FIRE ? [0xffb43a, 0xff8a2a] : [c[1], c[4]]; }
+// A pole with a cloth that ends in two points. n = 1 shows one flame, else three.
+const drop = (x, y, s, c) => [[G.ball(.13 * s, 2), c, [x, y, .035], , [1, 1.1, .22]], [G.cone(.115 * s, .3 * s, 10), c, [x, y + .17 * s, .035], , [1, 1, .22]]];
+function banner([a, b], one) {
+  const s = new T.Shape(); s.moveTo(-.42, 0); s.lineTo(.42, 0); s.lineTo(.42, -1.5); s.lineTo(0, -1.22); s.lineTo(-.42, -1.5); const cloth = new T.ExtrudeGeometry(s, { depth: .03, bevelEnabled: false });
+  return merge([[G.cyl(.05, .07, 2.9, 7), 0x6e3a2a, [0, 1.45, -.06]], [G.cyl(.035, .035, 1.04, 6), 0xc98a55, [0, 2.62, 0], [0, 0, Math.PI / 2]], [G.ball(.09, 1), b, [0, 2.95, -.06]], [cloth, a, [0, 2.6, -.01]], ...(one ? drop(0, 1.9, 1.7, b) : [...drop(0, 2.16, 1, b), ...drop(-.19, 1.72, 1, b), ...drop(.19, 1.72, 1, b)])]);
+}
+// home: at the village of the start screen, otherwise beside the fire of a run.
+export function flag(view, home) { const c = look('flag'); if (!c) return; const m = new T.Mesh(banner(c, c[0] === 0xc8452e), view.lit), [x, z] = home ? P(-3.3, -2.6) : [-2.1, -1.7]; m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); m.rotation.y = home ? FRONT : .35; view.home.add(m); }

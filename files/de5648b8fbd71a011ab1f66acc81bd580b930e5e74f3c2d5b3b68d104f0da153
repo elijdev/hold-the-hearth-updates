@@ -1,0 +1,18 @@
+// The twist that every night from Night 2 on adds to those before it. Used by the rules (sim.js) and by the screens (nights.js).
+// what: the rules it changes. Numbers multiply those in Sim.m (sim.js). hearth: size of the fire.
+export const TWISTS = {
+  2:  { name: 'Cold Feet',        desc: 'Monsters walk 8% faster to keep warm.', eSpeed: 1.08 },
+  3:  { name: 'Thin Firewood',    desc: 'Your fire is 15% smaller.', hearth: .85 },
+  4:  { name: 'Numb Fingers',     desc: 'You and the fire recover 40% slower.', heal: .6 },
+  5:  { name: 'Full Woods',       desc: '12% more monsters come.', count: 1.12 },
+  6:  { name: 'Big Boots',        desc: 'Twice as many brutes come.', brute: 2 },
+  7:  { name: 'Short of Nails',   desc: 'Towers cost 15% more.', towerCost: 1.15 },
+  8:  { name: 'Stubborn Bosses',  desc: 'Bosses have 35% more health.', bosses: 1.35 },
+  9:  { name: 'Drizzle',          desc: 'Twice as many snuffers come for the fire.', snuffer: 2 },
+  10: { name: 'The Longest Night', desc: 'Danger grows 40% faster.', bold: 1.4 },
+};
+export const twists = n => Object.keys(TWISTS).filter(k => +k <= n).map(k => TWISTS[k]);
+// Puts the twists of a night into the rules of a run. Returns how large the fire is.
+export function chill(m, n) { let fire = 1; for (const { name, desc, hearth = 1, ...rules } of twists(n)) { fire *= hearth; for (const k in rules) m[k] = (m[k] ?? 1) * rules[k]; } return fire; }
+// How much more health monsters have on a night. It rises more slowly while the twists pile up.
+export const tough = n => 1 + .18 * Math.min(3, n - 1) + .1 * Math.max(0, Math.min(6, n - 4)) + .18 * Math.max(0, n - 10);

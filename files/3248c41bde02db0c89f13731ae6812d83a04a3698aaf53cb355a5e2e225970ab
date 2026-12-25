@@ -1,0 +1,37 @@
+// Fights that fit the story: monsters are cold, not evil. They come blue with cold, every hit warms them, the last one breaks the frost off, they cheer and run home with a small flame. Nobody falls apart and nothing is burnt.
+import { frame } from './kit.js';
+import { SPOOKS } from './spook.js';
+export const ICE = [0xe6f6ff, 0x9fd6ee, 0xc8ebf8], STEAM = [0xfff0d6, 0xf3dcb6], BLOOM = [0xffd9a0, 0xffb8a0, 0xfff1c4, 0xc9e8a0], CHILL = 0x58c4ff;
+const { sin, cos, min, max, abs, sign, PI, atan2 } = Math, clamp = v => max(0, min(1, v)), ease = k => { k = clamp(k); return k * k * (3 - 2 * k); }, turn = (a, b) => atan2(sin(b - a), cos(b - a));
+// How long a beaten monster is still seen, in seconds. With very many of them each one is quicker, so that they never hide the ones still coming.
+export const stay = (e, n) => (e.r > 1 ? 2 : 1.5) * (n > 45 ? .6 : n > 25 ? .8 : 1);
+// How much frost lies on a monster that still fights, 0 to .4: Crowd.a is a whole row number, so its fraction is free to carry this to the shader (kit.js).
+// won: whoever is left is warm when the night is over.
+// Colours that say something stay visible: a hit, a champion, a fuse that burns, a blow that is coming, a rockback without its shell.
+const COLOURED = { rockback: .4, totem: .6 };
+export function frost(e, dt, won) {
+  const to = won ? 1 : 1 - max(0, e.hp / e.max); e.heat = (e.heat || 0) + (to - (e.heat || 0)) * min(1, dt * 8);
+  return .4 * (1 - e.heat) * (COLOURED[e.type] ?? 1) * (e.champ ? .35 : 1) * (e.flash > 0 ? .4 : 1) * (e.wind > 0 ? e.type === 'powder' ? 0 : .5 : 1);
+}
+// Whoever would run straight into the hero sets off to one side of them instead.
+function aside(e, hero) { if (!hero) return 0; const x = hero.x - e.x, z = hero.z - e.z, d = turn(atan2(e.x, e.z), atan2(x, z)); return Math.hypot(x, z) < 5 && abs(d) < .8 ? (d > 0 ? d - .8 : d + .8) : 0; }
+const o = {}, FLY = .34;
+// One moment of a beaten monster. Moves e and fills: a, b, k, up (see Crowd), y, ry, rx, rz, press, wide, seen (1 to 0) and warm (how much it glows).
+// hero: who a boss leaves room for. boss: 'home' cheers and walks off like the others, 'stay' (the last one of a story map, and both sisters) walks to the fire, because the next scene finds it there. free: keeps e out of walls and houses.
+export function thaw(e, tm, dt, free, hero) {
+  const t = e.t, T = e.dur, big = e.r > .7, spook = SPOOKS.includes(e.type), rooted = e.type === 'totem', glide = spook || e.type === 'shade', air = clamp(t / FLY), land = clamp((t - FLY) / .16); e.va ??= e.a;
+  o.press = o.wide = 1; o.rx = o.rz = o.k = o.up = 0; o.ry = e.va; o.y = e.boss || rooted ? 0 : sin(air * PI) * min(1.1, (e.lift || .4) + .25) * (big ? .45 : 1); o.warm = ease(t / .3); o.flame = !rooted;
+  if (land > 0 && land < 1) { const q = sin(land * PI); o.press = 1 - .17 * q; o.wide = 1 + .1 * q; } // comes down and gives way
+  if (!rooted) { const q = Math.exp(-dt * (t < FLY ? 3 : 11)); e.x += e.vx * dt; e.z += e.vz * dt; e.vx *= q; e.vz *= q; }
+  o.seen = e.boss === 'stay' ? 1 : 1 - ease((t / T - .62) / .38);
+  if (rooted) { o.a = o.b = frame('idle', tm); o.y = -.5 * ease((t / T - .4) / .6); return fade(); } // a stone figure: the curse leaves it and it sinks into the ground
+  const go = t - (e.boss ? 1.5 : big ? .95 : .72), hurry = go > 0 ? ease(go / .25) : 0, r = Math.hypot(e.x, e.z) || 1; let v = (e.boss ? 1.9 : big ? 3.4 : 5.6) * hurry;
+  e.home ??= atan2(e.x, e.z) + (e.boss === 'stay' ? PI : (e.spin || 0) * .35 + (e.boss ? 0 : aside(e, hero))); if (e.boss === 'stay') v *= clamp((r - 5) / 1.5) * (hero ? clamp((Math.hypot(e.x - hero.x, e.z - hero.z) - 3.2) / .8) : 1);
+  if (go > 0) { const d = turn(e.va, e.home), top = dt * (e.boss ? 5 : 13), x0 = e.x, z0 = e.z; e.va += abs(d) > top ? sign(d) * top : d; v *= max(0, cos(d)); e.x += sin(e.va) * v * dt; e.z += cos(e.va) * v * dt; if (hero && !e.boss) { const x = e.x - hero.x, z = e.z - hero.z, l = Math.hypot(x, z) || .01, m = e.r + .75; if (l < m) { const q = min(m - l, dt * 9) / l; e.x += x * q; e.z += z * q; } } /* round the hero, not through */ free?.(e, x0, z0); e.gone = (e.gone || 0) + v * dt; }
+  if (spook) { o.a = tm; o.b = sin(tm * 3) * .2; o.k = go < 0 ? .15 + .5 * max(0, sin(t * 16)) : .15; o.y += .5 + (e.boss === 'stay' ? 0 : max(0, go) * 1.1); }
+  else if (go > 0) { const still = 1 - clamp(v / 1.2); o.a = frame(big ? 'stroll' : 'run', big ? e.gone * .55 : go * 1.25); o.b = frame('idle', tm); o.k = big ? still : 0; if (glide) { o.a = o.b; o.k = 0; } else if (!big) o.y += abs(sin(go * 11)) * .1; o.rx = big ? .02 * hurry : .1; }
+  else { o.a = frame('hit', .25, false); o.b = frame('cheer', .35 + max(0, t - .2) * (e.boss ? .9 : 1.5), false); o.k = ease((t - .16) / .16); o.y += max(0, sin(clamp((t - .46) / .26) * PI)) * (big ? .12 : .34); }
+  if (e.type === 'shade') o.y += .5 + sin(tm * 2.2) * .14;
+  return fade();
+}
+function fade() { if (o.seen < .999) o.up = min(-.001, o.seen - 1); return o; }

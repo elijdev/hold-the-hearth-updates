@@ -1,9 +1,12 @@
 // The game rules. No drawing and no browser calls here, so a run can also be simulated in Node.
 import { SITE, roads, look, lay } from './sites.js';
-import { GUEST_T, HEAL, DREAD, FIGHT, TWIN, OTTER, RUN, ENEMIES, TOWERS, TOWER_MAX, PATHS, THEMES, ADJECTIVES, FEATURES, SKILLS, RELICS, OMENS, EVENTS, WEAPONS, PASSIVES, HEROES, BOSSES, BONDS, CHAMPS, LOCALS, TRIP, VILLAGES, GIFTS, FINDS, LUCK, STONES, WOODS } from './data.js';
+import { chill, tough } from './cold.js';
+import { useful } from './houses.js';
+import { CAMP, GUEST_T, HEAL, DREAD, FIGHT, TWIN, OTTER, RUN, ENEMIES, TOWERS, TOWER_MAX, PATHS, THEMES, ADJECTIVES, FEATURES, SKILLS, RELICS, OMENS, EVENTS, WEAPONS, PASSIVES, HEROES, BOSSES, BONDS, CHAMPS, LOCALS, TRIP, VILLAGES, GIFTS, FINDS, LUCK, STONES, WOODS } from './data.js';
 import { rng, pick } from './rng.js';
 import { muster } from './tale.js';
 import { Dance, RING } from './dance.js';
+import { Wonders, kindsOf } from './wonders.js';
 
 const CRAFT = .45, BESIDE = 56; // damage a full ring adds, and how close a tower must be to Odile (squared)
 const TAU = Math.PI * 2, CELL = 3, GRID = 32;
@@ -61,12 +64,12 @@ function round(e, x, z, d, wise) {
 export const GAP = 1.3; // half the width of an open gate
 export class Sim {
   // mods: merged rule multipliers; camp: permanent upgrade levels.
-  constructor({ seed = 1, hero = 'ash', mods = {}, camp = {}, night = 1, theme = '', skill = 'leap', learn = 9, boost = 0, folk = [], guest = '', weapon = '', trip = null, map = null, relics = Object.keys(RELICS).filter(k => !RELICS[k].goal), dance = null } = {}) {
+  constructor({ seed = 1, hero = 'ash', mods = {}, camp = {}, night = 1, theme = '', skill = 'leap', learn = 9, boost = 0, folk = [], guest = '', weapon = '', trip = null, map = null, relics = Object.keys(RELICS).filter(k => !RELICS[k].goal), dance = null, wonders = null } = {}) {
     this.rs = rng(seed); this.rc = rng(seed ^ 0x9e3779b9);
     const m = this.m = { eSpeed: 1, xp: 1, might: 1, hp: 1, count: 1, eHp: 1, wood: 1, tower: 1, towerCost: 1, startWood: 0, hearth: 1, heroSpeed: 1, towerRate: 1, haste: 1, chase: 1, brute: 1, sapper: 1, snuffer: 1, charge: 1, mend: 0, ...mods };
-    this.night = night; m.eHp *= .94 * (1 + .18 * (night - 1)); m.count *= 1 + .06 * (night - 1); this.nightDmg = 1 + .08 * (night - 1);
+    this.night = night; m.eHp *= .94 * (map ? 1 + .18 * (night - 1) : tough(night)); m.count *= 1 + .06 * (night - 1); this.nightDmg = 1 + .08 * (night - 1); if (!map) m.hearth *= chill(m, night);
     if (learn === 1) m.count *= 1.2; const H = this.H = HEROES[hero]; // fewer kinds of danger, so a few more of them
-    this.heroId = hero; this.camp = camp; this.folk = new Set(folk.filter(Boolean)); m.eHp *= 1 + .015 * this.folk.size; // monsters keep pace with the help you get
+    camp = useful(camp, CAMP); this.heroId = hero; this.camp = camp; this.folk = new Set(folk.filter(Boolean)); m.eHp *= 1 + .015 * this.folk.size; // monsters keep pace with the help you get
      this.guest = guest; this.dogT = 25; this.kitT = 3;
     this.story = map; this.t = this.t0 = trip ? TRIP.t0 : map?.from || 0; this.over = null; this.revived = false; this.stage = 1; this.depth = 1; this.mast = {}; this.slots = RUN.weaponSlots; this.bossAt = RUN.bossAt;
     const hp = Math.round((H.hp + 8 * (camp.health || 0)) * m.hp);
@@ -91,6 +94,7 @@ export class Sim {
     this.finds = {}; this.risk = 0; this.bones = 0; this.marks = 0; this.coalT = 8; this.procs = 0; this.boxes = 0; this.stones ||= []; this.stoneT = 4; this.rf = rng(seed ^ 0x51ed27); this.power1();
     this.things = []; this.walls = []; this.lanes ||= []; this.cat = { x: 1.6, z: 5, a: 0, mode: 'stand', t: 0, cd: 14, still: 0, v: 0 };
     if (trip) this.resume(trip); this.found = Object.keys(this.finds).length > 0; if (this.know = dance ?? (map ? map.dance ?? 5 : 5)) { this.dance = new Dance(this, this.know); if (trip?.steps) this.dance.learned = { ...trip.steps }; }
+    this.wonders = new Wonders(this, seed, wonders ?? kindsOf(map, this.queue, learn));
   }
   // Takes up a journey: the same hero with everything they have learned, in a new village.
   resume(q) {
@@ -262,9 +266,19 @@ export class Sim {
   mend(who, n) { const q = who === 'hero' ? this.hero : this.hearth; if (this.calmT[who] < HEAL.wait) return; n = Math.min(n, this.room[who], q.max - q.hp); if (n > 0) { q.hp += n; this.room[who] -= n; } }
   // How bold the night is. It watches how safe the player has been, not which upgrades they have.
   weigh(dt) {
-    const h = this.hero, H = this.hearth, D = DREAD, ease = this.stage > 1 ? 1 : HEAL.first; this.stewT -= dt; for (const [k, q] of [['hero', h], ['fire', H]]) { const r = q.max * HEAL[k] * ease; this.calmT[k] += dt; this.room[k] = Math.min(r * 2, this.room[k] + r * dt); }
-    if (this.drill || (this.story ? !this.story.late : this.learn < 3)) return; const a = h.hp / h.max, b = H.hp / H.max, far = this.stage > 1, tale = !!this.story, top = far ? 1e9 : tale ? D.tale : D.first + Math.max(0, this.clock - D.more) / D.moreT; this.safeT = Math.min(a, b) > .85 ? (this.safeT || 0) + dt : 0; const calm = far ? D.rush * (1 + this.safeT / D.bored) : 1; // the longer nothing gets through, the faster it climbs
-    if (Math.min(a, b) < D.low) this.dread = Math.max(0, this.dread - D.down * dt); else if (a > D.safe && b > D.safe && this.clock > (far ? 20 : tale ? 45 : 90)) { const was = this.dread; this.dread = Math.min(top, was + (tale ? D.taleUp : D.up) * calm * dt); if (this.stage > 1 && Math.floor(this.dread) > Math.floor(was) && this.dread > (this.bold || 0)) { this.bold = this.dread; this.emit('bold'); } }
+    const h = this.hero, H = this.hearth, D = DREAD, ease = this.stage > 1 ? 1 : HEAL.first; this.stewT -= dt; for (const [k, q] of [['hero', h], ['fire', H]]) { const r = q.max * HEAL[k] * ease * (this.m.heal ?? 1); this.calmT[k] += dt; this.room[k] = Math.min(r * 2, this.room[k] + r * dt); }
+    if (this.drill || (this.story ? !this.story.late : this.learn < 3)) return; const a = h.hp / h.max, b = H.hp / H.max, far = this.stage > 1, tale = !!this.story, top = far ? 1e9 : tale ? D.tale[+this.story.id?.[1]] ?? 1 : D.first + Math.max(0, this.clock - D.more) / D.moreT; this.safeT = Math.min(a, b) > .85 ? (this.safeT || 0) + dt : 0; const calm = (far ? D.rush * (1 + this.safeT / D.bored) : 1) * (this.m.bold ?? 1); // the longer nothing gets through, the faster it climbs
+    if (Math.min(a, b) < (tale ? D.taleLow : D.low)) this.dread = Math.max(0, this.dread - (tale ? D.taleDown : D.down) * dt); else if (a > D.safe && b > D.safe && this.clock > (far ? 20 : tale ? D.taleFrom : 90)) { const was = this.dread; this.dread = Math.min(top, was + (tale ? D.taleUp * (1 + Math.min(1, this.safeT / 40)) : D.up) * calm * dt); if (this.stage > 1 && Math.floor(this.dread) > Math.floor(was) && this.dread > (this.bold || 0)) { this.bold = this.dread; this.emit('bold'); } }
+  }
+  // The cold answers a dance. Every ring makes the night a little bolder, and a great one brings a troop with a champion, so a great dance has its price.
+  answer(size) {
+    if (this.drill || (this.story ? !this.story.late : this.learn < 3) || this.over) return; const D = DREAD, top = this.stage > 1 ? 1e9 : this.story ? (D.tale[+this.story.id?.[1]] ?? 1) + D.ringMore * (+this.story.id?.[1] > 1) : D.first + .6 + Math.max(0, this.clock - D.more) / D.moreT; if (this.dread < top) this.dread = Math.min(top, this.dread + D.ring[size - 1] * (this.story ? 1 : D.ringNight));
+    if (size < 3 || this.t < (this.answerT || 0) || this.story && (+this.story.id?.[1] < 2 || this.queue.length < 8) || this.enemies.some(e => e.boss)) return; this.answerT = this.t + 20; this.coming = { t: 2.4 };
+  }
+  // They come down the road that is farthest from the hero, so there is time to see them.
+  troop(dt) {
+    const c = this.coming; if (!c || (c.t -= dt) > 0) return; this.coming = null; const h = this.hero, i = this.trails.map((_, k) => k).sort((a, b) => { const p = this.trailAt(b, 20), q = this.trailAt(a, 20); return Math.hypot(p.x - h.x, p.z - h.z) - Math.hypot(q.x - h.x, q.z - h.z); })[0], q = this.trailAt(i, 26), n = Math.round(8 + this.danger() * 3 + Math.min(8, this.t / 40));
+    this.champion(q).trail = i; for (let k = 0; k < n; k++) this.onTrail(i, k % 4 === 3 ? 'husk' : k % 7 === 5 && this.danger() > 1 ? 'warden' : 'imp'); this.emit('answer', { x: q.x, z: q.z });
   }
   hurtHero(n, by = '') {
     const h = this.hero; if (h.inv > 0 || this.over) return; this.calmT.hero = 0;
@@ -410,7 +424,7 @@ export class Sim {
     const D = ENEMIES[type]; if (this.enemies.length > 200 && !D.boss && !force) return {};
     if (this.walls.length) ({ x, z } = this.before({ x, z })); const R = RUN.R - .5, d = Math.hypot(x, z); if (d > R) { x *= R / d; z *= R / d; }
     const end = D.boss && (D.last || (!this.story && this.stage > 1 && this.bossI > 2)), base = D.boss && this.stage > 1 ? (end ? 6500 : 2300) * (type === 'twin' ? .55 : 1) : D.hp; // on the journey any boss can be the last one
-    const hp = base * (D.boss ? this.m.eHp * (1 + .02 * (this.stage > 1 ? 18 : this.level)) * this.depth * this.wild(.6) * FIGHT.boss * (this.story ? 1 : this.stage > 1 ? FIGHT.bossTrip : FIGHT.bossNight[Math.min(2, Math.max(0, this.bossI - 1))]) * (this.story?.boss || 1) : this.hpScale());
+    const hp = base * (D.boss ? (this.m.bosses ?? 1) * this.m.eHp * (1 + .02 * (this.stage > 1 ? 18 : this.level)) * this.depth * this.wild(.6) * FIGHT.boss * (this.story ? 1 : this.stage > 1 ? FIGHT.bossTrip : FIGHT.bossNight[Math.min(2, Math.max(0, this.bossI - 1))]) * (this.story?.boss || 1) : this.hpScale());
     const e = { id: ++this.id, type, x, z, hp, max: hp, r: D.r, sp: D.sp * (D.boss || type === 'thief' ? 1 : this.m.eSpeed) * (.9 + Math.random() * .2), dmg: D.dmg * (1 + this.t / 600) * this.nightDmg * (1 + DREAD.dmg * this.danger()), goal: D.goal, boss: D.boss, last: end, kx: 0, kz: 0, slow: 0, flash: 0, cd: 0, act: 2 + Math.random() * 2, a: 0, ph: Math.random() * TAU, born: 0, side: Math.random() * 2 - 1 };
     if (type === 'rockback') e.shell = 8; if (type === 'lurker') e.under = 9;
     this.enemies.push(e); return e;
@@ -440,7 +454,7 @@ export class Sim {
     if (Q.length && Q[0].wave > this.waveNow && Q[0].at - now < 3) { const w = this.waveNow = Q[0].wave, t = Q[0].trail; this.wave = w + 1; this.trailsOn = t === 'all' ? all : typeof t === 'number' ? [t] : []; if (this.trailsOn.length) this.emit('wave', { n: this.wave, dirs: this.trailsOn.map(i => { const q = this.trailAt(i, 24); return this.bends[i].to ? Math.atan2(q.z, q.x) : this.trails[i]; }) }); }
     while (Q.length && Q[0].at <= now) {
       const { type, trail, j } = Q.shift(), boss = ENEMIES[type].boss; if (trail === 'around' && !boss) { this.ring(type); continue; }
-      const i = trail === 'all' ? j % all.length : trail === 'around' ? 0 : trail; if (!boss) { this.onTrail(i, type); continue; }
+      const i = trail === 'all' ? j % all.length : trail === 'around' ? 0 : trail; if (!boss) { this.onTrail(i, type); /* the bolder the night, the more come than were called */ if (this.rs() < DREAD.tide * this.danger()) this.onTrail(i, this.rs() < .5 ? type : 'imp'); continue; }
       const q = this.chiefs?.[type] || this.trailAt(i, RUN.R - 6); this.spawn(type, q.x, q.z); if (type === 'twin') { this.spawn(type, q.x + 3, q.z + 3); if (Q[0]?.type === 'twin') Q.shift(); } this.emit('boss', { type });
     }
     if (Q.length) this.open(dt);
@@ -462,7 +476,9 @@ export class Sim {
       // Each wave opens with a pack that walks together.
       if (this.wave > 1) for (const k of this.trailsOn) for (let i = 0; i < (1 + this.wave * .6) * c; i++) this.onTrail(k, i ? this.marcher() : 'husk');
     }
-    this.acc.chase += dt * (1.3 + t * .0095 + (t / 100) ** 2 * .3) * c * bossUp * this.m.chase * this.ease();
+    // Every wave takes a breath, swells and ends in a rush. The same number comes as with an even stream.
+    const p = 1 - this.waveT / RUN.waveLen, tide = p < .3 ? .4 : p < .68 ? 1 : 1.56;
+    this.acc.chase += dt * tide * (1.3 + t * .0095 + (t / 100) ** 2 * .3) * c * bossUp * this.m.chase * this.ease();
     while (this.acc.chase > 1) { this.acc.chase--; this.ring(); }
     this.acc.march += dt * (.16 + t * .0038) * c * bossUp * this.ease() * (this.trailsOn.length ? 1 : 0) * (this.map.march || 1);
     while (this.acc.march > 1) { this.acc.march--; this.onTrail(this.trailsOn[Math.floor(this.rs() * this.trailsOn.length)], this.marcher()); }
@@ -513,7 +529,7 @@ export class Sim {
     if (this.p('hearthstone')) this.mend('fire', this.p('hearthstone') * .7 * dt);
     this.procs = 0; this.power1(); this.woods(dt); this.spawner(dt); this.moveEnemies(dt); this.regrid(); this.roll(dt); this.tally.low = Math.min(this.tally.low, this.hearth.hp / this.hearth.max);
     this.tend(dt); this.fireWeapons(dt); this.fireTowers(dt); this.moveShots(dt); this.pickups(dt);
-    if (!this.over) this.dance?.step(dt); this.enemies = this.enemies.filter(e => e.hp > 0);
+    if (!this.over) { this.dance?.step(dt); if (!this.drill) this.wonders.step(dt); this.troop(dt); } this.enemies = this.enemies.filter(e => e.hp > 0);
   }
 
   moveEnemies(dt) {
@@ -832,7 +848,7 @@ export class Sim {
         if (g.kind === 'xp') { this.xp += g.v * this.m.xp * (1 + LUCK.xp * this.risk); this.emit('gem'); } else if (g.kind === 'find') this.gainFind(); else if (g.kind === 'stew') { h.hp = Math.min(h.max, h.hp + g.v); this.emit('heal', { x: h.x, z: h.z, n: g.v }); } else { this.pending += g.v; if (g.relic) { if (this.learn > 0) this.pendingRelic++; else this.pending++; } for (const o of this.gems) if (o.kind === 'xp') o.pull = 8; this.emit('chest'); } } }
     }
     this.gems = this.gems.filter(g => !g.got);
-    while (this.xp >= this.need()) { this.xp -= this.need(); this.level++; this.pending++; if (this.heroId === 'wren' && this.level > 5) { this.hero.max += 2; this.hero.hp += 2; } this.emit('level'); if (this.bond('tooth')) this.hero.hp = this.hero.max; if (this.bond('coin')) this.wood += 40; if (this.relics.bell) { const h = this.hero; this.near(h.x, h.z, 6, e => { e.stun = e.boss ? .4 : 1.8; }); this.emit('pulse', { x: h.x, z: h.z, r: 6 }); } }
+    while (this.xp >= this.need()) { this.xp -= this.need(); this.level++; this.pending++; if (this.heroId === 'wren' && this.level > 5) { this.hero.max += 2; this.hero.hp += 2; } this.emit('level'); { const h = this.hero; this.near(h.x, h.z, 5, e => { if (e.boss) return; const x = e.x - h.x, z = e.z - h.z, d = Math.hypot(x, z) || 1; e.stun = Math.max(e.stun || 0, .7); e.kx += x / d * 4; e.kz += z / d * 4; }); } if (this.bond('tooth')) this.hero.hp = this.hero.max; if (this.bond('coin')) this.wood += 40; if (this.relics.bell) { const h = this.hero; this.near(h.x, h.z, 6, e => { e.stun = e.boss ? .4 : 1.8; }); this.emit('pulse', { x: h.x, z: h.z, r: 6 }); } }
   }
   hasPair(id) { const p = WEAPONS[id].pair; return PASSIVES[p] ? this.p(p) >= 3 : this.towers.some(t => t.type === p && t.lv >= 3 && !t.broken); }
   offers(n = this.relics.coin ? 4 : 3) {

@@ -1,0 +1,23 @@
+// Everybody babbles while their words are on the screen: the real line, spoken, on fast forward, so that nobody can make out a word of it.
+// There is one recording for each story map. spoken.js says where in it each line is.
+import { SPOKEN } from './spoken.js';
+const kept = new Map(), LATE = 1.5;
+export function key(who, text) { let h = 2166136261; for (const c of who + '|' + text) h = Math.imul(h ^ (c.charCodeAt(0) & 255), 16777619) >>> 0; return h.toString(16); }
+// Where a line is: [map, start, length]. A line that was never recorded (somebody changed a word) borrows one of the same person, long enough for it.
+export function find(who, text) {
+  const k = key(who, text); for (const m in SPOKEN) if (SPOKEN[m][k]) return [m, SPOKEN[m][k][1], SPOKEN[m][k][2]];
+  const want = text.length / 40; let best = null, off = 1e9; for (const m in SPOKEN) for (const [w, at, long] of Object.values(SPOKEN[m])) if (w === who && Math.abs(long - want) < off) { off = Math.abs(long - want); best = [m, at, long]; } return best;
+}
+// Gets the lines of a map ready. Two maps stay in memory.
+export function ready(ctx, map) {
+  if (!SPOKEN[map]) return Promise.resolve(null); let b = kept.get(map); kept.delete(map);
+  if (!b) b = fetch(new URL(`../music/voice-${map}.mp3`, import.meta.url)).then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a)).catch(() => { kept.delete(map); return null; });
+  kept.set(map, b); while (kept.size > 2) kept.delete(kept.keys().next().value); return b;
+}
+// Says a line through `to`. Returns how long it takes, and a way to stop it.
+export function speak(ctx, to, who, text) {
+  const q = find(who, text); if (!q) return { long: 0, stop() {} };
+  const [map, at, long] = q, g = ctx.createGain(), asked = ctx.currentTime; let s = null, over = false; g.connect(to);
+  ready(ctx, map).then(b => { if (over || !b || ctx.currentTime - asked > LATE) return; s = ctx.createBufferSource(); s.buffer = b; s.connect(g); s.start(ctx.currentTime + .1, at, long); s.onended = () => g.disconnect(); });
+  return { long: long + .1, stop() { if (over) return; over = true; g.gain.setTargetAtTime(0, ctx.currentTime, .025); s?.stop(ctx.currentTime + .15); } };
+}

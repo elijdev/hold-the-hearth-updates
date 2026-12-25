@@ -1,0 +1,23 @@
+// What the village builds together with its embers. Only for the eyes: no strength comes from it. js/buildings.js has the shapes.
+// Each is built in three steps. After the last one a warmed monster moves in and looks after it.
+import { save, store } from './save.js';
+export const STEPS = 3, SHOWN = 3; // so many unfinished ones are offered at a time, the cheapest first
+// cost: of the first step; the second costs twice and the third four times as much. says: what each step brings. who: the monster who moves in, does: its work there.
+// at: its place, [to the right of the fire, towards us] as the start screen sees it (home.js). high: where the eye looks, turn: from which side, when a house is in the way.
+export const WORKS = [
+  { id: 'garden', name: 'Flower garden', icon: 'sapling', cost: 120, at: [6.4, 12.6], says: ['Dig three beds', 'Plant the first flowers', 'Let everything bloom'], who: 'imp', does: 'waters the flowers' },
+  { id: 'bees', name: 'Beehives', icon: 'coin', cost: 200, at: [12, 8.6], says: ['Put up the first hive', 'Two more hives', 'Honey jars and clover'], who: 'husk', does: 'counts the bees' },
+  { id: 'well', name: 'Village well', icon: 'mend', cost: 300, at: [15, 2.6], says: ['Dig down to the water', 'Lay a ring of stones', 'A roof and a bucket'], who: 'snuffer', does: 'fills buckets, and spills none of them on the fire' },
+  { id: 'stall', name: 'Market stall', icon: 'gift', cost: 420, at: [14.2, -4.6], says: ['Set up a counter', 'Hang a striped roof', 'Fill it with goods'], who: 'thief', does: 'sells things now, and pays for them too' },
+  { id: 'glass', name: 'Glasshouse', icon: 'winter', cost: 560, at: [13.2, -10.6], says: ['Lay the floor', 'Raise the frame', 'Put in the glass'], who: 'spitter', does: 'grows pumpkins in the warm' },
+  { id: 'tree', name: 'Tree house', icon: 'timber', cost: 720, at: [-15.4, .6], high: 3.6, turn: 1, says: ['Find the right tree', 'Build a floor up there', 'A roof, a ladder and a lantern'], who: 'sapper', does: 'mends the ladder every day' },
+  { id: 'mill', name: 'Windmill', icon: 'haste', cost: 900, at: [-7.6, -15.4], high: 3, says: ['Build the round wall', 'Put on the roof', 'Hang up the sails'], who: 'brute', does: 'carries the flour, ten sacks at a time' },
+  { id: 'bell', name: 'Bell tower', icon: 'bell', cost: 1100, at: [.6, -17.4], high: 4.4, says: ['Lay the great stones', 'Build it up high', 'Hang the bell'], who: 'drummer', does: 'rings the bell in time' },
+];
+export const step = id => save.works?.[id] || 0;
+export const price = w => step(w.id) < STEPS ? w.cost * 2 ** step(w.id) : 0;
+export const laid = () => WORKS.reduce((a, w) => a + step(w.id), 0);
+export const done = () => WORKS.filter(w => step(w.id) >= STEPS);
+export const offered = () => WORKS.filter(w => step(w.id) < STEPS).slice(0, SHOWN);
+// Pays for the next step. Returns whether it was built.
+export function build(id) { const w = offered().find(w => w.id === id), c = w && price(w); if (!w || save.embers < c) return false; save.embers -= c; (save.works ||= {})[id] = step(id) + 1; store(); return true; }

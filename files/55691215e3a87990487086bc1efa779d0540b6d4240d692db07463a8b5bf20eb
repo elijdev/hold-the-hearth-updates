@@ -1,4 +1,4 @@
-// Sound effects come from one file, made by tools/sfx/make.py. The music is made by tools/music/compose.py.
+// All sound effects are in one file, music/sfx.mp3 (sfx.js says where).
 import { SFX } from './sfx.js';
 import { speak, ready } from './voices.js';
 const BAR = 6 * 60 / 112 / 3, LEAD = .1;            // one 6/8 bar at 112, and the silence at the start of each file
@@ -42,7 +42,9 @@ export const audio = {
     const r = .93 + Math.random() * .14;
     switch (k) {
       case 'hit': this.any('hit', 3, .8, r, e); if (e.crit) this.any('punch', 3, .7, r, e); break;
-      case 'kill': if (big) { this.hit('heavy', 1, r, 0, e); this.hit('thawbig', .7, r, .12, e); } else this.any('thaw', 3, e.r > .5 ? 1 : .85, e.r > .5 ? r * .9 : r, e); break;
+      case 'kill': if (big) { this.hit('heavy', 1, r, 0, e); this.hit('thawbig', .7, r, .12, e); } else { // One after the other quickly: each few sound a step higher, up to an octave, so a good run of blows can be heard.
+        this.runN = now - (this.runT || -9) < .55 ? (this.runN || 0) + 1 : 0; this.runT = now; const up = 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, this.runN / 3 | 0)] / 12); this.any('thaw', 3, e.r > .5 ? 1 : .85, (e.r > .5 ? .9 : 1) * up * (.98 + Math.random() * .04), e); }
+        break;
       case 'tread': this.hit('tread', e.boss ? .8 : .4, r * (e.boss ? .85 : 1.05), 0, e); break;
       // Gems climb the scale of the music while you keep picking them up.
       case 'gem': { this.gemN = now - (this.gemT || 0) < .6 ? Math.min(11, (this.gemN ?? -1) + 1) : 0; this.gemT = now; const st = [0, 3, 5, 7, 10][this.gemN % 5] + 12 * Math.floor(this.gemN / 5) - 12; this.hit('gem', .9, 2 ** (st / 12)); break; }
@@ -50,7 +52,19 @@ export const audio = {
       case 'tshoot': this.hit(e.w, .85, e.big ? r * .8 : r, 0, e); break;
       case 'pulse': e.r > 3 ? this.hit('bell', .8, r) : this.hit('pulse', .8, r); break;
       case 'dash': this.hit('dash_' + this.hero, 1, r); break; case 'power': this.hit('power_' + this.hero); this.hit('quakeboom', .8, this.hero === 'odile' ? 1.3 : 1, this.hero === 'ash' ? .28 : .04); this.duck(.35, .7, 1); break;
-      case 'dance': this.hit('bell', .25 + Math.min(.25, e.n * .03), 1, 0, e); for (let i = 0; i < Math.min(8, 2 + e.n / 2); i++) this.hit('gem', .7, 2 ** (([0, 3, 5, 7, 10][i % 5] + 12 * Math.floor(i / 5) - 12) / 12), .1 + i * .09, e); break;
+      // The bigger the ring, the deeper the bell. A chain lifts everything a little. Whoever leaps in adds the next note of the scale.
+      case 'dance': { const up = 2 ** ((e.chain - 1) * 2 / 12); this.hit('bell', .3 + e.size * .1, (1.12 - e.size * .1) * up, 0, e); this.hit('chest', .3 + e.size * .12, up, .02, e); if (e.size > 1) this.hit('crowd', .4 + e.size * .12, 1, .1, e); if (e.size > 2) { this.hit('fanfare', .75, 1, .12); this.hit('boom', .5, .7, 0, e); } this.lift = e.chain - 1; break; }
+      case 'hopin': if (e.i < 15) this.hit('gem', .8, 2 ** (([0, 3, 5, 7, 10][e.i % 5] + 12 * Math.floor(e.i / 5) - 12 + (this.lift || 0) * 2) / 12), 0, e); break;
+      case 'whip': for (let i = 0; i < Math.min(5, 1 + e.n / 7); i++) this.hit('leap', .3, 1.1 + i * .1, i * .07, e); break;
+      case 'longline': this.hit('ready', .8, .9 + e.size * .1); break;
+      case 'scatter': this.hit('crack', .7, 1.1, 0, e); break;
+      case 'fetched': this.hit('pick', .7, 1.1); break;
+      case 'tentpop': this.hit('boom', .5, 1.1, 0, e); this.hit('bell', .3, 1.2, .03, e); break;
+      case 'wonder': if (e.kind === 'star') for (let i = 0; i < 7; i++) this.hit('gem', .55, 2 ** ((12 - [0, 3, 5, 8, 10, 12, 15][i]) / 12), i * .13); else { this.hit('champ', .8, e.kind === 'cloud' ? 1.25 : 1); if (e.kind === 'parade') for (let i = 0; i < 4; i++) this.hit('thud', .8, .8, .5 + i * .32); } break;
+      case 'answer': this.hit('champ', .9, .85); this.hit('gale', .5, .9, .1); break;
+      case 'landed': this.hit('slam', .7, 1.2, 0, e); this.hit('bell', .3, 1.5, .05, e); break;
+      case 'faded': break;
+      case 'wish': this.hit('chest', 1, 1.1); for (let i = 0; i < 6; i++) this.hit('gem', .8, 2 ** (([0, 4, 7, 12, 16, 19][i] - 7) / 12), .08 + i * .075); break;
       case 'shape': for (let i = 0; i < 6; i++) this.hit('gem', .7, 2 ** (([0, 4, 7, 12, 16, 19][e.kind === 'zigzag' ? 5 - i : i] - 12) / 12), .25 + i * .07, e); break;
       case 'slam': this.hit('slam', 1, r, 0, e); this.hit('debris', .5, r, .14, e); break; case 'snap': this.hit('snap', 1, r); break; case 'champ': this.hit('champ', 1, 1); break; case 'breath': case 'candle': case 'gem2': case 'sweep': break;
       case 'find': this.hit('card2', .8, 1); this.hit('gem', .9, 1, .05); this.hit('gem', .7, 1.5, .13); break; case 'stone': if (e.kind === 'dare' || e.kind === 'crow') this.hit('champ', .8, .9); else this.hit('chest', .7, 1); break; case 'dared': this.hit('chest', 1, 1); break;

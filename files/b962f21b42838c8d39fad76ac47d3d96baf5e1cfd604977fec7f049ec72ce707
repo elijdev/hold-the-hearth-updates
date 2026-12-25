@@ -1,0 +1,46 @@
+// Prizes of the nights. The nights themselves get harder in js/cold.js.
+// Saving the village GOAL on a night brings its prize. Prizes only change looks, never strength, and embers can't buy them.
+import { save, store } from './save.js';
+import { HEROES } from './data.js';
+export { TWISTS } from './cold.js';
+export const GOAL = 3;
+// kind: coat, scarf, fire, flag. c: its colours. The fire's are from the inside out.
+export const PRIZES = {
+  1:  { kind: 'scarf', name: 'Red scarf',         desc: 'For the otter cat', c: [0xd8432f] },
+  2:  { kind: 'coat',  name: 'Rose coat',         desc: 'For any hero', c: [0xd4788a] },
+  3:  { kind: 'fire',  name: 'Rose fire',         desc: 'Your hearth burns pink', c: [0xfff0ea, 0xffb3a6, 0xff8f92, 0xff8f92, 0xe8506e] },
+  4:  { kind: 'flag',  name: 'Flame banner',      desc: 'Stands by your fire', c: [0xc8452e, 0xffc043] },
+  5:  { kind: 'coat',  name: 'Midnight coat',     desc: 'For any hero', c: [0x22345c] },
+  6:  { kind: 'scarf', name: 'Golden scarf',      desc: 'For the otter cat', c: [0xf0b02e] },
+  7:  { kind: 'fire',  name: 'Pine fire',         desc: 'Your hearth burns green', c: [0xfbffe0, 0xd9ee7a, 0x9ed65c, 0x9ed65c, 0x3f9c55] },
+  8:  { kind: 'flag',  name: 'Three Fires banner', desc: 'Stands by your fire', c: [0x24505c, 0xffc043] },
+  9:  { kind: 'coat',  name: 'Silver coat',       desc: 'For any hero', c: [0xa9b9c4] },
+  10: { kind: 'fire',  name: 'Star fire',         desc: 'Your hearth burns white and gold', c: [0xffffff, 0xfff4c4, 0xffe9a0, 0xffe9a0, 0xf2c14e] },
+};
+// save.cold: { far: { night: farthest village saved }, met: highest night whose card was shown, on: { scarf, fire, flag: number of the prize in use } }
+const book = () => { const c = save.cold ||= {}; c.far ||= {}; c.on ||= {}; c.met ||= 1; return c; };
+export const far = n => book().far[n] || 0;
+export const has = n => Object.entries(book().far).some(([k, v]) => +k >= n && v >= GOAL); // a harder night counts for all below it
+export const won = () => Object.keys(PRIZES).map(Number).filter(has);
+// After a village on the journey was saved. Returns the numbers of the new prizes. The first of its kind is put to use at once, coats are left to the player.
+export function reach(night, village) {
+  const c = book(), had = won(); c.far[night] = Math.max(c.far[night] || 0, village); const got = won().filter(n => !had.includes(n));
+  for (const n of got) { const { kind } = PRIZES[n]; if (kind !== 'coat' && !c.on[kind]) c.on[kind] = n; } return got;
+}
+export const wears = n => { const p = PRIZES[n]; return p.kind === 'coat' ? save.coat[save.hero] === p.c[0] : book().on[p.kind] === n; };
+// Takes a prize into use, or puts it away again.
+export function wear(n) { const p = PRIZES[n], on = wears(n); if (!has(n)) return; if (p.kind === 'coat') on ? delete save.coat[save.hero] : save.coat[save.hero] = p.c[0]; else on ? delete book().on[p.kind] : book().on[p.kind] = n; store(); }
+export const coats = () => won().filter(n => PRIZES[n].kind === 'coat').map(n => PRIZES[n].c[0]);
+// The colours in use, or nothing: the scarf, the fire, the banner.
+export const look = kind => { const n = book().on[kind]; return n && has(n) ? PRIZES[n].c : null; };
+// The card for a night that is new to the player. It comes once.
+export const news = n => n > 1 && n > book().met; export const seen = n => { book().met = Math.max(book().met, n); store(); };
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+const ART = {
+  scarf: ([a]) => `<path fill="${a}" d="M4 7q8 5 16 0l1 4q-9 5-18 0zM14 12l5-1 1 10-5 1z"/>`,
+  coat: ([a]) => `<path fill="${a}" d="M8 3h8l5 5-3 4-1-1 1 10H6l1-10-1 1-3-4z"/><path fill="none" stroke="#0004" stroke-width="1.4" d="M12 4v17"/>`,
+  fire: ([a, b, , , e]) => `<path fill="${e}" d="M12 1q8 8 7 14-1 7-7 7t-7-7q0-5 4-8 1 3 2 3 2-4 1-9z"/><path fill="${b}" d="M12 10q4 4 4 7 0 4-4 4t-4-4q0-3 4-7z"/><path fill="${a}" d="M12 15q2 2 2 3.5t-2 2-2-2 2-3.5z"/>`,
+  flag: ([a, b]) => `<path fill="#a4754a" d="M4 1h2v22H4z"/><path fill="${a}" d="M7 3h14v14l-7-3-7 3z"/><path fill="${b}" d="M14 5q4 4 0 7-4-3 0-7z"/>`,
+};
+export const art = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ART[PRIZES[n].kind](PRIZES[n].c.map(hex))}</svg>`;
+export const who = n => PRIZES[n].kind === 'coat' ? `For ${HEROES[save.hero].name} or anyone else` : PRIZES[n].desc;

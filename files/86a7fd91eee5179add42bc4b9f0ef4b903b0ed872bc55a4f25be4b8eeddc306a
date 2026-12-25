@@ -1,0 +1,65 @@
+// The start screen is the fire itself: what can be done stands around it, and is touched where it stands.
+import { T, G, merge } from './models.js';
+import { PROPS } from './props.js';
+import { S as FX } from './fx.js';
+import { ENEMIES } from './data.js';
+import { built } from './evenings.js';
+import { WORKS, laid } from './works.js';
+// How the eye stands at each place: which way round (0 as on the start screen), how far, how high, and how high it looks.
+const NEAR = { hero: [-.1, 9, 3.2, 1.1], book: [.12, 7.5, 5, .7], pot: [.42, 9, 5, .6], cat: [.05, 7.5, 3.4, .5], fire: [.3, 21, 9, .8], village: [0, 34, 27, 0] };
+const PI = Math.PI, lerp = (a, b, k) => a + (b - a) * k;
+// An old book, open on a crate, with a candle beside it.
+const book = () => merge([[G.box(.5, .05, .68), 0x7a3b2c, [-.25, .66, 0], [0, 0, .1]], [G.box(.5, .05, .68), 0x7a3b2c, [.25, .66, 0], [0, 0, -.1]], [G.box(.45, .06, .6), 0xf0e2bf, [-.24, .71, 0], [0, 0, .12]], [G.box(.45, .06, .6), 0xf6ebcf, [.24, .71, 0], [0, 0, -.12]], ...[-.18, -.06, .06, .18].flatMap(z => [[G.box(.28, .012, .02), 0x8a7a5a, [-.24, .748, z], [0, 0, .12]], [G.box(.28, .012, .02), 0x8a7a5a, [.24, .748, z], [0, 0, -.12]]])]);
+// How high the name of a thing hangs, and where the thing ends above it.
+const TOP = { chair: [-.1, 2.3], pot: [0, 1.4], book: [0, 1.2], sign: [.1, 2.4], hero: [-.1, 2.4], house: [.4, 2.8], road: [.2, 2.4] };
+// Where everything is. r: to the right of the fire, c: towards us; upright and sideways. a: which way it looks, 0 is at us.
+const TALL = { chair: [-.1, 6.9, 2.75], hero: [3.3, 4.1], cat: [-1.75, 6.6, .5], pot: [-4, 4, .3], book: [3.9, 7.9, -.35], sign: [4.9, -2.6, .1], cam: [37, 17.5, .1, 5.2] };
+const WIDE = { chair: [-.2, 6, 2.75], hero: [3.3, 4.1], cat: [-1.9, 5.9, .5], pot: [-4.6, 3.6, .4], book: [5.4, 6.6, -.4], sign: [7.2, .2, -.2], cam: [26, 12, 0, 1.6] };
+// What the evenings leave in the village (keepsakes.js) has its place too: next to Pell's cart, around the long table, and one pot is enough.
+const room = (P, n) => n < 0 ? P : { ...P, hero: [2.2, 4], ...(n > 1 ? { pot: [-4.7, 4.3, 0] } : {}), ...(n > 2 ? { cat: [1.5, 5.6, -.3] } : {}) };
+export class Home {
+  // was: the scene before this one, so that the eye goes on from where it is.
+  constructor(view, sim, save, was) {
+    this.top = TOP; this.v = view; this.g = new T.Group(); view.scene.add(this.g); this.a = PI / 2 - sim.trails[0] + .06; this.m = {}; this.save = save; this.place = was?.place || 'all'; this.inset = was?.inset || [0, 0]; this.eye = was?.eye;
+    const add = (id, geo, s = 1) => { const m = this.m[id] = new T.Mesh(geo, view.lit); m.castShadow = m.receiveShadow = true; m.scale.setScalar(s); this.g.add(m); return m; };
+    add('chair', PROPS.chair[0](), 1.5); add('pot', PROPS.pot[0](), 1.25); add('book', PROPS.crate[0](), 1.15); this.m.book.add(new T.Mesh(book(), view.lit)); add('sign', PROPS.sign[0](), 1.5);
+    // Whoever was warmed comes back to sit by the fire.
+    const pals = ['imp', 'husk', 'spitter', 'snuffer', 'sapper'].filter(k => save.met.includes(k) && ENEMIES[k]).slice(0, 4); this.pals = pals.map((k, i) => { view.stand(k, 0, 0, 0, 'pal' + i); return 'pal' + i; }); this.folk = Object.keys(view.folk).filter(k => !k.startsWith('pal')); this.lay();
+  }
+  at(r, c) { const s = Math.sin(this.a), k = Math.cos(this.a); return [k * r + s * c, -s * r + k * c]; }
+  lay() {
+    const tall = this.v.cam.aspect < 1; if (this.tall === tall) return; this.tall = tall; const n = built(), P = this.P = room(tall ? TALL : WIDE, n); this.m.pot.visible = n < 2;
+    for (const id of ['chair', 'pot', 'book', 'sign']) { const [r, c, a] = P[id], [x, z] = this.at(r, c); this.m[id].position.set(x, 0, z); this.m[id].rotation.y = this.a + a; }
+    const ring = [...this.pals, ...this.folk], R = 4.3, gap = Math.min(.52, 1.62 / Math.max(1, Math.ceil(ring.length / 2) - .5)); ring.forEach((k, i) => { const m = this.v.folk[k]; if (!m) return; const side = i % 2 ? 1 : -1, n = i >> 1, w = side * (1.32 + n * gap), rr = R + (n % 2) * (gap < .5 ? 1 : .35); const [x, z] = this.at(Math.sin(w) * rr, Math.cos(w) * rr); m.x = x; m.z = z; m.a = Math.atan2(-x, -z); m.clip = i % 3 === 2 ? 'sit' : 'idle'; });
+  }
+  hero(h) { const [x, z] = this.at(...this.P.hero); h.x = x; h.z = z; h.a = this.a - .5; }
+  cat() { const [x, z] = this.at(...this.P.cat); return [x, z, this.a + this.P.cat[2]]; }
+  // Goes to a place by the fire. right, bottom: how much of the screen a page covers there; the place is shown in what is left.
+  go(place, right = 0, bottom = 0) { this.place = place; this.inset = [right, bottom]; this.aim(this.v.time || 0); }
+  // Where the eye stands once it has arrived.
+  aim(tm) {
+    this.lay(); const a = this.a + Math.sin(tm * .12) * .035, N = NEAR[this.place], W = WORKS.find(w => w.id === this.place); let to;
+    if (W) { const [x, z] = this.at(...W.at), b = Math.atan2(-x, -z) + (W.turn || 0), d = this.tall ? 21 : 16, y = W.high || 1.4; return this.goal = [x + Math.sin(b) * d, 5 + y * 1.6, z + Math.cos(b) * d, x, y, z]; } // seen from the fire
+    if (!N) { const [d, up, side, eye] = this.P.cam, k = this.tall ? 1.4 : 1; to = [Math.sin(a) * d + Math.cos(a) * side, up, Math.cos(a) * d - Math.sin(a) * side, Math.cos(a) * side + Math.sin(a) * k, eye, -Math.sin(a) * side + Math.cos(a) * k]; }
+    else { const [turn, d0, up0, y] = N, far = this.place === 'village' ? laid() ? 1.35 : 1 : this.tall ? 1.7 : 1, d = d0 * far, up = up0 * far, b = a + turn, [x, z] = this.place === 'fire' || this.place === 'village' ? [0, 0] : this.at(...this.P[this.place]); to = [x + Math.sin(b) * d, up, z + Math.cos(b) * d, x, y, z]; }
+    return this.goal = to;
+  }
+  // A calm eye: it moves by a hand's breadth, no more, and walks over to a place in most of a second.
+  cam(c, tm, w, h, still) {
+    const to = this.aim(tm).slice(); to.push(this.inset[0] / 2 / w, this.inset[1] / 2 / h); const e = this.eye, dt = Math.min(.05, Math.max(0, tm - (this.tm ?? tm))), k = e && !still ? 1 - Math.exp(-dt * 5) : 1; this.tm = tm; this.eye = e ? e.map((v, i) => lerp(v, to[i], k)) : to;
+    const [px, py, pz, tx, ty, tz, ox, oy] = this.eye; c.position.set(px, py, pz); c.lookAt(tx, ty, tz); if (Math.abs(ox) + Math.abs(oy) > .0005) c.setViewOffset(w, h, ox * w, oy * h, w, h); else if (c.view?.enabled) c.clearViewOffset();
+  }
+  glow(G, fx, tm) {
+    const put = (id, y, r, k, s) => { const p = this.m[id].position; G.put(p.x, p.z, r, k, 0xffc070, 1.2); if (s) { const f = 1 + Math.sin(tm * 9 + p.x) * .07; fx.put(FX.flame, p.x + (id === 'book' ? .5 : 0), y, p.z, s * f, 0xffb43a, 1, { wide: .8, glow: .4 }); } };
+    put('book', 1.15, 3.6, .8, .2); put('pot', .25, 3.6, .75, .34); put('sign', 2, 4.5, .7, 0); put('chair', 1, 4.6, .95, 0);
+    for (const k of this.pals) { const m = this.v.folk[k]; if (!m) continue; const x = m.x + Math.sin(m.a + .9) * .55, z = m.z + Math.cos(m.a + .9) * .55, y = 1.05 * m.s + .25 + Math.sin(tm * 1.6 + m.t) * .05; fx.put(FX.flame, x, y, z, .36, 0xffb43a, 1, { wide: .8, glow: .5 }); G.put(x, z, 2.4, .6, 0xffc070); }
+  }
+  // Where a point is on the screen once the eye has arrived. So a name is in its place at once and can be touched while the eye is still on its way.
+  proj(x, y, z) {
+    if (!this.goal) return this.v.proj(x, y, z); const c = this.end ||= new T.PerspectiveCamera(), l = this.v.cam, [px, py, pz, tx, ty, tz] = this.goal; if (c.fov !== l.fov || c.aspect !== l.aspect) { c.fov = l.fov; c.aspect = l.aspect; c.near = l.near; c.far = l.far; c.updateProjectionMatrix(); }
+    c.position.set(px, py, pz); c.lookAt(tx, ty, tz); c.updateMatrixWorld(); const q = new T.Vector3(x, y, z).project(c); return [(q.x + 1) / 2 * this.v.w, (1 - q.y) / 2 * this.v.h];
+  }
+  // Where a thing is on the screen.
+  spot(id, y) { if (id === 'hero') { const [x, z] = this.at(...this.P.hero); return this.proj(x, y, z); } if (id === 'house') { const q = this.at(this.tall ? -2.2 : -7.5, this.tall ? -12.5 : 4); return this.proj(q[0], y, q[1]); } if (id === 'road') { const q = this.at(this.tall ? 3.3 : 6.2, this.tall ? -15 : -13); return this.proj(q[0], y, q[1]); } const p = this.m[id].position; return this.proj(p.x, y, p.z); }
+  drop() { this.v.scene.remove(this.g); this.g.traverse(o => o.geometry?.dispose()); for (const k of this.pals) this.v.leave(k); }
+}
