@@ -1,0 +1,22 @@
+// What the start screen offers. The story leads through the game: a won map opens the next part, and every part is of use from the moment it opens.
+// Village upgrades and tasks count only on the nights, so they open together with them or after them.
+import { save, store } from './save.js';
+import { STORY } from './story.js';
+import { mapsOf } from './tale.js';
+export const STEPS = [
+  { id: 'book', at: 'c1m2', icon: 'book', name: 'Book', says: 'Read about everyone you have met.' },
+  { id: 'heroes', at: 'c1m3', icon: 'hat', name: 'Heroes', says: 'Pick your movement skill and meet the other heroes.' },
+  { id: 'night', at: 'c1m5', icon: 'moon', name: 'Nights', says: 'New maps without end, and new travellers to guide home.' },
+  { id: 'village', at: 'c1m5', icon: 'house', name: 'Village', says: 'Build houses with your embers. They help you on the nights.' },
+  { id: 'today', at: 'c2m2', icon: 'sun', name: 'Today', says: 'A chest and new tasks every day.' },
+  { id: 'daily', at: 'c2m5', icon: 'dice', name: "Tonight's run", says: 'One map for everyone, new every day.' },
+];
+// Who played before the story opened things keeps everything (save.steps is 'all').
+export const open = id => { const s = STEPS.find(s => s.id === id); return !s || save.steps === 'all' || !!save.story[s.at]?.won; };
+// What winning this map opens for the first time.
+export const opens = map => save.steps === 'all' ? [] : STEPS.filter(s => s.at === map);
+// Opened, but not looked at yet.
+export const unseen = id => save.steps !== 'all' && open(id) && !(save.looked || []).includes(id);
+export const look = id => { if (unseen(id)) { (save.looked ||= []).push(id); store(); } };
+// The next part to open, and the map that opens it.
+export const ahead = () => { const s = save.steps !== 'all' && STEPS.find(s => !open(s.id)); return s && { ...s, map: mapsOf(STORY).find(m => m.id === s.at)?.name }; };
