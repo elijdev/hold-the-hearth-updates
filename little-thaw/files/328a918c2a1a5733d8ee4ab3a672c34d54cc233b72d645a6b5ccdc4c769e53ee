@@ -1,10 +1,12 @@
-// The rules of Little Thaw: what a day costs, how the fire warms the ground, what grows, and who is ready to tell what. No graphics, so tools/play.mjs can play it.
-import { FIRE, COLD, CROPS, DISHES, BEDS, LAMPS, TREES, BUSHES, TAKES, REGROW, KEEP, TOWN, TOWN2, NAMES, HOMES, FISHES, CRAFTS, ITEMS, CAMPS, CAMP, CAIRNS, SPOTS, GROW, GIVES, ERRANDS, regionAt } from './data.js';
+// The rules of Little Thaw: what a day costs, how the fire warms the ground, what grows, and who is ready to tell what. No graphics in here.
+import { SNOWLAMP, FIRE, COLD, CROPS, DISHES, BEDS, LAMPS, TREES, BUSHES, TAKES, REGROW, KEEP, TOWN, TOWN2, NAMES, HOMES, FISHES, CRAFTS, ITEMS, CAMPS, CAMP, CAIRNS, SPOTS, GROW, GIVES, ERRANDS, regionAt } from './data.js';
 import { MOMENTS, taste } from './bonds.js';
+import { blank, power } from './sparks.js';
 import { LOVE, HEARTS, HELP } from './love.js';
 
 export const fresh = () => ({
-  v: 2, day: 0, sun: 100, warm: FIRE.start, warm2: 0, wood: 0, bag: {}, seeds: Object.fromEntries(Object.keys(CROPS).map(k => [k, 0])),
+  v: 2, snow: [], sparks: blank(), sparked: {}, glow: null, album: {}, moths: [], // sparks: how many of each kind, sparked: who gave one on which day, glow: what burns for today, album: pictures seen in the fire
+  day: 0, sun: 100, warm: FIRE.start, warm2: 0, wood: 0, bag: {}, seeds: Object.fromEntries(Object.keys(CROPS).map(k => [k, 0])),
   beds: BEDS.map(() => null), lamps: LAMPS.map(() => false), cut: TREES.map(() => 0), bushes: BUSHES.map(() => 1), keep: {}, dish: null,
   told: {}, seen: {}, talked: {}, flags: {}, stories: 0,
   close: {}, task: {}, camps: {}, cairns: [], spots: {}, fed: 0, me: null, mail: 0, errand: {}, tools: {}, know: {}, found: { lt: 1 }, visits: 0, nights: 0, slept: 0, at: 'lt', bond: {}, moments: {}, gave: {}, gifts: {}, last: {}, tastes: {}, tokens: {}, love: null, wed: null, // love: who carries the player's lantern, how many ways they have gone, whether the chair is made. wed: who the player is married to.
@@ -13,11 +15,11 @@ export const fresh = () => ({
 // How many seconds somebody can stay out in the cold. A hot supper keeps you warm for most of the next day.
 export const FED = 35;
 export const fed = s => !!s.fed && s.sun > FED;
-export const bears = s => COLD * (fed(s) ? 1.5 : 1);
+export const bears = s => COLD * (fed(s) ? 1.5 : 1) * (1 + .15 * power(s, 'road'));
 // Loads an old save into today's rules. In version 1 every pair had two stories, now there are three, and people had no wishes of their own.
 export function restore(old) {
   const f = fresh(), s = { ...f, ...old }; for (const k of ['lamps', 'cut', 'bushes']) s[k] = f[k].map((v, i) => old[k]?.[i] ?? v);
-  s.seeds = { ...f.seeds, ...old.seeds };
+  s.seeds = { ...f.seeds, ...old.seeds }; s.sparks = { ...f.sparks, ...old.sparks };
   if ((old.v || 1) < 2) {
     s.v = 2; const n = p => old.told?.[p] || 0; for (const p of ['osk_agnes', 'marta_osk', 'agnes_marta']) { s.told[p] = [0, 1, 3][n(p)]; s.close[p] = [0, 2, 9][n(p)]; } s.stories = ['osk_agnes', 'marta_osk', 'agnes_marta'].reduce((a, p) => a + s.told[p], 0); s.visits = old.stories >= 5 ? 3 : old.stories >= 3 ? 2 : old.stories >= 1 ? 1 : 0;
     const t = { osk: 0, marta: 0, agnes: 0 }; if (n('marta_osk') > 1) t.marta = 2; if (s.keep.clapper) { s.keep.rope = 1; t.agnes = 2; } if (s.keep.book) { s.keep.wrap = 1; t.marta = 3; } if (s.flags.home || Object.keys(s.told).length && allTold(s)) { t.osk = t.marta = t.agnes = 3; s.errand.letter = s.errand.bread = 1; s.tools = { axe: 1, lantern: 1, bell: 1 }; s.know = { agnes: 1, marta: 1, marta2: 1 }; } if (s.flags.home) { s.visits = 3; s.told.home = 1; }
@@ -33,17 +35,21 @@ export const spread = warm => FIRE.r0 + FIRE.r1 * warm, reach = s => spread(s.wa
 export const heat = (s, town) => town === 'sw' ? s.warm2 : s.warm;
 export const warmTo = (s, town, v) => { if (town === 'sw') s.warm2 = v; else s.warm = v; };
 // Every warm circle of the land: the two big fires, the small ones and the lamps.
-export const circles = s => [{ id: 'lt', x: 0, z: 0, r: spread(s.warm) }, ...(s.flags.sw ? [{ id: 'sw', ...HOMES.sw, r: spread(s.warm2) }] : []), ...Object.keys(s.camps).map(k => ({ id: k, x: CAMPS[k].x, z: CAMPS[k].z, r: CAMPS[k].r || CAMP.r })), ...LAMPS.flatMap((l, i) => s.lamps[i] ? [{ id: 'lamp' + i, x: l.x, z: l.z, r: i < 4 ? FIRE.lamp : 4.2 }] : [])];
+export const circles = s => [{ id: 'lt', x: 0, z: 0, r: spread(s.warm) }, ...(s.flags.sw ? [{ id: 'sw', ...HOMES.sw, r: spread(s.warm2) }] : []), ...Object.keys(s.camps).map(k => ({ id: k, x: CAMPS[k].x, z: CAMPS[k].z, r: CAMPS[k].r || CAMP.r })), ...LAMPS.flatMap((l, i) => s.lamps[i] ? [{ id: 'lamp' + i, x: l.x, z: l.z, r: i < 4 ? FIRE.lamp : 4.2 }] : []), ...s.snow.map(([x, z], i) => ({ id: 'snow' + i, x, z, r: SNOWLAMP.r, snow: true }))];
 // How far inside the light a place is, in steps. Below zero it is in the cold.
 export const inside = (s, x, z) => circles(s).reduce((m, c) => Math.max(m, c.r - Math.hypot(x - c.x, z - c.z)), -99);
 export const lit = (s, x, z) => inside(s, x, z) > 0;
+// Snow lanterns: how many the player may have, and why one can't stand here ('' if it can).
+export const lampsMost = s => Math.min(SNOWLAMP.top, SNOWLAMP.most + Object.values(s.moments).reduce((n, m) => n + (m.n || 0), 0));
+export function lampHere(s, x, z) { if (s.snow.length >= lampsMost(s)) return 'full'; return inside(s, x, z) > -1.2 ? 'light' : ''; }
+export const lampNear = (s, x, z, far = 1.7) => s.snow.findIndex(([a, b]) => Math.hypot(x - a, z - b) < far);
 // How much a bed soaks up in a night: 2 close to the fire, 1 in the light, 0 in the snow. Nothing dies there, it only waits.
 export const soak = (s, i) => { const b = BEDS[i], d = Math.hypot(b.x, b.z), r = reach(s); return d < r * .72 ? 2 : lit(s, b.x, b.z) ? 1 : 0; };
 export const ripe = b => !!b && b.got >= CROPS[b.crop].need;
 
 // ---- the day ----
 export const can = (s, what) => s.sun >= 1 || !TAKES[what];
-export const spend = (s, what) => { s.sun = Math.max(0, s.sun - (TAKES[what] || 0)); };
+export const spend = (s, what) => { s.sun = Math.max(0, s.sun - (TAKES[what] || 0) * (1 - .13 * power(s, 'bell'))); };
 export const give = (s, k, n = 1) => { if (k === 'wood') s.wood += n; else s.bag[k] = (s.bag[k] || 0) + n; };
 
 export function chop(s, i) { spend(s, 'chop'); s.cut[i] = REGROW; const n = s.tools.axe ? 5 : 3; give(s, 'wood', n); return n; }
@@ -166,8 +172,8 @@ export const whereIs = (s, x, z) => regionAt(x, z);
 
 // ---- the night ---- where: the fire the player sleeps at. Returns what happened, for the morning.
 export function sleep(s, where = 'lt') {
-  const grew = s.beds.reduce((n, b, i) => { if (!b || ripe(b)) return n; const k = soak(s, i); b.got += k; return n + (k && ripe(b) ? 1 : 0); }, 0);
-  s.warm = Math.max(FIRE.low, s.warm - (s.flags.home ? FIRE.watched : FIRE.night)); if (s.flags.sw) s.warm2 = Math.max(FIRE.low, s.warm2 - (where === 'sw' && !s.flags.still ? FIRE.night : FIRE.watched)); s.day++; s.sun = 100; s.fed = s.dish ? 1 : 0; s.dish = null; s.talked = {}; s.gave = {}; s.at = where;
+  const grew = s.beds.reduce((n, b, i) => { if (!b || ripe(b)) return n; const k = soak(s, i) && soak(s, i) + power(s, 'hearth'); b.got += k; return n + (k && ripe(b) ? 1 : 0); }, 0);
+  const less = 1 - .38 * power(s, 'iron'); s.warm = Math.max(FIRE.low, s.warm - (s.flags.home ? FIRE.watched : FIRE.night) * less); if (s.flags.sw) s.warm2 = Math.max(FIRE.low, s.warm2 - (where === 'sw' && !s.flags.still ? FIRE.night : FIRE.watched) * less); s.day++; s.sun = 100; s.fed = s.dish ? 1 : 0; s.dish = null; s.talked = {}; s.gave = {}; s.at = where;
   s.cut = s.cut.map(n => Math.max(0, n - 1)); s.bushes = s.bushes.map(n => s.day % 2 ? 1 : n);
   let extra = 0; if (s.flags.button) { extra = 2; s.wood += 2; } const help = s.wed && where === 'lt' && s.day % 2 ? HELP[s.wed] : null; if (help) give(s, help[0], help[1]); return { grew, extra, help };
 }
