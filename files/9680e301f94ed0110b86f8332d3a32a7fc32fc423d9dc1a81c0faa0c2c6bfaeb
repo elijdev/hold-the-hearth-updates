@@ -710,3 +710,18 @@ button.held:not(.thing):not(.spot){transform:translateY(3px) scale(.965)!importa
 @media(max-width:360px){.village #back{gap:7px;padding-inline:10px}}
 /* the card for somebody new is dark, so its letters are light */
 .meet{color:var(--txt)!important}.meet p{color:var(--txt)}
+/* ==== from one picture to the next ==== js/way.js */
+.ghost{position:absolute;inset:0;overflow:hidden;pointer-events:none;will-change:opacity,transform}.ghost .scr{background:none!important}
+#load,.sky0{background:radial-gradient(circle at 50% 46%,#22352d,#17231e 58%,#101815)}#load{transition-duration:.7s}#load.glide0{opacity:1;background:none;transition:none}.sky0{position:absolute;inset:0;will-change:opacity}.glide0 .logo{position:relative;animation:none}.glide0 svg.name{will-change:transform}
+.logo,.studio{grid-area:1/1}.studio.bye{animation:bye0 .45s both}.logo.next0{animation:rise .7s .4s both}@keyframes bye0{to{opacity:0;transform:scale(1.04)}}
+@property --h{syntax:"<number>";inherits:false;initial-value:112}
+#veil{--h:112;opacity:1;visibility:hidden;background:radial-gradient(circle at 50% 46%,#0c120f00 calc((var(--h) - 34)*1vmax),#0f110dc4 calc((var(--h) - 13)*1vmax),#0c120f calc(var(--h)*1vmax));transition:--h .85s cubic-bezier(.45,0,.3,1),visibility 0s .85s}
+#veil.on{--h:0;opacity:1;visibility:visible;transition:--h .44s cubic-bezier(.3,0,.45,1),visibility 0s}#veil.slow{transition-duration:1.15s,0s;transition-delay:0s,1.15s}#veil.slow.on{transition-duration:.88s,0s;transition-delay:0s}
+#veil::after{content:"";position:absolute;left:50%;top:46%;width:30px;height:38px;margin:-24px 0 0 -15px;opacity:0;transform:scale(.5);transform-origin:50% 100%;transition:opacity .3s,transform .4s;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='26 18 56 68'%3E%3Cpath fill='%23df7433' d='M54 20c17 18 25 27 25 41a25 25 0 0 1-50 0c0-14 11-23 25-41z'/%3E%3Cpath fill='%23efc05e' d='M54 42c10 10 14 15 14 22a14 14 0 0 1-28 0c0-7 6-11 14-22z'/%3E%3C/svg%3E") center/contain no-repeat}
+#veil.on::after{opacity:1;transform:none;transition:opacity .26s .14s,transform .34s .12s}#veil.slow.on::after{transition-delay:.45s,.42s}
+#veil.plain,.quiet #veil{--h:0;opacity:0;visibility:visible;transition:opacity .7s}#veil.plain.on,.quiet #veil.on{opacity:1;transition:opacity .42s}#veil.plain::after,.quiet #veil::after{display:none}@media(prefers-reduced-motion:reduce){#veil{--h:0;opacity:0;visibility:visible;transition:opacity .7s}#veil.on{transition:opacity .42s}#veil::after{display:none}}
+/* a page keeps its paper or its wood while it leaves */
+.gone .sheet.near:not(.p-book,.p-today){background:linear-gradient(#1c2822f7,#2b3126f7)}.gone .sheet.near.p-book{background:linear-gradient(#dcc697,#ccb27d)}.gone .sheet.near.p-today{background:var(--wood)}
+.gone .thing{visibility:hidden}/* the eye is already on its way, and letters without their board would drift */
+.own .ways,.own .wide{grid-column:1/-1}.ways{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:7px;text-align:left}.ways li{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center;font-size:16px;line-height:1.22}.ways svg{width:30px;height:30px}.ways .later{opacity:.72}@media(min-width:640px){.ways{grid-template-columns:1fr 1fr;gap:8px 18px}}
+@media(max-height:480px) and (min-width:640px){.panel.rest{width:min(800px,94vw);max-width:none}.panel.rest .ways{gap:4px 18px;font-size:15px}.panel.rest .ways svg{width:26px;height:26px}}
