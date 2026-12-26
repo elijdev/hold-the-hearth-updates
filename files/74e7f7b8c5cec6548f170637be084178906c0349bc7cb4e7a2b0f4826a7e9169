@@ -1,0 +1,40 @@
+// The ways from one picture to the next. Nothing here flashes, and nothing is a hard cut:
+//   arrive  the opening: the name of the game glides from the loading picture to its place while the eye comes down to the fire
+//   melt    two places without a fight or a scene between them (the fire and the story's land, one chapter and the next): the old picture melts into the new one
+//   #veil   the dark closes round a small flame and opens again from it (style.css, curtain() in main.js): where a scene or a fight begins or ends
+const $ = s => document.querySelector(s), SOFT = 'cubic-bezier(.45,.05,.2,1)';
+export const still = () => document.body.classList.contains('quiet') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+export const ease = u => u < .5 ? 4 * u ** 3 : 1 - (2 - 2 * u) ** 3 / 2; // from standing to standing
+export const settle = u => 1 - (1 - u) ** 3; // comes to rest
+// Without this an old browser would cut where the dark should close, so there it only fades.
+if (!window.CSS?.registerProperty) $('#veil').classList.add('plain');
+
+let ghost = null;
+// draw: draws the picture that is there now once more, so that it can be copied. go: puts the new one in its place, at once: whatever can be touched there works from the start.
+// way: 'in' moves on into the picture, 'left' and 'right' move along to the next one, 'back' only fades.
+export function melt(draw, go, way = 'back', ms = still() ? 280 : 620) {
+  draw(); const gl = $('#gl'), fx = $('#fx'), g = document.createElement('div'), p = document.createElement('canvas'), k = Math.min(1, 1400 / Math.max(gl.width, gl.height)); p.width = Math.round(gl.width * k); p.height = Math.round(gl.height * k);
+  const c = p.getContext('2d'); c.drawImage(gl, 0, 0, p.width, p.height); c.drawImage(fx, 0, 0, p.width, p.height); g.className = 'ghost'; g.inert = true; g.append(p);
+  // The names go with the boards they stand on, not with the page.
+  const old = $('#ui').firstElementChild?.cloneNode(true); if (old) { [...old.children].forEach(e => e.classList.contains('thing') || e.remove()); old.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); g.append(old); }
+  ghost?.remove(); ghost = g; fx.after(g); go(); document.querySelectorAll('#ui .thing').forEach(e => e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms * .5, delay: ms * .5, fill: 'backwards' }));
+  const to = still() ? 'none' : { in: 'scale(1.09)', left: 'scale(1.08) translateX(-3.4%)', right: 'scale(1.08) translateX(3.4%)', back: 'none' }[way];
+  // The first picture of a new place takes longest. The old one stays whole until it is there.
+  requestAnimationFrame(() => requestAnimationFrame(() => { g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'cubic-bezier(.4,0,.5,1)', fill: 'both' }).onfinish = () => { g.remove(); if (ghost === g) ghost = null; }; g.animate([{ transform: 'none' }, { transform: to }], { duration: ms, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'both' }); }));
+}
+
+// box: the loading picture (open.js), with the start screen already drawn below it. Returns how long the names on the start screen should wait, or 0 if the picture only fades.
+export function arrive(box) {
+  const from = box.querySelector('.logo svg.name'), page = $('.title'), to = page?.querySelector('h1 svg.name'); if (still() || !from || !to) return 0;
+  for (const a of page.getAnimations({ subtree: true })) if (a.effect.getComputedTiming().endTime !== Infinity) a.finish();
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(); if (!a.width || !b.width) return 0;
+  const play = (e, frames, duration, delay = 0, fill = 'both') => e?.animate(frames, { duration, delay, easing: SOFT, fill }), IN = [{ opacity: 0 }, { opacity: 1 }], OUT = [{ opacity: 1 }, { opacity: 0 }];
+  const sky = document.createElement('div'); sky.className = 'sky0'; box.prepend(sky); box.classList.replace('boot', 'out'); box.classList.add('glide0'); to.style.visibility = 'hidden';
+  play(sky, OUT, 1300); box.querySelectorAll('.bar,.logo p').forEach(e => play(e, OUT, 280)); from.style.transformOrigin = '0 0';
+  let gone = false; const end = () => { if (gone) return; gone = true; to.style.visibility = ''; box.remove(); removeEventListener('click', left); };
+  // Whoever is faster than the name takes it along: another page has opened, so it fades where it is.
+  const left = () => setTimeout(() => { if (!gone && !to.isConnected) play(box, OUT, 200).onfinish = end; }); addEventListener('click', left);
+  play(from, [{ transform: 'none' }, { transform: `translate(${b.x - a.x}px,${b.y - a.y}px) scale(${b.width / a.width})` }], 1350, 100).onfinish = end; setTimeout(end, 4000);
+  page.querySelectorAll('header>*').forEach((e, i) => play(e, IN, 460, 1050 + i * 70, 'backwards')); play(page.querySelector('.call'), IN, 460, 1350, 'backwards');
+  return 1000;
+}

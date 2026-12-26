@@ -1,0 +1,45 @@
+// How people talk with their whole body. A line is cut into its sentences and the words that carry it. On such a word the head dips and the hand comes down,
+// the hand stays up as long as the sentence goes on, and what is said decides where it goes: to the heart, to the other one, or wide open.
+const { sin, max, min, abs, exp, PI } = Math, ease = t => (t = min(1, max(0, t))) * t * (3 - 2 * t);
+// Everybody has a way of their own. hands: how readily they go up, head: how much it moves, lean: towards the other one, sway: from one foot to the other, up: small jumps of joy.
+const NATURE = {
+  kit: { hands: 1, head: 1.15, lean: 1, sway: 1.1, up: 1 }, ash: { hands: .75, head: .85, lean: .8, sway: .8, up: 0 }, odile: { hands: .7, head: .7, lean: .5, sway: .6, up: 0 }, wren: { hands: 1, head: 1.25, lean: 1, sway: 1.5, up: .8 },
+  bram: { hands: .55, head: .8, lean: -.4, sway: .7, up: 0 }, wil: { hands: .9, head: 1, lean: .7, sway: 1, up: .3 }, pell: { hands: .6, head: .7, lean: .5, sway: .7, up: 0 }, marta: { hands: .9, head: .9, lean: .8, sway: .7, up: 0 },
+  bo: { hands: .5, head: .8, lean: .3, sway: .5, up: 0 }, forester: { hands: .6, head: .7, lean: .4, sway: .5, up: 0 }, grudge: { hands: .6, head: .75, lean: .6, sway: .4, up: 0 }, twin: { hands: .3, head: .6, lean: .2, sway: .1, up: 0 }, twin2: { hands: .7, head: 1, lean: .6, sway: .7, up: .2 },
+  matron: { hands: .7, head: .8, lean: .5, sway: .5, up: 0 }, queen: { hands: .6, head: .6, lean: .1, sway: .2, up: 0 }, king: { hands: .4, head: .5, lean: .4, sway: .2, up: 0 }, grown: { hands: .7, head: .85, lean: .6, sway: .7, up: 0 }, any: { hands: .6, head: .8, lean: .5, sway: .5, up: 0 } };
+const SMALL = new Set('the and that this with for was were are but not you your from have has had they them their then than will would can could what when who how his her its our there here just into'.split(' '));
+const HEART = /^(i|i'm|i'll|i've|i'd|me|my|mine|myself|we|our|us|sorry|thank|thanks|friend|friends|love|heart)$/, YOU = /^(you|your|you're|you'll|yours|please|come|look|here|take)$/, WIDE = /^(all|every|everyone|everybody|whole|big|huge|never|always|nobody|everything|many|far|sky|stars)$/;
+// Where a hand is held for such a sentence, for the left arm: out to the side, up from the shoulder, forward.
+const HOLD = { plain: [.3, -.1, .33], heart: [.07, -.16, .38], you: [.19, -.09, .4], wide: [.46, -.07, .24] };
+
+// What is said, laid out over the seconds it takes.
+export function lay(say, long) {
+  const words = say.split(/\s+/).filter(Boolean), S = []; let at = 0, s = null;
+  for (const w of words) {
+    const bare = w.toLowerCase().replace(/[^a-z']/g, ''), size = 1.2 + bare.length * .55; s ||= S[S.push({ from: at, words: 0, beats: [], kind: 'plain', loud: false, asks: false }) - 1]; s.words++;
+    if (bare.length > 3 && !SMALL.has(bare) || /[!?]$/.test(w)) s.beats.push({ at: at + size * .3, much: min(1, .5 + bare.length * .06) + (/!$/.test(w) ? .25 : 0) });
+    if (s.kind === 'plain') s.kind = WIDE.test(bare) ? 'wide' : HEART.test(bare) && s.words > 1 ? 'heart' : YOU.test(bare) && s.words > 1 ? 'you' : 'plain';
+    at += size; if (/[,;:]$/.test(w)) at += 1.6; if (/[.!?]"?$/.test(w)) { s.to = at; s.loud = w.includes('!'); s.asks = w.includes('?'); s = null; at += 3.4; }
+  }
+  if (s) s.to = at; else at -= 3.4; const k = long / max(1, at);
+  for (const q of S) { q.from *= k; q.to *= k; let last = -9; q.beats = q.beats.filter(b => { b.at *= k; if (b.at - last < .42) return false; last = b.at; return true; }); }
+  return S;
+}
+// Where the body is t seconds into the line. who: whose nature, t: seconds, S: the line as laid out.
+const hit = (S, t, late = 0) => { let v = 0; for (const s of S) for (const b of s.beats) { const x = t - late - b.at; if (x > -.2 && x < 1.1) v = max(v, b.much * (x < 0 ? ease((x + .2) / .2) : exp(-x * 5.5))); } return v; };
+export function talking(who, S, t) {
+  const N = NATURE[who] || NATURE.any, i = S.findIndex(s => t < s.to + .25), s = S[i], o = { nod: 0, tilt: 0, lean: 0, sway: 0, up: 0, hands: null }; if (!s) return o;
+  const u = (t - s.from) / max(.3, s.to - s.from), inside = ease((t - s.from + .25) / .35) * ease((s.to + .25 - t) / .4), v = hit(S, t), side = i % 2 ? -1 : 1;
+  o.nod = (v * .15 - .03 * inside) * N.head; o.tilt = side * .055 * inside * N.sway + (s.asks ? ease((u - .45) * 2.4) * .13 * inside : 0); o.lean = (.05 * inside + (s.asks || s.loud ? .04 * inside : 0) + v * .025) * N.lean; o.sway = side * .035 * inside * N.sway;
+  if (s.loud) o.up = N.up * .05 * abs(sin(min(1, max(0, (t - (s.beats[0]?.at ?? s.from)) / .36)) * PI));
+  // Not every sentence needs a hand. A short one is said with the head alone.
+  const ready = s.words > 2 && N.hands >= (s.kind === 'plain' && !s.loud ? .7 : .35); if (ready) { const h = HOLD[s.kind], stroke = hit(S, t, .04) * .22 * N.hands; o.hands = { side, both: s.kind === 'wide' || s.loud && N.hands >= .9 && s.kind !== 'heart', at: [h[0], h[1] - (s.kind === 'heart' ? stroke * .3 : stroke), h[2] + (s.kind === 'heart' ? 0 : stroke * .35)], k: inside }; }
+  return o;
+}
+// Nobody stands like a post: the weight goes from one foot to the other every few seconds, and stays there for a while. n: who, so that no two do it together.
+export function resting(t, n) { const T = 4.6 + n % 5 * .6, u = (t + n % 7) / T, i = Math.floor(u), side = i % 2 ? 1 : -1, k = ease((u - i) * T / 1.1); return side * (2 * k - 1); }
+// Those who listen: a small nod when a sentence is over that was meant for them, a tilt at a question, and they come a little closer. n: which of the listeners.
+export function hearing(who, S, t, n) {
+  const N = NATURE[who] || NATURE.any, o = { nod: 0, tilt: 0, lean: 0 }; S.forEach((s, i) => { const x = t - s.to - .12 - n % 3 * .17; if (x > 0 && x < .75 && s.words > 2 && (i + n) % 2 === 0) o.nod += sin(x / .75 * PI) * .13 * N.head; if (s.asks) o.tilt += (n % 2 ? -1 : 1) * .07 * ease((t - s.to + .3) / .5) * ease((s.to + 1.6 - t) / .6); });
+  o.lean = .035 * ease(t / .8) * max(0, N.lean); return o;
+}
